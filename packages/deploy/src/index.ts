@@ -1,9 +1,10 @@
 /**
  * Lowering: `.swirls` source files in, a deployment definition out.
  *
- * `lowerSwirlsSources` is the whole pipeline over files held in memory. The
- * steps it runs are exported too, for a host that reads a directory or wants
- * to stop between them.
+ * `lowerSwirlsMounts` lowers several directories (mounts) as one program, each
+ * with its own skills and `@ts` files. `lowerSwirlsSources` is the same
+ * pipeline over one directory. The steps they run are exported too, for a host
+ * that reads a directory or wants to stop between them.
  */
 
 export {
@@ -80,11 +81,30 @@ export {
   type SwirlsSources,
 } from './lower'
 export {
+  type DeploymentSourceManifestV2,
+  type DeploymentSourceResourceKindV2,
+  deploymentSourceManifestV2Schema,
+  parseDeploymentSourceManifestV2,
+} from './manifest-v2'
+export {
   createMemoryRepoFs,
   flattenArchivePathMap,
   sliceRepoFilesToRoot,
   virtualRepoCwd,
 } from './memory-repo-fs'
+export {
+  type LowerMountsOptions,
+  type LowerMountsResult,
+  lowerSwirlsMounts,
+  MOUNT_SKILLS_ROOT,
+  type MountDiagnostic,
+  type MountFingerprint,
+  type MountSite,
+  type MountSkillFiles,
+  type MountSourceFile,
+  type SwirlsMount,
+  type SwirlsMountFiles,
+} from './mounts'
 export {
   buildConfigValueKindsFromNodeDecl,
   buildWorkflowNodeConfigFromNodeDecl,

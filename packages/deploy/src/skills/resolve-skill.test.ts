@@ -152,4 +152,23 @@ describe('resolveSkillTree', () => {
 
     expect(() => resolveSkillTree(fs, PROJECT_ROOT, 'heavy')).toThrow(/tree exceeds/)
   })
+
+  test('reads skills from the skills root given', () => {
+    const fs = createMemorySkillDeployFs(
+      {
+        'skills/elsewhere/SKILL.md': '---\nname: elsewhere\n---\n',
+        [`${AGENTS_SKILLS_DIR}/elsewhere/SKILL.md`]: '---\nname: default\n---\n',
+      },
+      PROJECT_ROOT,
+    )
+
+    const files = resolveSkillTree(fs, PROJECT_ROOT, 'elsewhere', 'skills')
+
+    expect(files.map((f) => f.path)).toEqual(['SKILL.md'])
+    expect(utf8Text(files[0]?.bytes ?? new Uint8Array())).toContain('name: elsewhere')
+
+    expect(() => resolveSkillTree(fs, PROJECT_ROOT, 'missing', 'skills')).toThrow(
+      /not found under skills\/missing/,
+    )
+  })
 })

@@ -39,13 +39,74 @@ It returns a `LowerResult`:
 | ------------------- | ------------------------------------------------------------------------------------------------------- |
 | `ok`                | True when a definition was built. Warnings do not make it false.                                        |
 | `definition`        | The definition as a JSON document, or `null`. It has passed `parseDeploymentDefinition`.                |
-| `diagnostics`       | `{ severity, stage, message, path?, range? }` for every error and warning.                              |
+| `diagnostics`       | `{ severity, stage, message, path?, range?, related? }` for every error and warning.                    |
 | `sourceFiles`       | Each `.swirls` file with its size and SHA-256, sorted by path.                                          |
 | `sourceFingerprint` | A stable hash of `sourceFiles`.                                                                         |
 | `skillFiles`        | The files of each skill an agent uses, base64 encoded.                                                  |
 | `ast`               | The merged syntax tree, or `null`. `buildDeploymentSourceManifest` takes it to map resources to source. |
 
-A diagnostic's `stage` says which step reported it: `parse` and `validate` for one file, `merge` for combining files (a name declared twice), `lower` for building the definition, and `definition` for the built document failing its schema.
+A diagnostic's `stage` says which step reported it: `mount` for an input that cannot be used (an unusable path), `parse` and `validate` for one file, `merge` for combining files (a name declared twice, at each declaration with `related` naming the others, or files declaring different `version`s), `lower` for building the definition, and `definition` for the built document failing its schema.
+
+`lowerSwirlsSources` is `lowerSwirlsMounts` over one mount, with the outputs in this shape.
+
+## Several directories as one program
+
+`lowerSwirlsMounts(mounts, options?)` lowers several directories, called mounts, into one definition. Each mount is `{ id, files, skillsRoot? }`:
+
+| Field        | Meaning                                                                                                                                                                                                        |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | Chosen by the host, unique among the mounts of one call, at least one character. Any string works: it is never used as a path. It names the mount in every output and never appears in the definition.         |
+| `files`      | `Map` or record of mount-relative posix path to text or bytes (`Uint8Array`). `.swirls` and `.ts.swirls` files and operation scripts must be UTF-8; skill files are kept byte for byte, so they may be binary. |
+| `skillsRoot` | The mount-relative directory holding the mount's skills, `<skillsRoot>/<skill>/SKILL.md`. Defaults to `.agents/skills` (`MOUNT_SKILLS_ROOT`).                                                                  |
+
+```ts
+import { lowerSwirlsMounts, swirlsHost } from '@swirls/deploy'
+
+const result = lowerSwirlsMounts(
+  [
+    { id: 'intake', files: { 'intake.swirls': intake } },
+    { id: 'flows', files: { 'greet.swirls': greet, '.agents/skills/kit/SKILL.md': kit } },
+  ],
+  { host: swirlsHost },
+)
+
+for (const d of result.diagnostics) {
+  console.error(`${d.mount ?? ''}:${d.path ?? ''}:${d.range?.start.line ?? 0}: ${d.message}`)
+}
+```
+
+What holds across mounts:
+
+- **One namespace.** A block may name a block of another mount by its bare name. A name is unique per kind across every mount (a form and a workflow may share one).
+- **Confinement.** A file may read only files of its own mount: a `@ts "…"` reference or an operation's `@sh "…"` / `@ps "…"` script that resolves outside the mount is a `validate` error at the referencing file, `"<ref>" is outside this directory`.
+- **Every duplicate, at every site.** A name declared more than once gives one `merge` error per declaration, at its mount, path and range, with `related` listing every other declaration.
+- **Version.** Every file that declares `version:` must declare the same value; otherwise each such file gets a `merge` error.
+- **Skills.** A skill is read from the skills root of the mount that declares its `skill` block, which need not be the mount of the agent that uses it. Two mounts may hold the same skill directory name under different `skill` blocks.
+- **Inputs.** An empty or repeated mount id, a file path that is absolute, empty or holds `.`, `..` or a backslash, and a `skillsRoot` outside the mount are `mount` errors. Nothing in the inputs makes the call throw.
+
+It returns a `LowerMountsResult`: `ok`, `definition` and `ast` as for `lowerSwirlsSources`; `diagnostics`, each with `mount` when it belongs to one and with mount-relative `path`s; `sourceFiles` (each with `mount`, sorted by mount id then path); `skillFiles` (each bundle with the `mount` it was read from, sorted by block name); `manifest` (version 2, below); `mounts` (each mount's `sources` and `skills` fingerprint, sorted by id) and `fingerprint`.
+
+### Ids by site
+
+`options.newId(site, mount)` makes every id. `site` says what the id is for and is unique within one call; `mount` is the mount that declares it. Without it every id is a UUIDv7 drawn in call order. A host that derives ids from the site (a UUIDv8 of a hash of the site and something of its own, say) gets identical ids for identical sources, and the ids of one mount stay the same when another mount changes. Every id must be a UUID. The sites are a stable contract:
+
+| What                          | Site                                          |
+| ----------------------------- | --------------------------------------------- |
+| A named block of kind `k`     | `<k>:<name>`, `k` as in the manifest's `kind` |
+| A workflow's node             | `workflow:<workflow>/node:<node>`             |
+| A workflow's edge             | `workflow:<workflow>/edge:<source>-><target>` |
+| A synthetic subgraph workflow | `workflow:<its synthesized name>`             |
+| A database's connection       | `database:<database>/connection:<connection>` |
+
+A site that would repeat within one call (two edges between one pair of nodes, say) gets `#2`, `#3`, … in call order. The mount of a synthetic workflow is its parent's.
+
+### Manifest v2
+
+`manifest` places every named block: `{ version: 2, mounts, files, resources, nodes, fingerprint }`, where every file, resource and node carries its `mount`. Resources cover every named kind, including `computer`, `query`, `operation`, `role`, `mock` and `playbook`; a role has no `id`. Policies have no name and are not listed, and neither are the nodes of synthetic subgraph workflows. `deploymentSourceManifestV2Schema` and `parseDeploymentSourceManifestV2` check one. Version 1 (`buildDeploymentSourceManifest`) is unchanged.
+
+### Fingerprints
+
+A mount's `sources` is the SHA-256 of its `.swirls` and `.ts.swirls` files (path and SHA-256 of each, sorted by path: the formula of `computeDeploymentSourceFingerprint`). Its `skills` is the same over every file under its skills root, whether or not an agent uses it. `fingerprint` hashes every mount's id, `sources` and `skills`, sorted by id: it does not change with the order mounts are given in, and it does change when a file moves from one mount to another.
 
 ## The steps, for a host that reads a directory
 
