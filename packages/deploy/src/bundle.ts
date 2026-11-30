@@ -14,6 +14,7 @@ import type {
   LanguageHost,
   Diagnostic,
   SecretsDecl,
+  SourceRange,
   SwirlsFile,
   WorkflowDecl,
 } from '@swirls/language'
@@ -35,14 +36,23 @@ import {
 } from '@swirls/language'
 import {
   buildWorkspaceResourceIndex,
+  collectSwirlsFiles as collectSwirlsFilesWorkspace,
   parseSwirlsFile,
+  type SwirlsWorkspaceFileSystem,
   type WorkspaceResourceIndex,
 } from '@swirls/language/workspace'
 
-import { collectSwirlsFiles } from './collect-swirls-files'
 import { compileComputerRecipe } from './computer/recipe'
 import { type DeployBundleFs, deployBundleToWorkspaceFileSystem } from './fs'
-import { uuidv7 } from './ids'
+import {
+  connectionSite,
+  createSiteIds,
+  edgeSite,
+  namedSite,
+  nodeSite,
+  type SiteIds,
+  sourceMountOf,
+} from './ids-sites'
 import {
   buildActionSchemaLiterals,
   buildActionsByName,
@@ -195,32 +205,23 @@ function nodeActionRefFromConfigFields(
   return action.value
 }
 
-function recordConflict(seen: Map<string, string>, kind: string, name: string, filePath: string) {
-  const key = `${kind}:${name}`
-  const prev = seen.get(key)
-
-  if (prev !== undefined) {
-    throw new Error(
-      `Duplicate ${kind} name "${name}" in "${filePath}" and "${prev}". Each resource name must be unique across all .swirls files in this project.`,
-    )
-  }
-
-  seen.set(key, filePath)
-}
-
-function markSourcePath<T extends { range?: unknown }>(decl: T, filePath: string): T {
-  Object.assign(decl as Record<string, unknown>, { sourcePath: filePath })
+function markSource<T extends object>(decl: T, mount: string, filePath: string): T {
+  Object.assign(decl, { sourcePath: filePath, sourceMount: mount })
   return decl
 }
 
-function markWorkflowSourcePath(workflow: SwirlsFile['workflows'][number], filePath: string) {
-  markSourcePath(workflow, filePath)
+function markWorkflowSource(
+  workflow: SwirlsFile['workflows'][number],
+  mount: string,
+  filePath: string,
+) {
+  markSource(workflow, mount, filePath)
 
   for (const node of workflow.nodes) {
-    markSourcePath(node, filePath)
+    markSource(node, mount, filePath)
 
     for (const subNode of node.subgraph?.nodes ?? []) {
-      markSourcePath(subNode, filePath)
+      markSource(subNode, mount, filePath)
     }
   }
 
@@ -290,24 +291,35 @@ export interface BuildDefinitionOptions {
   newId?: () => string
 }
 
-/**
- * Parse every `.swirls` file under `cwd` and merge into a single bundle.
- * Fails on duplicate top-level resource names (forms, webhooks, schedules, workflows, streams, triggers, secret, auth).
- */
-export function mergeProjectSwirlsFiles(
-  fs: DeployBundleFs,
-  cwd: string,
-  options?: MergeProjectOptions,
-): SwirlsFile {
-  const paths = collectSwirlsFiles(fs, cwd)
-  const fileSystem = deployBundleToWorkspaceFileSystem(fs)
+/** Where one declaration is: its mount, its mount-relative file and its range. */
+export interface DeclSite {
+  mount: string
+  path: string
+  range?: SourceRange
+}
 
-  const workspace = buildWorkspaceResourceIndex({
-    cwd,
-    fileSystem,
-  })
+/** One directory of `.swirls` files to merge, read through `fileSystem` (which may confine it). */
+export interface MergeMount {
+  id: string
+  /** The directory the mount's files sit under, as `fileSystem` names it. */
+  dir: string
+  fileSystem: SwirlsWorkspaceFileSystem
+}
 
-  const merged: SwirlsFile = {
+export interface MergeMountsResult {
+  merged: SwirlsFile
+  /** Every name of one kind declared more than once, with every site, in the order read. */
+  duplicates: Array<{ kind: string; name: string; sites: DeclSite[] }>
+  /** Every file that declares `version:`, in the order read. */
+  versions: Array<{ mount: string; path: string; version: number }>
+  /** Files that could not be read, parsed or have their `@ts` files inlined. */
+  fileErrors: Array<{ mount: string; path: string; error: Error }>
+  /** The first problem met in the order files were read: what `mergeProjectSwirlsFiles` throws. */
+  firstProblem: Error | undefined
+}
+
+function emptySwirlsFile(): SwirlsFile {
+  return {
     schemas: [],
     forms: [],
     webhooks: [],
@@ -340,188 +352,182 @@ export function mergeProjectSwirlsFiles(
     mocks: [],
     playbooks: [],
   }
+}
 
-  const seen = new Map<string, string>()
+function asError(error: unknown): Error {
+  return error instanceof Error ? error : new Error(String(error))
+}
 
-  for (const filePath of paths) {
-    const ast = parseSwirlsFile({
-      cwd,
-      relativePath: filePath,
-      fileSystem,
-      workspace,
-      host: options?.host,
-    })
+/**
+ * Parse every `.swirls` file of every mount and merge them into one syntax tree.
+ *
+ * Nothing is thrown for a problem in the sources: a duplicate name is collected
+ * with every site it is declared at, and a file that fails is collected with
+ * its error. Each declaration is marked with `sourcePath` and `sourceMount`.
+ */
+export function mergeMounts(
+  mounts: readonly MergeMount[],
+  options: { host?: LanguageHost; workspace?: WorkspaceResourceIndex },
+): MergeMountsResult {
+  const merged = emptySwirlsFile()
+  const sites = new Map<string, { kind: string; name: string; sites: DeclSite[] }>()
+  const versions: MergeMountsResult['versions'] = []
+  const fileErrors: MergeMountsResult['fileErrors'] = []
+  let firstProblem: Error | undefined
 
-    if (!ast) {
-      // parseSwirlsFile returns null only when the file cannot be read. The
-      // path came from scanning this same filesystem, so skipping here would
-      // silently deploy a bundle missing every schedule, trigger, stream, and
-      // workflow the file defines — with outcome "success".
-      throw new Error(
-        `Failed to read "${filePath}" while bundling the deployment. The file was found while scanning the workspace but could not be read, so the deploy was aborted instead of silently dropping the resources it defines.`,
-      )
-    }
+  for (const mount of mounts) {
+    for (const filePath of collectSwirlsFilesWorkspace({
+      cwd: mount.dir,
+      fileSystem: mount.fileSystem,
+    })) {
+      let ast: SwirlsFile | null
 
-    for (const d of ast.decisions ?? []) {
-      recordConflict(seen, 'decision', d.name, filePath)
-      merged.decisions!.push(markSourcePath(d, filePath))
-    }
+      try {
+        ast = parseSwirlsFile({
+          cwd: mount.dir,
+          relativePath: filePath,
+          fileSystem: mount.fileSystem,
+          workspace: options.workspace,
+          host: options.host,
+        })
+      } catch (error) {
+        fileErrors.push({ mount: mount.id, path: filePath, error: asError(error) })
+        firstProblem ??= asError(error)
+        continue
+      }
 
-    for (const f of ast.forms) {
-      recordConflict(seen, 'form', f.name, filePath)
-      merged.forms.push(markSourcePath(f, filePath))
-    }
+      if (!ast) {
+        // parseSwirlsFile returns null only when the file cannot be read. The
+        // path came from scanning this same filesystem, so skipping here would
+        // silently deploy a bundle missing every schedule, trigger, stream, and
+        // workflow the file defines — with outcome "success".
+        const error = new Error(
+          `Failed to read "${filePath}" while bundling the deployment. The file was found while scanning the workspace but could not be read, so the deploy was aborted instead of silently dropping the resources it defines.`,
+        )
 
-    for (const w of ast.webhooks) {
-      recordConflict(seen, 'webhook', w.name, filePath)
-      merged.webhooks.push(markSourcePath(w, filePath))
-    }
+        fileErrors.push({ mount: mount.id, path: filePath, error })
+        firstProblem ??= error
+        continue
+      }
 
-    for (const s of ast.schedules) {
-      recordConflict(seen, 'schedule', s.name, filePath)
-      merged.schedules.push(markSourcePath(s, filePath))
-    }
+      const record = (kind: string, decl: { name: string; range?: SourceRange }) => {
+        const key = `${kind}:${decl.name}`
+        const site: DeclSite = { mount: mount.id, path: filePath, range: decl.range }
+        const known = sites.get(key)
 
-    for (const g of ast.workflows) {
-      recordConflict(seen, 'workflow', g.name, filePath)
-      merged.workflows.push(markWorkflowSourcePath(g, filePath))
-    }
+        if (known === undefined) {
+          sites.set(key, { kind, name: decl.name, sites: [site] })
 
-    for (const s of ast.streams ?? []) {
-      recordConflict(seen, 'stream', s.name, filePath)
-      merged.streams.push(markSourcePath(s, filePath))
-    }
+          return
+        }
 
-    for (const v of ast.views ?? []) {
-      recordConflict(seen, 'view', v.name, filePath)
-      merged.views.push(markSourcePath(v, filePath))
-    }
+        const first = known.sites[0]
 
-    for (const t of ast.triggers) {
-      recordConflict(seen, 'trigger', t.name, filePath)
-      merged.triggers.push(markSourcePath(t, filePath))
-    }
+        known.sites.push(site)
 
-    for (const s of ast.secrets ?? []) {
-      recordConflict(seen, 'secret', s.name, filePath)
-      merged.secrets.push(markSourcePath(s, filePath))
-    }
+        firstProblem ??= new Error(
+          `Duplicate ${kind} name "${decl.name}" in "${filePath}" and "${first?.path ?? ''}". Each resource name must be unique across all .swirls files in this project.`,
+        )
+      }
 
-    for (const a of ast.auths ?? []) {
-      recordConflict(seen, 'auth', a.name, filePath)
-      merged.auths.push(markSourcePath(a, filePath))
-    }
+      const take = <T extends { name: string; range?: SourceRange }>(
+        kind: string,
+        decls: readonly T[] | undefined,
+        into: T[] | undefined,
+      ) => {
+        for (const decl of decls ?? []) {
+          record(kind, decl)
+          into?.push(markSource(decl, mount.id, filePath))
+        }
+      }
 
-    for (const p of ast.postgres ?? []) {
-      recordConflict(seen, 'postgres', p.name, filePath)
-      merged.postgres.push(markSourcePath(p, filePath))
-    }
+      take('decision', ast.decisions, merged.decisions)
+      take('form', ast.forms, merged.forms)
+      take('webhook', ast.webhooks, merged.webhooks)
+      take('schedule', ast.schedules, merged.schedules)
 
-    for (const d of ast.databases ?? []) {
-      recordConflict(seen, 'database', d.name, filePath)
-      merged.databases.push(markSourcePath(d, filePath))
-    }
+      for (const g of ast.workflows) {
+        record('workflow', g)
+        merged.workflows.push(markWorkflowSource(g, mount.id, filePath))
+      }
 
-    for (const m of ast.migrations ?? []) {
-      recordConflict(seen, 'migration', m.name, filePath)
-      merged.migrations.push(markSourcePath(m, filePath))
-    }
+      take('stream', ast.streams, merged.streams)
+      take('view', ast.views, merged.views)
+      take('trigger', ast.triggers, merged.triggers)
+      take('secret', ast.secrets, merged.secrets)
+      take('auth', ast.auths, merged.auths)
+      take('postgres', ast.postgres, merged.postgres)
+      take('database', ast.databases, merged.databases)
+      take('migration', ast.migrations, merged.migrations)
+      take('disk', ast.disk, merged.disk)
+      take('computer', ast.computer, merged.computer)
+      take('operation', ast.operations, merged.operations)
+      take('skill', ast.skill, merged.skill)
+      take('agent', ast.agent, merged.agent)
+      take('mcp', ast.mcp, merged.mcp)
+      take('network', ast.networks, merged.networks)
+      take('channel', ast.channels, merged.channels)
+      take('query', ast.queries, merged.queries)
+      take('connection', ast.connections, merged.connections)
+      take('connector', ast.connector, merged.connector)
+      take('action', ast.actions, merged.actions)
+      take('schema', ast.schemas, merged.schemas)
+      take('role', ast.roles, merged.roles)
 
-    for (const a of ast.disk ?? []) {
-      recordConflict(seen, 'disk', a.name, filePath)
-      merged.disk.push(markSourcePath(a, filePath))
-    }
+      for (const p of ast.policies ?? []) {
+        merged.policies.push(markSource(p, mount.id, filePath))
+      }
 
-    for (const computer of ast.computer ?? []) {
-      recordConflict(seen, 'computer', computer.name, filePath)
-      merged.computer.push(markSourcePath(computer, filePath))
-    }
+      take('app', ast.apps, merged.apps)
+      take('mock', ast.mocks, merged.mocks)
+      take('playbook', ast.playbooks, merged.playbooks)
 
-    for (const operation of ast.operations ?? []) {
-      recordConflict(seen, 'operation', operation.name, filePath)
-      merged.operations.push(markSourcePath(operation, filePath))
-    }
+      if (ast.version !== undefined) {
+        versions.push({ mount: mount.id, path: filePath, version: ast.version })
 
-    for (const s of ast.skill ?? []) {
-      recordConflict(seen, 'skill', s.name, filePath)
-      merged.skill.push(markSourcePath(s, filePath))
-    }
-
-    for (const a of ast.agent ?? []) {
-      recordConflict(seen, 'agent', a.name, filePath)
-      merged.agent.push(markSourcePath(a, filePath))
-    }
-
-    for (const m of ast.mcp ?? []) {
-      recordConflict(seen, 'mcp', m.name, filePath)
-      merged.mcp.push(markSourcePath(m, filePath))
-    }
-
-    for (const network of ast.networks ?? []) {
-      recordConflict(seen, 'network', network.name, filePath)
-      merged.networks?.push(markSourcePath(network, filePath))
-    }
-
-    for (const ch of ast.channels ?? []) {
-      recordConflict(seen, 'channel', ch.name, filePath)
-      merged.channels.push(markSourcePath(ch, filePath))
-    }
-
-    for (const q of ast.queries ?? []) {
-      recordConflict(seen, 'query', q.name, filePath)
-      merged.queries.push(markSourcePath(q, filePath))
-    }
-
-    for (const c of ast.connections ?? []) {
-      recordConflict(seen, 'connection', c.name, filePath)
-      merged.connections.push(markSourcePath(c, filePath))
-    }
-
-    for (const c of ast.connector ?? []) {
-      recordConflict(seen, 'connector', c.name, filePath)
-      merged.connector.push(markSourcePath(c, filePath))
-    }
-
-    for (const a of ast.actions ?? []) {
-      recordConflict(seen, 'action', a.name, filePath)
-      merged.actions.push(markSourcePath(a, filePath))
-    }
-
-    for (const sch of ast.schemas ?? []) {
-      recordConflict(seen, 'schema', sch.name, filePath)
-      merged.schemas.push(markSourcePath(sch, filePath))
-    }
-
-    for (const role of ast.roles ?? []) {
-      recordConflict(seen, 'role', role.name, filePath)
-      merged.roles.push(markSourcePath(role, filePath))
-    }
-
-    for (const p of ast.policies ?? []) {
-      merged.policies.push(markSourcePath(p, filePath))
-    }
-
-    for (const app of ast.apps ?? []) {
-      recordConflict(seen, 'app', app.name, filePath)
-      merged.apps.push(markSourcePath(app, filePath))
-    }
-
-    for (const mock of ast.mocks ?? []) {
-      recordConflict(seen, 'mock', mock.name, filePath)
-      merged.mocks.push(markSourcePath(mock, filePath))
-    }
-
-    for (const playbook of ast.playbooks ?? []) {
-      recordConflict(seen, 'playbook', playbook.name, filePath)
-      merged.playbooks.push(markSourcePath(playbook, filePath))
-    }
-
-    if (ast.version !== undefined && merged.version === undefined) {
-      merged.version = ast.version
+        if (merged.version === undefined) {
+          merged.version = ast.version
+        }
+      }
     }
   }
 
-  return merged
+  return {
+    merged,
+    duplicates: [...sites.values()].filter((entry) => entry.sites.length > 1),
+    versions,
+    fileErrors,
+    firstProblem,
+  }
+}
+
+/**
+ * Parse every `.swirls` file under `cwd` and merge into a single bundle.
+ * Throws on the first problem: a file that cannot be parsed, or a resource name
+ * of one kind declared in two places (the message names both files).
+ */
+export function mergeProjectSwirlsFiles(
+  fs: DeployBundleFs,
+  cwd: string,
+  options?: MergeProjectOptions,
+): SwirlsFile {
+  const fileSystem = deployBundleToWorkspaceFileSystem(fs)
+
+  const workspace = buildWorkspaceResourceIndex({
+    cwd,
+    fileSystem,
+  })
+
+  const result = mergeMounts([{ id: '.', dir: cwd, fileSystem }], {
+    host: options?.host,
+    workspace,
+  })
+
+  if (result.firstProblem) {
+    throw result.firstProblem
+  }
+
+  return result.merged
 }
 
 function buildDeploymentWorkflowPayload(
@@ -533,10 +539,11 @@ function buildDeploymentWorkflowPayload(
     actionsByName: Map<string, ActionDecl>
     schemaLiterals: Map<string, JsonSchemaLiteral>
     workspace?: WorkspaceResourceIndex
-    newId: () => string
+    /** Makes the id of a site of this workflow, in the workflow's mount. */
+    id: (site: string) => string
   },
 ) {
-  const { newId } = ctx
+  const { id: siteId } = ctx
 
   let executionTokenTtlSeconds: number | undefined
 
@@ -552,11 +559,11 @@ function buildDeploymentWorkflowPayload(
     executionTokenTtlSeconds = parsedTtlSeconds
   }
 
-  const workflowId = newId()
+  const workflowId = siteId(namedSite('workflow', g.name))
   const nameToNodeId = new Map<string, string>()
 
   for (const n of g.nodes) {
-    nameToNodeId.set(n.name, newId())
+    nameToNodeId.set(n.name, siteId(nodeSite(g.name, n.name)))
   }
 
   const nodes = g.nodes.map((n) => {
@@ -685,7 +692,7 @@ function buildDeploymentWorkflowPayload(
     }
 
     return {
-      id: newId(),
+      id: siteId(edgeSite(g.name, e.source, e.target)),
       sourceNodeId,
       targetNodeId,
       label: e.label,
@@ -714,7 +721,55 @@ export function buildDeploymentDefinitionPayload(
   definition: Record<string, unknown>
   parseError: z.ZodError | null
 } {
-  const newId = options?.newId ?? uuidv7
+  const newId = options?.newId
+
+  return buildDefinitionPayloadWithSites(
+    merged,
+    createSiteIds(newId === undefined ? undefined : () => newId()),
+  )
+}
+
+/** Answers the mount a declaration of `list` named `name` was marked with, or `''`. */
+function mountLookup(): (
+  list: ReadonlyArray<{ name: string }> | undefined,
+  name: string,
+) => string {
+  const cache = new WeakMap<ReadonlyArray<{ name: string }>, Map<string, string>>()
+
+  return (list, name) => {
+    if (list === undefined) {
+      return ''
+    }
+
+    let byName = cache.get(list)
+
+    if (byName === undefined) {
+      byName = new Map(list.map((decl) => [decl.name, sourceMountOf(decl)]))
+      cache.set(list, byName)
+    }
+
+    return byName.get(name) ?? ''
+  }
+}
+
+/**
+ * `buildDeploymentDefinitionPayload` with every id made by `ids(site, mount)`:
+ * the site says what the id is for, the mount which mount declares it.
+ */
+export function buildDefinitionPayloadWithSites(
+  merged: SwirlsFile,
+  ids: SiteIds,
+): {
+  definition: Record<string, unknown>
+  parseError: z.ZodError | null
+} {
+  const mountIn = mountLookup()
+
+  const blockId = (
+    kind: string,
+    list: ReadonlyArray<{ name: string }> | undefined,
+    name: string,
+  ): string => ids(namedSite(kind, name), mountIn(list, name))
 
   assertNoMergedViewExecutionCycles(merged)
 
@@ -731,7 +786,7 @@ export function buildDeploymentDefinitionPayload(
     }
 
     return {
-      id: newId(),
+      id: blockId('schema', merged.schemas, decl.name),
       name: decl.name,
       label: decl.label,
       description: decl.description,
@@ -740,7 +795,7 @@ export function buildDeploymentDefinitionPayload(
   })
 
   const forms = stripped.forms.map((f) => ({
-    id: newId(),
+    id: blockId('form', merged.forms, f.name),
     name: f.name,
     label: f.label,
     description: f.description,
@@ -751,7 +806,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const webhooks = stripped.webhooks.map((w) => ({
-    id: newId(),
+    id: blockId('webhook', merged.webhooks, w.name),
     name: w.name,
     label: w.label,
     description: w.description,
@@ -763,7 +818,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const schedules = stripped.schedules.map((s) => ({
-    id: newId(),
+    id: blockId('schedule', merged.schedules, s.name),
     name: s.name,
     label: s.label,
     description: s.description,
@@ -786,19 +841,21 @@ export function buildDeploymentDefinitionPayload(
     secrets: stripped.secrets,
     actionsByName,
     schemaLiterals: actionSchemaLiterals,
-    newId,
   }
 
   const workflows = stripped.workflows.flatMap((decl) => {
     const { graph: flatGraph, synthesizedGraphs } = flattenInlineSubgraphsInGraph(decl)
+    const mount = mountIn(merged.workflows, decl.name)
+    const workflowCtx = { ...deployCtx, id: (site: string) => ids(site, mount) }
+
     return [
-      buildDeploymentWorkflowPayload(flatGraph, deployCtx),
+      buildDeploymentWorkflowPayload(flatGraph, workflowCtx),
       // Inline map/fanout/while subgraphs are flattened into synthetic graphs. They
       // are carried to the worker via `preloadedWorkflows` and intentionally
       // marked synthetic so deploy never persists them as workflow snapshots
       // (otherwise they'd surface as bogus entries in the workflow list / UI).
       ...synthesizedGraphs.map((g) => ({
-        ...buildDeploymentWorkflowPayload(g, deployCtx),
+        ...buildDeploymentWorkflowPayload(g, workflowCtx),
         synthetic: true,
       })),
     ]
@@ -848,7 +905,7 @@ export function buildDeploymentDefinitionPayload(
     }
 
     triggers.push({
-      id: newId(),
+      id: blockId('trigger', merged.triggers, t.name),
       name: t.name,
       resourceType: t.resourceType,
       resourceId,
@@ -858,7 +915,7 @@ export function buildDeploymentDefinitionPayload(
   }
 
   const secretBlocks = (stripped.secrets ?? []).map((s) => ({
-    id: newId(),
+    id: blockId('secret', merged.secrets, s.name),
     name: s.name,
     label: s.label,
     description: s.description,
@@ -882,7 +939,7 @@ export function buildDeploymentDefinitionPayload(
     }
 
     return {
-      id: newId(),
+      id: blockId('auth', merged.auths, a.name),
       name: a.name,
       label: a.label,
       description: a.description,
@@ -893,7 +950,7 @@ export function buildDeploymentDefinitionPayload(
   })
 
   const postgresBlocks = (stripped.postgres ?? []).map((p) => ({
-    id: newId(),
+    id: blockId('postgres', merged.postgres, p.name),
     name: p.name,
     secretsRef: p.secretsRef,
     connection: p.connection,
@@ -913,14 +970,14 @@ export function buildDeploymentDefinitionPayload(
     }
 
     return {
-      id: newId(),
+      id: blockId('database', merged.databases, d.name),
       name: d.name,
       label: d.label,
       description: d.description,
       schema,
       schemaChecksum: sha256Hex(schema),
       connections: (d.connections ?? []).map((connection) => ({
-        id: newId(),
+        id: ids(connectionSite(d.name, connection.name), mountIn(merged.databases, d.name)),
         name: connection.name,
         label: connection.label,
         description: connection.description,
@@ -946,7 +1003,7 @@ export function buildDeploymentDefinitionPayload(
 
     seenDatabaseOrder.add(orderKey)
     return {
-      id: newId(),
+      id: blockId('migration', merged.migrations, m.name),
       name: m.name,
       database: m.database,
       order: m.order,
@@ -955,20 +1012,20 @@ export function buildDeploymentDefinitionPayload(
   })
 
   const diskBlocks = (stripped.disk ?? []).map((a) => ({
-    id: newId(),
+    id: blockId('disk', merged.disk, a.name),
     name: a.name,
     label: a.label,
     region: a.region,
   }))
 
   const skillBlocks = (stripped.skill ?? []).map((s) => ({
-    id: newId(),
+    id: blockId('skill', merged.skill, s.name),
     name: s.name,
     skillName: s.skillName,
   }))
 
   const agentBlocks = (stripped.agent ?? []).map((a) => ({
-    id: newId(),
+    id: blockId('agent', merged.agent, a.name),
     name: a.name,
     label: a.label,
     description: a.description,
@@ -1025,13 +1082,13 @@ export function buildDeploymentDefinitionPayload(
     })
 
     return {
-      id: newId(),
+      id: blockId('computer', merged.computer, computer.name),
       ...compiled,
     }
   })
 
   const operationBlocks = (stripped.operations ?? []).map((operation) => ({
-    id: newId(),
+    id: blockId('operation', merged.operations, operation.name),
     ...compileOperationBlock(operation),
   }))
 
@@ -1068,7 +1125,7 @@ export function buildDeploymentDefinitionPayload(
     }
 
     return {
-      id: newId(),
+      id: blockId('stream', merged.streams, s.name),
       name: s.name,
       label: s.label,
       description: s.description,
@@ -1116,7 +1173,7 @@ export function buildDeploymentDefinitionPayload(
     })
 
     return {
-      id: newId(),
+      id: blockId('view', merged.views, v.name),
       name: v.name,
       label: v.label,
       description: v.description,
@@ -1133,7 +1190,7 @@ export function buildDeploymentDefinitionPayload(
   )
 
   const apps = (stripped.apps ?? []).map((a) => ({
-    id: newId(),
+    id: blockId('app', merged.apps, a.name),
     name: a.name,
     label: a.label ?? a.name,
     ...(a.description !== undefined ? { description: a.description } : {}),
@@ -1311,7 +1368,7 @@ export function buildDeploymentDefinitionPayload(
     }
 
     return {
-      id: newId(),
+      id: blockId('query', merged.queries, q.name),
       name: q.name,
       label: q.label,
       description: q.description,
@@ -1323,7 +1380,7 @@ export function buildDeploymentDefinitionPayload(
   })
 
   const channelBlocks = (stripped.channels ?? []).map((c) => ({
-    id: newId(),
+    id: blockId('channel', merged.channels, c.name),
     name: c.name,
     label: c.label,
     description: c.description,
@@ -1338,7 +1395,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const connectionBlocks = (stripped.connections ?? []).map((c) => ({
-    id: newId(),
+    id: blockId('connection', merged.connections, c.name),
     name: c.name,
     label: c.label,
     description: c.description,
@@ -1349,7 +1406,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const mcpBlocks = (stripped.mcp ?? []).map((m) => ({
-    id: newId(),
+    id: blockId('mcp', merged.mcp, m.name),
     name: m.name,
     label: m.label,
     description: m.description,
@@ -1359,7 +1416,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const networkBlocks = (stripped.networks ?? []).map((network) => ({
-    id: newId(),
+    id: blockId('network', merged.networks, network.name),
     name: network.name,
     label: network.label,
     description: network.description,
@@ -1378,7 +1435,7 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const connectorBlocks = (stripped.connector ?? []).map((c) => ({
-    id: newId(),
+    id: blockId('connector', merged.connector, c.name),
     name: c.name,
     label: c.label,
     description: c.description,
@@ -1392,7 +1449,7 @@ export function buildDeploymentDefinitionPayload(
     const inputSchema = resolveActionInputSchema(a, ws)
     const outputSchema = resolveActionOutputSchema(a, ws)
     return {
-      id: newId(),
+      id: blockId('action', merged.actions, a.name),
       name: a.name,
       label: a.label,
       description: a.description,
@@ -1434,12 +1491,12 @@ export function buildDeploymentDefinitionPayload(
   }))
 
   const mockBlocks = (stripped.mocks ?? []).map((m) => ({
-    id: newId(),
+    id: blockId('mock', merged.mocks, m.name),
     ...m,
   }))
 
   const playbookBlocks = (stripped.playbooks ?? []).map((p) => ({
-    id: newId(),
+    id: blockId('playbook', merged.playbooks, p.name),
     ...p,
   }))
 
@@ -1461,7 +1518,10 @@ export function buildDeploymentDefinitionPayload(
     operationBlocks,
     skillBlocks,
     agentBlocks,
-    decisionBlocks: decisionBlocks.map((d) => ({ ...d, id: newId() })),
+    decisionBlocks: decisionBlocks.map((d) => ({
+      ...d,
+      id: blockId('decision', merged.decisions, d.name),
+    })),
     queryBlocks,
     channelBlocks,
     connectionBlocks,

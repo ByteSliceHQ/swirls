@@ -11,8 +11,8 @@ import type { SkillDeployFs } from './skill-fs'
 import type { SkillFileEntry } from './types'
 import { assertValidSkillSlug } from './validate-skill-slug'
 
-function skillRootPath(projectRoot: string, skillName: string): string {
-  return join(projectRoot, AGENTS_SKILLS_DIR, skillName)
+function skillRootPath(projectRoot: string, skillsRoot: string, skillName: string): string {
+  return join(projectRoot, skillsRoot, skillName)
 }
 
 function assertContained(skillRoot: string, absolutePath: string): void {
@@ -86,13 +86,15 @@ function collectSkillFilesRecursive(
 }
 
 /**
- * Walk `.agents/skills/<skillName>/`, require `SKILL.md`, reject symlinks and
- * path escape, and enforce size/file-count caps.
+ * Walk `<skillsRoot>/<skillName>/` under `projectRoot` (`.agents/skills` by
+ * default), require `SKILL.md`, reject symlinks and path escape, and enforce
+ * size/file-count caps. Files are read as bytes.
  */
 export function resolveSkillTree(
   fs: SkillDeployFs,
   projectRoot: string,
   skillName: string,
+  skillsRoot: string = AGENTS_SKILLS_DIR,
 ): SkillFileEntry[] {
   const trimmed = skillName.trim()
 
@@ -102,7 +104,7 @@ export function resolveSkillTree(
 
   assertValidSkillSlug(trimmed)
 
-  const skillRoot = normalize(skillRootPath(projectRoot, trimmed))
+  const skillRoot = normalize(skillRootPath(projectRoot, skillsRoot, trimmed))
   const totals = { bytes: 0, count: 0 }
   const files: SkillFileEntry[] = []
 
@@ -110,7 +112,7 @@ export function resolveSkillTree(
     collectSkillFilesRecursive(fs, skillRoot, skillRoot, files, totals)
   } catch (err) {
     if (err instanceof Error && err.message.includes('ENOENT')) {
-      throw new Error(`Skill "${trimmed}" not found under ${AGENTS_SKILLS_DIR}/${trimmed}/`, {
+      throw new Error(`Skill "${trimmed}" not found under ${skillsRoot}/${trimmed}/`, {
         cause: err,
       })
     }
@@ -119,7 +121,7 @@ export function resolveSkillTree(
   }
 
   if (files.length === 0) {
-    throw new Error(`Skill "${trimmed}" not found under ${AGENTS_SKILLS_DIR}/${trimmed}/`)
+    throw new Error(`Skill "${trimmed}" not found under ${skillsRoot}/${trimmed}/`)
   }
 
   const hasSkillMd = files.some((f) => f.path === SKILL_MD_FILENAME)

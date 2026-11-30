@@ -1,6 +1,7 @@
 /**
  * Recursively strip `range`, `innerRange`, `flowRange`, `inputSchemaBlock`,
- * `outputSchemaBlock`, `schemaBlock`, and `docComment` fields from an AST value.
+ * `outputSchemaBlock`, `schemaBlock`, and `docComment` fields from an AST value,
+ * and the `sourcePath` and `sourceMount` marks merging adds to each declaration.
  * These are editor/LSP-only metadata and not meaningful for deployment.
  */
 export function stripEditorMetadata(value: unknown): unknown {
@@ -25,6 +26,7 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'schemaBlock' ||
         key === 'docComment' ||
         key === 'sourcePath' ||
+        key === 'sourceMount' ||
         key === 'sourcePathRange' ||
         key === 'pathRange' ||
         key === 'databaseRange' ||

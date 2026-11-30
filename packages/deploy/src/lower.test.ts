@@ -140,7 +140,7 @@ trigger ${name} {
     expect(errors.every((error) => error.stage === 'validate')).toBe(true)
   })
 
-  test('a name declared in two files is a merge error naming both', () => {
+  test('a name declared in two files is a merge error at each, naming the other', () => {
     const result = lowerSwirlsSources({
       'a.swirls': INTAKE,
       'b.swirls': INTAKE,
@@ -148,11 +148,26 @@ trigger ${name} {
 
     expect(result.ok).toBe(false)
 
-    const merge = result.diagnostics.filter((diagnostic) => diagnostic.stage === 'merge')
+    const workflow = result.diagnostics.filter(
+      (diagnostic) => diagnostic.stage === 'merge' && diagnostic.message.includes('workflow'),
+    )
 
-    expect(merge).toHaveLength(1)
-    expect(merge[0]?.message).toContain('a.swirls')
-    expect(merge[0]?.message).toContain('b.swirls')
+    expect(workflow.map((diagnostic) => diagnostic.path)).toEqual(['a.swirls', 'b.swirls'])
+
+    for (const diagnostic of workflow) {
+      const other = diagnostic.path === 'a.swirls' ? 'b.swirls' : 'a.swirls'
+
+      expect(diagnostic.message).toBe(
+        `Duplicate workflow name "triage": also declared in ${other}.`,
+      )
+
+      expect(diagnostic.range?.start.line).toBeGreaterThan(0)
+      expect(diagnostic.related?.map((site) => site.path)).toEqual([other])
+      expect(diagnostic.related?.[0]?.range?.start.line).toBeGreaterThan(0)
+    }
+
+    // The form and the trigger are declared twice too: one error per declaration of each.
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.stage === 'merge')).toHaveLength(6)
   })
 
   test('a missing @ts file is reported against the file that references it', () => {

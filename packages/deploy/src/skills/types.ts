@@ -37,4 +37,6 @@ export interface SkillBlockRef {
   name: string
   /** On-disk slug under `.agents/skills/<skillName>/`. */
   skillName: string
+  /** The mount that declares the block, when it was merged from several mounts. */
+  sourceMount?: string
 }
