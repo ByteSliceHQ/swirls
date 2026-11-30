@@ -140,6 +140,24 @@ describe('lowerSwirlsMounts', () => {
     ])
   })
 
+  test('a mount with no file contributes nothing, and no file at all is an empty definition', () => {
+    const beside = lowerSwirlsMounts([
+      { id: 'front', files: { 'intake.swirls': INTAKE, 'greet.swirls': GREET } },
+      { id: 'empty', files: {} },
+    ])
+
+    expect(errorsOf(beside)).toEqual([])
+    expect(beside.ok).toBe(true)
+    expect(beside.sourceFiles.map((file) => file.mount)).toEqual(['front', 'front'])
+
+    for (const mounts of [[{ id: 'empty', files: {} }], []] satisfies SwirlsMount[][]) {
+      const result = lowerSwirlsMounts(mounts)
+
+      expect(errorsOf(result).map((error) => error.stage)).toEqual(['definition'])
+      expect(result.sourceFiles).toEqual([])
+    }
+  })
+
   test('a duplicate across mounts is an error at each site, naming the other', () => {
     const result = lowerSwirlsMounts([
       { id: 'one', files: { 'a.swirls': GREET } },

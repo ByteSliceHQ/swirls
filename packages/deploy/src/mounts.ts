@@ -416,7 +416,7 @@ export function lowerSwirlsMounts(
     return failed()
   }
 
-  // 2. One file system, every mount under its own internal directory.
+  // 2. One file system, every mount under its own internal directory (there with no file in it).
   const all = new Map<string, string | Uint8Array>()
 
   for (const mount of prepared) {
@@ -425,7 +425,11 @@ export function lowerSwirlsMounts(
     }
   }
 
-  const fs: MountFileSystem = createMountFs(all)
+  const fs: MountFileSystem = createMountFs(all, [
+    MOUNTS_ROOT,
+    ...prepared.map((mount) => mount.dir),
+  ])
+
   let workspace: WorkspaceResourceIndex
 
   // 3. One workspace index over every mount, so names resolve across them.

@@ -64,12 +64,19 @@ function enoent(path: string): Error {
 
 /**
  * A byte-safe file system over absolute posix paths. Every ancestor of a file
- * is a directory; a path is never both.
+ * is a directory; a path is never both. Each of `directories` exists even when
+ * no file is under it, so a mount with no file lists as empty.
  */
-export function createMountFs(files: ReadonlyMap<string, string | Uint8Array>): MountFileSystem {
+export function createMountFs(
+  files: ReadonlyMap<string, string | Uint8Array>,
+  directories: readonly string[] = [],
+): MountFileSystem {
   const children = new Map<string, Map<string, 'file' | 'dir'>>([['/', new Map()]])
 
-  for (const path of files.keys()) {
+  // A directory is laid out as the parent of a placeholder that is never a file.
+  const placeholder = '\0'
+
+  for (const path of [...files.keys(), ...directories.map((dir) => `${dir}/${placeholder}`)]) {
     const parts = path.split('/').filter(Boolean)
     let dir = '/'
 
@@ -80,7 +87,9 @@ export function createMountFs(files: ReadonlyMap<string, string | Uint8Array>): 
       children.set(dir, listing)
 
       if (isLast) {
-        listing.set(part, 'file')
+        if (part !== placeholder) {
+          listing.set(part, 'file')
+        }
       } else {
         if (listing.get(part) !== 'file') {
           listing.set(part, 'dir')
