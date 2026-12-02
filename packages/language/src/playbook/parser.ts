@@ -2,7 +2,7 @@
  * Parsing for top-level `playbook` blocks (cases, evals, expects, judges).
  */
 
-import type { ConfigValue, JsonBlockInfo, SourceRange } from '../ast'
+import type { JsonBlockInfo, SourceRange } from '../ast'
 import { parseDurationSeconds } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
@@ -14,7 +14,6 @@ import type {
   JudgeDecl,
   PlaybookCaseDecl,
   PlaybookDecl,
-  PlaybookEvalDecl,
 } from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
@@ -193,6 +192,11 @@ function parseBudgetObject(
 
     if (!t || t.kind === 'rbrace') {
       break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
     }
 
     const key = d.parsePropertyKey()
@@ -415,9 +419,9 @@ function parseExpectBlock(d: ResourceParserDelegate): ExpectDecl | null {
 
         if (max) {
           assertions.push({
-            kind: 'duration',
-            max,
-            maxSeconds,
+            kind: 'budget',
+            duration: max,
+            durationSeconds: maxSeconds,
             severity,
             label,
             range: keyStart,
@@ -629,18 +633,19 @@ function parseExpectBlock(d: ResourceParserDelegate): ExpectDecl | null {
 function parseJudgeBlock(d: ResourceParserDelegate): JudgeDecl | null {
   const peeked = d.peek()
 
-  // `judge: @ts { … }`
-  if (peeked?.kind === 'fenced_block' && peeked.fencedLang === 'ts') {
-    const tok = d.advance()!
+  // `judge: @ts { … }` or `judge: @ts "path.ts.swirls"`
+  if (
+    peeked &&
+    ((peeked.kind === 'fenced_block' && peeked.fencedLang === 'ts') ||
+      peeked.kind === 'ts_path_ref')
+  ) {
+    const cv = d.parseConfigValue(peeked)
 
-    const ts: ConfigValue = {
-      kind: 'ts_block',
-      code: tok.fencedContent ?? '',
-      range: tok.range,
-      innerRange: tok.fencedContentRange ?? tok.range,
+    if (cv && (cv.kind === 'ts_block' || cv.kind === 'ts_file_ref')) {
+      return { ts: cv, range: cv.range }
     }
 
-    return { ts, range: tok.range }
+    return null
   }
 
   if (!d.expect('lbrace')) {
@@ -749,17 +754,13 @@ function parseJudgeBlock(d: ResourceParserDelegate): JudgeDecl | null {
   }
 }
 
-function parseCaseOrEvalShared(d: ResourceParserDelegate): Omit<
-  PlaybookCaseDecl,
-  'name' | 'expect' | 'range'
-> & {
-  retries?: number
-  judge?: JudgeDecl
-  expect?: ExpectDecl
-  rangeEnd?: Token
-} {
+function parseCaseBody(d: ResourceParserDelegate): Omit<PlaybookCaseDecl, 'name' | 'range'> {
   let workflow: string | undefined
   let workflowRange: SourceRange | undefined
+  let goal: string | undefined
+  let goalRange: SourceRange | undefined
+  let by: string | undefined
+  let byRange: SourceRange | undefined
   let input: JsonBlockInfo | undefined
   let inputLiteral: Record<string, unknown> | undefined
   let dataset: JsonBlockInfo | undefined
@@ -827,6 +828,42 @@ function parseCaseOrEvalShared(d: ResourceParserDelegate): Omit<
         workflowRange = peeked.range
       } else {
         d.error('Expected workflow name', peeked)
+        d.parseValue()
+      }
+
+      continue
+    }
+
+    if (key === 'goal') {
+      const peeked = d.peek()
+
+      if (
+        peeked &&
+        (peeked.kind === 'identifier' || peeked.kind === 'keyword' || peeked.kind === 'string')
+      ) {
+        d.advance()
+        goal = String(peeked.value)
+        goalRange = peeked.range
+      } else {
+        d.error('Expected goal name', peeked)
+        d.parseValue()
+      }
+
+      continue
+    }
+
+    if (key === 'by') {
+      const peeked = d.peek()
+
+      if (
+        peeked &&
+        (peeked.kind === 'identifier' || peeked.kind === 'keyword' || peeked.kind === 'string')
+      ) {
+        d.advance()
+        by = String(peeked.value)
+        byRange = peeked.range
+      } else {
+        d.error('Expected workflow or agent name after by:', peeked)
         d.parseValue()
       }
 
@@ -908,13 +945,17 @@ function parseCaseOrEvalShared(d: ResourceParserDelegate): Omit<
       continue
     }
 
-    d.error(`Unknown case/eval property "${key}"`, t)
+    d.error(`Unknown case property "${key}"`, t)
     d.parseValue()
   }
 
   return {
-    workflow: workflow ?? '',
+    workflow,
     workflowRange,
+    goal,
+    goalRange,
+    by,
+    byRange,
     input,
     inputLiteral,
     dataset,
@@ -931,7 +972,7 @@ function parseCaseOrEvalShared(d: ResourceParserDelegate): Omit<
 function parseNamedInnerBlock(
   d: ResourceParserDelegate,
   keyword: 'case' | 'eval',
-): PlaybookCaseDecl | PlaybookEvalDecl | null {
+): PlaybookCaseDecl | null {
   const start = d.advance()!
   const nameTok = d.advance()
 
@@ -947,35 +988,22 @@ function parseNamedInnerBlock(
     return null
   }
 
-  const shared = parseCaseOrEvalShared(d)
+  const shared = parseCaseBody(d)
   const end = d.expect('rbrace') ?? d.peek()
   const range = rangeFromTokens(start, end ?? nameTok)
 
-  if (!shared.workflow) {
-    d.error(`${keyword} requires workflow: <name>`, end)
-  }
-
-  if (keyword === 'case') {
-    return {
-      name: nameTok.value as string,
-      workflow: shared.workflow,
-      workflowRange: shared.workflowRange,
-      input: shared.input,
-      inputLiteral: shared.inputLiteral,
-      dataset: shared.dataset,
-      timeout: shared.timeout,
-      timeoutSeconds: shared.timeoutSeconds,
-      tags: shared.tags,
-      skip: shared.skip,
-      expect: shared.expect,
-      range,
-    } satisfies PlaybookCaseDecl
+  if (!shared.workflow && !shared.goal) {
+    d.error(`${keyword} requires workflow: <name> or goal: <name>`, end)
   }
 
   return {
     name: nameTok.value as string,
     workflow: shared.workflow,
     workflowRange: shared.workflowRange,
+    goal: shared.goal,
+    goalRange: shared.goalRange,
+    by: shared.by,
+    byRange: shared.byRange,
     input: shared.input,
     inputLiteral: shared.inputLiteral,
     dataset: shared.dataset,
@@ -987,7 +1015,7 @@ function parseNamedInnerBlock(
     judge: shared.judge,
     expect: shared.expect,
     range,
-  } satisfies PlaybookEvalDecl
+  }
 }
 
 export function parsePlaybookBlock(
@@ -1020,7 +1048,6 @@ export function parsePlaybookBlock(
   let mocksRange: SourceRange | undefined
   let tags: string[] | undefined
   const cases: PlaybookCaseDecl[] = []
-  const evals: PlaybookEvalDecl[] = []
 
   while (!d.eof()) {
     const t = d.peek()
@@ -1042,11 +1069,7 @@ export function parsePlaybookBlock(
       const block = parseNamedInnerBlock(d, kind)
 
       if (block) {
-        if (kind === 'case') {
-          cases.push(block as PlaybookCaseDecl)
-        } else {
-          evals.push(block as PlaybookEvalDecl)
-        }
+        cases.push(block)
       }
 
       continue
@@ -1121,7 +1144,6 @@ export function parsePlaybookBlock(
     mocksRange,
     tags,
     cases,
-    evals,
     range: rangeFromTokens(start, end ?? nameTok),
   }
 }

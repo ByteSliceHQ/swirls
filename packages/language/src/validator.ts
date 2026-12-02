@@ -44,6 +44,7 @@ import {
   resolvedOutputSchemaLiteralForNode,
   schemaCompatibleWithOutputFormat,
 } from './format-output-compat'
+import { validateGoalBlocks } from './goal/validator'
 import type { LanguageHost } from './host'
 import { validateIntegrationNodes } from './integration/validator'
 import { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
@@ -1543,6 +1544,8 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
     out.push(...validateSwitchFlow(workflow))
   }
 
+  const goalNameLookup = nameLookup(new Set((ast.goals ?? []).map((g) => g.name)), workspace?.goals)
+
   for (const t of ast.triggers) {
     out.push(...validateResourceName(t.name, t.range, 'Trigger'))
 
@@ -1564,10 +1567,37 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
       )
     }
 
-    if (!workflowNameLookup.has(t.workflowName)) {
-      out.push(
-        diag(`Trigger references workflow "${t.workflowName}" which is not defined`, t.range),
-      )
+    if (t.targetKind === 'goal') {
+      if (!t.goalName || !goalNameLookup.has(t.goalName)) {
+        out.push(
+          diag(
+            `Trigger references goal "${t.goalName ?? ''}" which is not defined`,
+            t.goalNameRange ?? t.range,
+          ),
+        )
+      }
+    } else if (t.targetKind === 'workflow') {
+      if (!workflowNameLookup.has(t.workflowName)) {
+        out.push(
+          diag(`Trigger references workflow "${t.workflowName}" which is not defined`, t.range),
+        )
+      }
+    } else {
+      const isWorkflow = workflowNameLookup.has(t.workflowName)
+      const isGoal = goalNameLookup.has(t.workflowName)
+
+      if (isWorkflow && isGoal) {
+        out.push(
+          diag(
+            `Trigger target "${t.workflowName}" matches both a workflow and a goal; write "-> workflow ${t.workflowName}" or "-> goal ${t.workflowName}"`,
+            t.range,
+          ),
+        )
+      } else if (!isWorkflow && !isGoal) {
+        out.push(
+          diag(`Trigger references workflow "${t.workflowName}" which is not defined`, t.range),
+        )
+      }
     }
   }
 
@@ -1601,6 +1631,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   out.push(...validateQueryBlocks(ast, { workspace }))
   out.push(...validateAgentNodes(ast, { workspace }))
   out.push(...validateDecisions(ast, workspace))
+  out.push(...validateGoalBlocks(ast, { workspace }))
 
   const roleNamesSeen = new Set<string>()
 
@@ -1632,6 +1663,10 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         !workspace?.workflowBlocks.has(grant.workflow)
       ) {
         out.push(diag(`Policy references unknown workflow "${grant.workflow}"`, grant.agentRange))
+      }
+
+      if (grant.goal && !goalNameLookup.has(grant.goal)) {
+        out.push(diag(`Policy references unknown goal "${grant.goal}"`, grant.agentRange))
       }
     }
   }

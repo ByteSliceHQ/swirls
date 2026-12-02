@@ -2,7 +2,7 @@
  * Parsing for top-level `mock` blocks.
  */
 
-import type { JsonBlockInfo, SourceRange } from '../ast'
+import type { ConfigValue, JsonBlockInfo, SourceRange } from '../ast'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type { MockAiConfig, MockDecl, MockMode, MockReviewConfig } from './ast'
@@ -243,6 +243,7 @@ export function parseMockBlock(d: ResourceParserDelegate, docComment?: string): 
   let nodeRange: SourceRange | undefined
   let output: JsonBlockInfo | undefined
   let outputLiteral: Record<string, unknown> | undefined
+  let handler: ConfigValue | undefined
   let generate: boolean | MockAiConfig | undefined
   let review: MockReviewConfig | undefined
 
@@ -372,6 +373,19 @@ export function parseMockBlock(d: ResourceParserDelegate, docComment?: string): 
       continue
     }
 
+    if (key === 'handler') {
+      const vt = d.peek()
+      const cv = vt ? d.parseConfigValue(vt) : undefined
+
+      if (cv && (cv.kind === 'ts_block' || cv.kind === 'ts_file_ref')) {
+        handler = cv
+      } else {
+        d.error('mock handler must be @ts { … } or @ts "path.ts.swirls"', vt)
+      }
+
+      continue
+    }
+
     if (key === 'generate') {
       const peeked = d.peek()
 
@@ -414,6 +428,7 @@ export function parseMockBlock(d: ResourceParserDelegate, docComment?: string): 
     nodeRange,
     output,
     outputLiteral,
+    handler,
     generate,
     review,
     range: rangeFromTokens(start, end ?? nameTok),

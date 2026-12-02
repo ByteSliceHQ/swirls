@@ -61,6 +61,7 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
   const webhookById = new Map((def.webhooks ?? []).map((w) => [w.id, w.name]))
   const scheduleById = new Map((def.schedules ?? []).map((s) => [s.id, s.name]))
   const workflowById = new Map((def.workflows ?? []).map((g) => [g.id, g.name]))
+  const goalById = new Map((def.goals ?? []).map((g) => [g.id, g.name]))
 
   const workflows = [...(def.workflows ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -126,7 +127,8 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
   const triggers = [...(def.triggers ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((t) => {
-      const workflowName = workflowById.get(t.workflowId)
+      const workflowName = t.workflowId ? workflowById.get(t.workflowId) : undefined
+      const goalName = t.goalId ? goalById.get(t.goalId) : undefined
       let resourceName: string | undefined
 
       switch (t.resourceType) {
@@ -147,7 +149,9 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
         name: t.name,
         resourceType: t.resourceType,
         resourceName: resourceName ?? t.resourceId,
-        workflowName: workflowName ?? t.workflowId,
+        ...(t.goalId !== undefined
+          ? { goalName: goalName ?? t.goalId }
+          : { workflowName: workflowName ?? t.workflowId }),
         enabled: t.enabled,
       }
     })
@@ -460,7 +464,31 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
   out.networkBlocks = networkBlocks
   out.connectorBlocks = connectorBlocks
   out.actionBlocks = actionBlocks
+
+  const goals = [...(def.goals ?? [])]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((g) => ({
+      name: g.name,
+      label: g.label,
+      description: g.description,
+      objective: g.objective,
+      inputSchema: g.inputSchema,
+      outputSchema: g.outputSchema,
+      executorKind: g.executorKind,
+      executorName: g.executorName,
+      invariants: g.invariants,
+      ensure: g.ensure,
+      optimize: g.optimize,
+      budget: g.budget,
+      contractHash: g.contractHash,
+    }))
+
   out.roles = roles
   out.policies = policies
+
+  if (goals.length > 0) {
+    out.goals = goals
+  }
+
   return computerHarnesses.length > 0 ? { ...out, computerHarnesses } : out
 }

@@ -44,6 +44,7 @@ import {
 
 import { compileComputerRecipe } from './computer/recipe'
 import { type DeployBundleFs, deployBundleToWorkspaceFileSystem } from './fs'
+import { compileGoalBlock } from './goal'
 import {
   connectionSite,
   createSiteIds,
@@ -348,6 +349,7 @@ function emptySwirlsFile(): SwirlsFile {
     actions: [],
     roles: [],
     policies: [],
+    goals: [],
     apps: [],
     mocks: [],
     playbooks: [],
@@ -478,6 +480,7 @@ export function mergeMounts(
         merged.policies.push(markSource(p, mount.id, filePath))
       }
 
+      take('goal', ast.goals, merged.goals!)
       take('app', ast.apps, merged.apps)
       take('mock', ast.mocks, merged.mocks)
       take('playbook', ast.playbooks, merged.playbooks)
@@ -706,6 +709,7 @@ function buildDeploymentWorkflowPayload(
     description: g.description,
     ...(g.concurrency !== undefined ? { concurrency: g.concurrency } : {}),
     ...(executionTokenTtlSeconds !== undefined ? { executionTokenTtlSeconds } : {}),
+    ...(g.achieves !== undefined ? { achieves: g.achieves } : {}),
     nodes,
     edges,
   }
@@ -866,20 +870,53 @@ export function buildDefinitionPayloadWithSites(
   const scheduleByName = new Map(schedules.map((s) => [s.name, s.id]))
   const workflowByName = new Map(workflows.map((g) => [g.name, g.id]))
 
+  const goalIdByName = new Map(
+    (stripped.goals ?? []).map((g) => [g.name, blockId('goal', merged.goals, g.name)]),
+  )
+
   const triggers: Array<{
     id: string
     name: string
     resourceType: string
     resourceId: string
-    workflowId: string
+    workflowId?: string
+    goalId?: string
     enabled?: boolean
   }> = []
 
   for (const t of stripped.triggers) {
-    const workflowId = workflowByName.get(t.workflowName)
+    let workflowId: string | undefined
+    let goalId: string | undefined
 
-    if (!workflowId) {
-      throw new Error(`Trigger "${t.name}": references unknown workflow "${t.workflowName}"`)
+    if (t.targetKind === 'goal') {
+      goalId = t.goalName ? goalIdByName.get(t.goalName) : undefined
+
+      if (!goalId) {
+        throw new Error(`Trigger "${t.name}": references unknown goal "${t.goalName ?? ''}"`)
+      }
+    } else if (t.targetKind === 'workflow') {
+      workflowId = workflowByName.get(t.workflowName)
+
+      if (!workflowId) {
+        throw new Error(`Trigger "${t.name}": references unknown workflow "${t.workflowName}"`)
+      }
+    } else {
+      const wfId = workflowByName.get(t.workflowName)
+      const gId = goalIdByName.get(t.workflowName)
+
+      if (wfId && gId) {
+        throw new Error(
+          `Trigger "${t.name}": target "${t.workflowName}" matches both a workflow and a goal`,
+        )
+      }
+
+      if (wfId) {
+        workflowId = wfId
+      } else if (gId) {
+        goalId = gId
+      } else {
+        throw new Error(`Trigger "${t.name}": references unknown workflow "${t.workflowName}"`)
+      }
     }
 
     let resourceId: string | undefined
@@ -909,7 +946,8 @@ export function buildDefinitionPayloadWithSites(
       name: t.name,
       resourceType: t.resourceType,
       resourceId,
-      workflowId,
+      ...(workflowId !== undefined ? { workflowId } : {}),
+      ...(goalId !== undefined ? { goalId } : {}),
       enabled: t.enabled,
     })
   }
@@ -1056,7 +1094,18 @@ export function buildDefinitionPayloadWithSites(
       sandbox: agentSandboxToDeploymentPayload(r.sandbox),
     })),
     suggestions: agentSuggestionsToDeploymentPayload(a.suggestions),
+    ...(a.achieves !== undefined ? { achieves: a.achieves } : {}),
   }))
+
+  const agentByName = new Map(agentBlocks.map((a) => [a.name, a.id]))
+
+  const goals = (stripped.goals ?? []).map((goal) =>
+    compileGoalBlock(goal, {
+      id: goalIdByName.get(goal.name) ?? blockId('goal', merged.goals, goal.name),
+      workflowByName,
+      agentByName,
+    }),
+  )
 
   const computersBoundByAgents = new Set(
     agentBlocks.flatMap((agent) => (agent.computer ? [agent.computer] : [])),
@@ -1477,7 +1526,11 @@ export function buildDefinitionPayloadWithSites(
     grants: p.grants.map((g) => ({
       effect: g.effect,
       role: g.role,
-      ...(g.workflow !== undefined ? { workflow: g.workflow } : { agent: g.agent }),
+      ...(g.workflow !== undefined
+        ? { workflow: g.workflow }
+        : g.goal !== undefined
+          ? { goal: g.goal }
+          : { agent: g.agent }),
       ...(g.workflows !== undefined ? { workflows: g.workflows } : {}),
       ...(g.tools !== undefined ? { tools: g.tools } : {}),
     })),
@@ -1534,6 +1587,7 @@ export function buildDefinitionPayloadWithSites(
     apps,
     roles,
     policies,
+    ...(goals.length > 0 ? { goals } : {}),
     mockBlocks,
     playbookBlocks,
   }

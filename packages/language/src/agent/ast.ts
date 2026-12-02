@@ -161,6 +161,9 @@ export interface AgentDecl {
   context?: AgentContextDecl
   /** Optional starter prompts shown in Cloud agent chat zero state. */
   suggestions?: AgentSuggestionDecl[]
+  /** Optional `goal` block name this agent conforms to (`achieves: <goal>`). */
+  achieves?: string
+  achievesRange?: SourceRange
   profiles: AgentProfileDecl[]
   docComment?: string
   range: SourceRange

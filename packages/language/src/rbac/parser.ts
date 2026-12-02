@@ -385,14 +385,14 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
     !(
       agentKw &&
       agentKw.kind === 'keyword' &&
-      (agentKw.value === 'agent' || agentKw.value === 'workflow')
+      (agentKw.value === 'agent' || agentKw.value === 'workflow' || agentKw.value === 'goal')
     )
   ) {
-    d.error('Expected `agent` or `workflow` after `->`', agentKw)
+    d.error('Expected `agent`, `workflow`, or `goal` after `->`', agentKw)
     return null
   }
 
-  const isWorkflow = agentKw.value === 'workflow'
+  const targetKind = agentKw.value as 'agent' | 'workflow' | 'goal'
   d.advance()
 
   const agentTok = d.advance()
@@ -400,8 +400,10 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
   let agentRange: SourceRange
 
   if (agentTok?.kind === 'star') {
-    if (isWorkflow) {
+    if (targetKind === 'workflow') {
       d.error('Workflow grants must name one workflow; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'goal') {
+      d.error('Goal grants must name one goal; wildcard grants are not supported', agentTok)
     }
 
     agent = '*'
@@ -410,7 +412,11 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
     agent = agentTok.value as string
     agentRange = agentTok.range as SourceRange
   } else {
-    d.error('Expected an agent name or `*`', agentTok)
+    d.error(
+      targetKind === 'agent' ? 'Expected an agent name or `*`' : `Expected a ${targetKind} name`,
+      agentTok,
+    )
+
     return null
   }
 
@@ -421,8 +427,10 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
   let endTok: Token = agentTok ?? effectTok
 
   if (d.peek()?.kind === 'lbrace') {
-    if (isWorkflow) {
+    if (targetKind === 'workflow') {
       d.error('Workflow grants do not accept a body', d.peek())
+    } else if (targetKind === 'goal') {
+      d.error('Goal grants do not accept a body', d.peek())
     }
 
     d.advance()
@@ -478,12 +486,19 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
     endTok = d.expect('rbrace') ?? endTok
   }
 
+  const targetFields =
+    targetKind === 'workflow'
+      ? { workflow: agent }
+      : targetKind === 'goal'
+        ? { goal: agent }
+        : { agent }
+
   return {
     effect,
     effectRange: effectTok.range as SourceRange,
     role: roleTok.value as string,
     roleRange: roleTok.range as SourceRange,
-    ...(isWorkflow ? { workflow: agent } : { agent }),
+    ...targetFields,
     agentRange,
     workflows,
     workflowsRanges,

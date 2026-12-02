@@ -71,6 +71,7 @@ export { computeDefinitionHash } from './definition-hash'
 export { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint'
 export type { DeployBundleDirent, DeployBundleFs } from './fs'
 export { deployBundleToWorkspaceFileSystem } from './fs'
+export { compileGoalBlock, computeGoalContractHash } from './goal'
 export { uuidv7 } from './ids'
 export {
   type LowerDiagnostic,

@@ -95,4 +95,69 @@ export function inlineTsFileRefs(ast: SwirlsFile, opts: InlineTsFileRefsOptions)
   for (const graph of ast.workflows) {
     inlineTsRefsOnNodes(graph.nodes, swirlsFilePath, read)
   }
+
+  const inlineSingle = (
+    cv: { kind: string; path?: string; range?: unknown; pathRange?: unknown } | undefined,
+  ) => {
+    if (cv?.kind !== 'ts_file_ref' || typeof cv.path !== 'string') {
+      return undefined
+    }
+
+    const resolved = resolveTsRefFullPath(swirlsFilePath, cv.path)
+    const code = read(resolved, 'utf-8')
+    return {
+      kind: 'ts_block' as const,
+      code,
+      range: cv.range as NodeDecl['range'],
+      innerRange: cv.pathRange as NodeDecl['range'],
+    }
+  }
+
+  for (const goal of ast.goals ?? []) {
+    for (const inv of goal.invariants) {
+      const inlined = inlineSingle(inv.check)
+
+      if (inlined) {
+        inv.check = inlined
+      }
+    }
+
+    for (const check of goal.ensure) {
+      const inlined = inlineSingle(check.check)
+
+      if (inlined) {
+        check.check = inlined
+      }
+    }
+
+    for (const opt of goal.optimize) {
+      if (opt.kind === 'custom') {
+        const inlined = inlineSingle(opt.score)
+
+        if (inlined) {
+          opt.score = inlined
+        }
+      }
+    }
+  }
+
+  for (const mock of ast.mocks ?? []) {
+    const inlined = inlineSingle(mock.handler)
+
+    if (inlined) {
+      mock.handler = inlined
+    }
+  }
+
+  for (const playbook of ast.playbooks ?? []) {
+    for (const c of playbook.cases) {
+      if (c.judge) {
+        const inlined = inlineSingle(c.judge.ts)
+
+        if (inlined) {
+          c.judge.ts = inlined
+        }
+      }
+    }
+  }
 }

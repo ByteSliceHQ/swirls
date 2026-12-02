@@ -6,7 +6,7 @@ import type { Diagnostic, SwirlsFile } from '../ast'
 import { DURATION_SYNTAX_HINT } from '../duration'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
-import type { ExpectDecl, PlaybookCaseDecl, PlaybookEvalDecl } from './ast'
+import type { ExpectDecl, PlaybookCaseDecl } from './ast'
 
 function parseJsonCode(
   code: string,
@@ -72,9 +72,13 @@ function validateExpect(
       parseJsonCode(assertion.value.code, assertion.range, diagnostics, 'equals')
     }
 
-    if (assertion.kind === 'duration' && assertion.maxSeconds == null) {
+    if (
+      assertion.kind === 'budget' &&
+      assertion.duration !== undefined &&
+      assertion.durationSeconds == null
+    ) {
       diagnostics.push({
-        message: `Invalid duration max — expected ${DURATION_SYNTAX_HINT}`,
+        message: `Invalid budget duration — expected ${DURATION_SYNTAX_HINT}`,
         range: assertion.range,
         severity: 'error',
       })
@@ -82,28 +86,55 @@ function validateExpect(
   }
 }
 
-function validateCaseLike(
-  entry: PlaybookCaseDecl | PlaybookEvalDecl,
-  kind: 'case' | 'eval',
+function validateCase(
+  entry: PlaybookCaseDecl,
   playbookName: string,
   diagnostics: Diagnostic[],
-  idx: WorkspaceResourceIndex | undefined,
+  lookups: {
+    workflows: Set<string>
+    goals: Set<string>
+    agents: Set<string>
+  },
 ): void {
-  const label = `playbook "${playbookName}" ${kind} "${entry.name}"`
+  const label = `playbook "${playbookName}" case "${entry.name}"`
 
-  if (!entry.workflow) {
+  if (entry.workflow && entry.goal) {
     diagnostics.push({
-      message: `${label} requires workflow: <name>`,
+      message: `${label} cannot set both workflow: and goal:`,
+      range: entry.goalRange ?? entry.range,
+      severity: 'error',
+    })
+  } else if (!entry.workflow && !entry.goal) {
+    diagnostics.push({
+      message: `${label} requires workflow: <name> or goal: <name>`,
       range: entry.range,
       severity: 'error',
     })
-  } else if (idx) {
-    const workflowNames = nameLookup(new Set(), idx.workflows)
+  } else if (entry.workflow && !lookups.workflows.has(entry.workflow)) {
+    diagnostics.push({
+      message: `${label} references unknown workflow "${entry.workflow}"`,
+      range: entry.workflowRange ?? entry.range,
+      severity: 'error',
+    })
+  } else if (entry.goal && !lookups.goals.has(entry.goal)) {
+    diagnostics.push({
+      message: `${label} references unknown goal "${entry.goal}"`,
+      range: entry.goalRange ?? entry.range,
+      severity: 'error',
+    })
+  }
 
-    if (!workflowNames.has(entry.workflow)) {
+  if (entry.by) {
+    if (!entry.goal) {
       diagnostics.push({
-        message: `${label} references unknown workflow "${entry.workflow}"`,
-        range: entry.workflowRange ?? entry.range,
+        message: `${label} by: override is only valid when targeting a goal:`,
+        range: entry.byRange ?? entry.range,
+        severity: 'error',
+      })
+    } else if (!lookups.workflows.has(entry.by) && !lookups.agents.has(entry.by)) {
+      diagnostics.push({
+        message: `${label} by: references unknown workflow or agent "${entry.by}"`,
+        range: entry.byRange ?? entry.range,
         severity: 'error',
       })
     }
@@ -133,19 +164,10 @@ function validateCaseLike(
     }
   }
 
-  validateExpect(entry.expect, diagnostics, label, entry.range, kind === 'case')
-
-  if (kind === 'eval') {
-    const ev = entry as PlaybookEvalDecl
-
-    if (!ev.judge && !ev.expect) {
-      diagnostics.push({
-        message: `${label} requires judge: { … } and/or expect { … }`,
-        range: entry.range,
-        severity: 'error',
-      })
-    }
-  }
+  // Goal-targeted cases automatically inherit goal.ensure + goal.invariant + goal.budget,
+  // so expect/judge are optional. Workflow-targeted cases need expect and/or judge.
+  const requireExpect = !entry.goal && !entry.judge
+  validateExpect(entry.expect, diagnostics, label, entry.range, requireExpect)
 }
 
 export function validatePlaybookBlocks(
@@ -154,6 +176,12 @@ export function validatePlaybookBlocks(
 ): Diagnostic[] {
   const diagnostics: Diagnostic[] = []
   const seenPlaybooks = new Set<string>()
+
+  const lookups = {
+    workflows: nameLookup(new Set((ast.workflows ?? []).map((w) => w.name)), idx?.workflows),
+    goals: nameLookup(new Set((ast.goals ?? []).map((g) => g.name)), idx?.goals),
+    agents: nameLookup(new Set((ast.agent ?? []).map((a) => a.name)), idx?.agent),
+  }
 
   for (const playbook of ast.playbooks ?? []) {
     if (seenPlaybooks.has(playbook.name)) {
@@ -179,9 +207,9 @@ export function validatePlaybookBlocks(
       }
     }
 
-    if (playbook.cases.length === 0 && playbook.evals.length === 0) {
+    if (playbook.cases.length === 0) {
       diagnostics.push({
-        message: `playbook "${playbook.name}" must declare at least one case or eval`,
+        message: `playbook "${playbook.name}" must declare at least one case`,
         range: playbook.range,
         severity: 'error',
       })
@@ -192,27 +220,14 @@ export function validatePlaybookBlocks(
     for (const c of playbook.cases) {
       if (entryNames.has(c.name)) {
         diagnostics.push({
-          message: `Duplicate case/eval name "${c.name}" in playbook "${playbook.name}"`,
+          message: `Duplicate case name "${c.name}" in playbook "${playbook.name}"`,
           range: c.range,
           severity: 'error',
         })
       }
 
       entryNames.add(c.name)
-      validateCaseLike(c, 'case', playbook.name, diagnostics, idx)
-    }
-
-    for (const e of playbook.evals) {
-      if (entryNames.has(e.name)) {
-        diagnostics.push({
-          message: `Duplicate case/eval name "${e.name}" in playbook "${playbook.name}"`,
-          range: e.range,
-          severity: 'error',
-        })
-      }
-
-      entryNames.add(e.name)
-      validateCaseLike(e, 'eval', playbook.name, diagnostics, idx)
+      validateCase(c, playbook.name, diagnostics, lookups)
     }
   }
 

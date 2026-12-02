@@ -56,6 +56,14 @@ export type {
   EdgeDecl,
   FormDecl,
   FormVisibility,
+  GoalBudgetDecl,
+  GoalBuiltInOptimizeMetric,
+  GoalCheckDecl,
+  GoalDecl,
+  GoalInvariantDecl,
+  GoalOnViolation,
+  GoalOptimizeDecl,
+  GoalOptimizeDirection,
   JsonBlockInfo,
   JsonSchemaLiteral,
   McpAuthMode,
@@ -108,6 +116,9 @@ export {
   type DurationUnit,
   parseDurationSeconds,
 } from './duration'
+export { GOAL_BUILTIN_OPTIMIZE_METRICS } from './goal/ast'
+export { parseGoalBlock } from './goal/parser'
+export { validateGoalBlocks } from './goal/validator'
 export {
   configStringValue,
   connectionProviderForNode,

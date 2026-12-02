@@ -29,6 +29,7 @@ import { parseConnectorBlock } from './connector/parser'
 import { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
 import { parseDecisionBlock } from './decision'
 import { parseDiskBlock } from './disk/parser'
+import { parseGoalBlock } from './goal/parser'
 import type { Token } from './lexer'
 import { Lexer } from './lexer'
 import { parseMcpBlock } from './mcp/parser'
@@ -90,8 +91,8 @@ const SCHEDULE_PROPS: PropSpec = {
   enabled: 'boolean',
 }
 
-/** Keys that list entries rather than set a value (`page:` in an app nav). */
-const REPEATABLE_KEYS = new Set(['page'])
+/** Keys that list entries rather than set a value (`page:` in an app nav, `minimize:`/`maximize:` in goal optimize). */
+const REPEATABLE_KEYS = new Set(['page', 'minimize', 'maximize'])
 
 export interface ParseResult {
   ast: SwirlsFile
@@ -132,6 +133,7 @@ const TOP_LEVEL_DECL_KEYWORDS = [
   'schema',
   'role',
   'policy',
+  'goal',
   'mock',
   'playbook',
   'query',
@@ -342,6 +344,7 @@ class Parser {
       actions: [],
       roles: [],
       policies: [],
+      goals: [],
       apps: [],
       mocks: [],
       playbooks: [],
@@ -729,6 +732,18 @@ class Parser {
 
           if (decl) {
             ast.policies.push(decl)
+          }
+
+          continue
+        }
+
+        if (kw === 'goal') {
+          const dc = this.lastBlockComment
+          this.lastBlockComment = undefined
+          const decl = parseGoalBlock(this.delegate(), dc)
+
+          if (decl) {
+            ast.goals!.push(decl)
           }
 
           continue
@@ -2064,6 +2079,8 @@ class Parser {
     description?: string
     concurrency?: number
     executionTokenTtl?: string
+    achieves?: string
+    achievesRange?: SourceRange
   } {
     const nodes: NodeDecl[] = []
     const edges: EdgeDecl[] = []
@@ -2071,6 +2088,8 @@ class Parser {
     let description: string | undefined
     let concurrency: number | undefined
     let executionTokenTtl: string | undefined
+    let achieves: string | undefined
+    let achievesRange: SourceRange | undefined
     let flowRange: SourceRange | undefined
     const seen = new Set<string>()
     const block = isSubgraph ? 'subgraph' : 'workflow'
@@ -2224,6 +2243,32 @@ class Parser {
         continue
       }
 
+      if (
+        (t.kind === 'identifier' || t.kind === 'keyword') &&
+        t.value === 'achieves' &&
+        this.tokens[this.index + 1]?.kind === 'colon'
+      ) {
+        if (isSubgraph) {
+          this.error('achieves is not valid inside subgraph { }', t)
+        }
+
+        this.noteProp(seen, block, t)
+        this.advance()
+        this.expect('colon')
+        const vt = this.peek()
+
+        if (vt && (vt.kind === 'identifier' || vt.kind === 'keyword' || vt.kind === 'string')) {
+          this.advance()
+          achieves = String(vt.value)
+          achievesRange = { ...vt.range }
+        } else {
+          this.error('Expected goal name after achieves:', vt)
+          this.parseValue()
+        }
+
+        continue
+      }
+
       if (t.kind === 'keyword' && t.value === 'flow') {
         const result = this.parseFlowBlock()
 
@@ -2294,6 +2339,8 @@ class Parser {
       description,
       concurrency,
       executionTokenTtl,
+      achieves,
+      achievesRange,
     }
   }
 
@@ -2321,8 +2368,17 @@ class Parser {
       return null
     }
 
-    const { nodes, edges, flowRange, label, description, concurrency, executionTokenTtl } =
-      this.parseWorkflowInnerBody(false)
+    const {
+      nodes,
+      edges,
+      flowRange,
+      label,
+      description,
+      concurrency,
+      executionTokenTtl,
+      achieves,
+      achievesRange,
+    } = this.parseWorkflowInnerBody(false)
 
     const end = this.expect('rbrace') ?? this.peek()
 
@@ -2332,6 +2388,8 @@ class Parser {
       description,
       concurrency,
       executionTokenTtl,
+      achieves,
+      achievesRange,
       docComment,
       nodes,
       edges,
@@ -3165,6 +3223,9 @@ class Parser {
     let resourceType: TriggerDecl['resourceType'] = 'form'
     let resourceName = ''
     let workflowName = ''
+    let goalName: string | undefined
+    let goalNameRange: SourceRange | undefined
+    let targetKind: 'workflow' | 'goal' | undefined
     let enabled: boolean | undefined
 
     while (!this.eof()) {
@@ -3204,17 +3265,45 @@ class Parser {
 
           const resNameTok = this.advance()
           const arrow = this.expect('arrow')
-          const workflowTok = this.advance()
+          const nextTok = this.advance()
 
           if (
             ['form', 'webhook', 'schedule'].includes(first) &&
             resNameTok?.kind === 'identifier' &&
-            arrow &&
-            workflowTok?.kind === 'identifier'
+            arrow
           ) {
-            resourceType = first as TriggerDecl['resourceType']
-            resourceName = resNameTok.value as string
-            workflowName = workflowTok.value as string
+            if (
+              nextTok?.kind === 'keyword' &&
+              (nextTok.value === 'goal' ||
+                nextTok.value === 'workflow' ||
+                nextTok.value === 'graph')
+            ) {
+              const targetTok = this.advance()
+
+              if (targetTok && (targetTok.kind === 'identifier' || targetTok.kind === 'keyword')) {
+                resourceType = first as TriggerDecl['resourceType']
+                resourceName = resNameTok.value as string
+
+                if (nextTok.value === 'goal') {
+                  targetKind = 'goal'
+                  goalName = String(targetTok.value)
+                  goalNameRange = { ...targetTok.range }
+                  workflowName = ''
+                } else {
+                  targetKind = 'workflow'
+                  workflowName = String(targetTok.value)
+                  goalName = undefined
+                  goalNameRange = undefined
+                }
+              }
+            } else if (nextTok?.kind === 'identifier') {
+              resourceType = first as TriggerDecl['resourceType']
+              resourceName = resNameTok.value as string
+              workflowName = nextTok.value as string
+              goalName = undefined
+              goalNameRange = undefined
+              targetKind = undefined
+            }
           }
 
           continue
@@ -3231,6 +3320,9 @@ class Parser {
       resourceType,
       resourceName,
       workflowName,
+      goalName,
+      goalNameRange,
+      targetKind,
       docComment,
       enabled,
       range: rangeFromTokens(start, end ?? nameTok),

@@ -13,6 +13,7 @@ import type {
   ConnectorDecl,
   DiskDecl,
   FormDecl,
+  GoalDecl,
   McpDecl,
   MockDecl,
   NodeDecl,
@@ -100,6 +101,7 @@ type SwirlsDeclaration =
   | { type: 'connection'; decl: ConnectionDecl }
   | { type: 'connector'; decl: ConnectorDecl }
   | { type: 'action'; decl: ActionDecl }
+  | { type: 'goal'; decl: GoalDecl }
   | { type: 'mock'; decl: MockDecl }
   | { type: 'playbook'; decl: PlaybookDecl }
   | { type: 'role'; decl: RoleDecl }
@@ -360,6 +362,16 @@ export function getDeclarationAtPosition(
     }
   }
 
+  const goalMatch = trimmed.match(/^\s*goal\s+([a-zA-Z0-9_]+)/)
+
+  if (goalMatch && (word === 'goal' || word === goalMatch[1])) {
+    const goal = ast.goals?.find((g) => g.name === goalMatch[1])
+
+    if (goal) {
+      return { type: 'goal', decl: goal }
+    }
+  }
+
   const roleMatch = trimmed.match(/^\s*role\s+([a-zA-Z0-9_]+)/)
 
   if (roleMatch && (word === 'role' || word === roleMatch[1])) {
@@ -388,14 +400,18 @@ export function getDeclarationAtPosition(
     }
   }
 
-  // Trigger binding line: form: ResourceName -> GraphName
-  if (/^\s*(form|webhook|schedule)\s*:\s*[a-zA-Z0-9_]+\s*->\s*[a-zA-Z0-9_]+/.test(trimmed)) {
+  // Trigger binding line: form: ResourceName -> [goal|workflow] TargetName
+  if (
+    /^\s*(form|webhook|schedule)\s*:\s*[a-zA-Z0-9_]+\s*->\s*(?:(?:goal|workflow|graph)\s+)?[a-zA-Z0-9_]+/.test(
+      trimmed,
+    )
+  ) {
     const bindingMatch = trimmed.match(
-      /(form|webhook|schedule)\s*:\s*([a-zA-Z0-9_]+)\s*->\s*([a-zA-Z0-9_]+)/,
+      /(form|webhook|schedule)\s*:\s*([a-zA-Z0-9_]+)\s*->\s*(?:(goal|workflow|graph)\s+)?([a-zA-Z0-9_]+)/,
     )
 
     if (bindingMatch) {
-      const [, resourceType, resourceName, workflowName] = bindingMatch
+      const [, resourceType, resourceName, targetKind, targetName] = bindingMatch
 
       if (word === resourceName) {
         if (resourceType === 'form') {
@@ -423,11 +439,31 @@ export function getDeclarationAtPosition(
         }
       }
 
-      if (word === workflowName) {
-        const graph = ast.workflows.find((g) => g.name === word)
+      if (word === targetName) {
+        if (targetKind === 'goal') {
+          const goal = ast.goals?.find((g) => g.name === word)
 
-        if (graph) {
-          return { type: 'graph', decl: graph }
+          if (goal) {
+            return { type: 'goal', decl: goal }
+          }
+        } else if (targetKind === 'workflow' || targetKind === 'graph') {
+          const graph = ast.workflows.find((g) => g.name === word)
+
+          if (graph) {
+            return { type: 'graph', decl: graph }
+          }
+        } else {
+          const graph = ast.workflows.find((g) => g.name === word)
+
+          if (graph) {
+            return { type: 'graph', decl: graph }
+          }
+
+          const goal = ast.goals?.find((g) => g.name === word)
+
+          if (goal) {
+            return { type: 'goal', decl: goal }
+          }
         }
       }
     }

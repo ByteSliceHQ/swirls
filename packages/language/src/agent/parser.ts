@@ -768,6 +768,8 @@ export function parseAgentBlock(
   let wallet: AgentWalletDecl | undefined
   let context: AgentContextDecl | undefined
   let suggestions: AgentSuggestionDecl[] | undefined
+  let achieves: string | undefined
+  let achievesRange: SourceRange | undefined
   const profiles: AgentProfileDecl[] = []
 
   while (!d.eof()) {
@@ -1070,6 +1072,21 @@ export function parseAgentBlock(
       continue
     }
 
+    if (key === 'achieves') {
+      const vt = d.peek()
+
+      if (vt && (vt.kind === 'identifier' || vt.kind === 'keyword' || vt.kind === 'string')) {
+        d.advance()
+        achieves = String(vt.value)
+        achievesRange = { ...vt.range }
+      } else {
+        d.error('Expected goal name after achieves:', vt)
+        d.parseValue()
+      }
+
+      continue
+    }
+
     d.parseValue()
   }
 
@@ -1112,6 +1129,8 @@ export function parseAgentBlock(
     wallet,
     context,
     suggestions,
+    achieves,
+    achievesRange,
     profiles,
     docComment,
     range: rangeFromTokens(start, end ?? nameTok),
