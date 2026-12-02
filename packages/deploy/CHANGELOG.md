@@ -1,5 +1,11 @@
 # @swirls/deploy
 
+## 0.3.0
+
+### Minor Changes
+
+- e7315ee: Add the `goal` DSL primitive (`input`, `output`, `by`, `invariant`, `ensure`, `optimize`, `budget`, and deployment `contractHash`) and refactor `trigger`, `playbook`, `policy`, `mock`, `workflow`, and `agent` to compose cleanly with goals.
+
 ## 0.2.0
 
 ### Minor Changes
