@@ -28,6 +28,7 @@ import type {
   DiskDecl,
   EdgeDecl,
   FormDecl,
+  GoalDecl,
   McpDecl,
   MigrationDecl,
   NetworkDecl,
@@ -56,7 +57,6 @@ import type {
   JudgeDecl,
   PlaybookCaseDecl,
   PlaybookDecl,
-  PlaybookEvalDecl,
 } from './playbook/ast'
 import type { QueryDecl } from './query/ast'
 
@@ -1451,6 +1451,10 @@ function serializeAgent(a: AgentDecl): string {
     lines.push(`  suggestions: [ ${items} ]`)
   }
 
+  if (a.achieves) {
+    lines.push(`  achieves: ${a.achieves}`)
+  }
+
   let body = lines.join('\n')
   const profileParts = (a.profiles ?? []).map((p) => serializeAgentProfile(p))
 
@@ -1648,6 +1652,10 @@ function serializeWorkflow(w: WorkflowDecl): string {
     lines.push(`  executionTokenTtl: ${escapeString(w.executionTokenTtl)}`)
   }
 
+  if (w.achieves != null) {
+    lines.push(`  achieves: ${w.achieves}`)
+  }
+
   for (const n of w.nodes) {
     lines.push(withDoc(n, n.isRoot ? serializeRoot(n) : serializeNode(n), '  '))
   }
@@ -1781,7 +1789,14 @@ function serializeView(v: ViewDecl): string {
 }
 
 function serializeTrigger(t: TriggerDecl): string {
-  const binding = `${t.resourceType}:${t.resourceName} -> ${t.workflowName}`
+  const target =
+    t.targetKind === 'goal' && t.goalName
+      ? `goal ${t.goalName}`
+      : t.targetKind === 'workflow'
+        ? `workflow ${t.workflowName}`
+        : t.workflowName
+
+  const binding = `${t.resourceType}:${t.resourceName} -> ${target}`
   const lines = [`  ${binding}`]
 
   if (t.enabled != null) {
@@ -1816,7 +1831,13 @@ function serializeRole(role: RoleDecl): string {
 }
 
 function serializeGrant(g: PolicyGrant): string {
-  const target = g.workflow !== undefined ? `workflow ${g.workflow}` : `agent ${g.agent}`
+  const target =
+    g.workflow !== undefined
+      ? `workflow ${g.workflow}`
+      : g.goal !== undefined
+        ? `goal ${g.goal}`
+        : `agent ${g.agent}`
+
   const head = `  ${g.effect} ${g.role} -> ${target}`
   const body: string[] = []
 
@@ -1881,6 +1902,12 @@ function serializeMock(m: MockDecl): string {
     lines.push(`  output: ${fenced('json', m.output.code, '  ')}`)
   } else if (m.outputLiteral) {
     lines.push(`  output: ${JSON.stringify(m.outputLiteral)}`)
+  }
+
+  if (m.handler?.kind === 'ts_block') {
+    lines.push(`  handler: ${fenced('ts', m.handler.code, '  ')}`)
+  } else if (m.handler?.kind === 'ts_file_ref') {
+    lines.push(`  handler: @ts ${escapeString(m.handler.path)}`)
   }
 
   if (m.generate === true) {
@@ -1951,8 +1978,6 @@ function serializeAssertion(a: ExpectAssertion, indent: string): string[] {
   switch (a.kind) {
     case 'status':
       return [`${indent}status: ${a.status}`]
-    case 'duration':
-      return [`${indent}duration: { max: ${JSON.stringify(a.max)} }`]
     case 'output':
       return a.value
         ? [`${indent}output: ${fenced('json', a.value.code, indent)}`]
@@ -2014,6 +2039,10 @@ function serializeJudge(judge: JudgeDecl, indent: string): string {
     return `${indent}judge: ${fenced('ts', judge.ts.code, indent)}`
   }
 
+  if (judge.ts?.kind === 'ts_file_ref') {
+    return `${indent}judge: @ts ${escapeString(judge.ts.path)}`
+  }
+
   const parts: string[] = []
 
   if (judge.rubric) {
@@ -2043,12 +2072,18 @@ function serializeJudge(judge: JudgeDecl, indent: string): string {
   return `${indent}judge: { ${parts.join(', ')} }`
 }
 
-function serializeCaseOrEvalBody(
-  entry: PlaybookCaseDecl | PlaybookEvalDecl,
-  indent: string,
-): string[] {
+function serializeCaseBody(entry: PlaybookCaseDecl, indent: string): string[] {
   const lines: string[] = []
-  lines.push(`${indent}workflow: ${entry.workflow}`)
+
+  if (entry.goal) {
+    lines.push(`${indent}goal: ${entry.goal}`)
+  } else if (entry.workflow) {
+    lines.push(`${indent}workflow: ${entry.workflow}`)
+  }
+
+  if (entry.by) {
+    lines.push(`${indent}by: ${entry.by}`)
+  }
 
   if (entry.input) {
     lines.push(`${indent}input: ${fenced('json', entry.input.code, indent)}`)
@@ -2072,11 +2107,11 @@ function serializeCaseOrEvalBody(
     lines.push(`${indent}skip: ${JSON.stringify(entry.skip)}`)
   }
 
-  if ('retries' in entry && entry.retries != null) {
+  if (entry.retries != null) {
     lines.push(`${indent}retries: ${entry.retries}`)
   }
 
-  if ('judge' in entry && entry.judge) {
+  if (entry.judge) {
     lines.push(serializeJudge(entry.judge, indent))
   }
 
@@ -2108,13 +2143,152 @@ function serializePlaybook(p: PlaybookDecl): string {
 
   for (const c of p.cases) {
     lines.push(`  case ${c.name} {`)
-    lines.push(...serializeCaseOrEvalBody(c, '    '))
+    lines.push(...serializeCaseBody(c, '    '))
     lines.push('  }')
   }
 
-  for (const e of p.evals) {
-    lines.push(`  eval ${e.name} {`)
-    lines.push(...serializeCaseOrEvalBody(e, '    '))
+  lines.push('}')
+  return `${lines.join('\n')}\n`
+}
+
+function serializeTsConfigValue(cv: ConfigValue | undefined, indent: string): string | null {
+  if (cv?.kind === 'ts_block') {
+    return fenced('ts', cv.code, indent)
+  }
+
+  if (cv?.kind === 'ts_file_ref') {
+    return `@ts ${escapeString(cv.path)}`
+  }
+
+  return null
+}
+
+function serializeGoal(g: GoalDecl): string {
+  const lines: string[] = [`goal ${g.name} {`]
+
+  if (g.label && g.label !== g.name) {
+    lines.push(`  label: ${escapeString(g.label)}`)
+  }
+
+  if (g.description != null) {
+    lines.push(`  description: ${escapeString(g.description)}`)
+  }
+
+  if (g.objective != null) {
+    lines.push(`  objective: ${escapeString(g.objective)}`)
+  }
+
+  if (g.inputSchemaRef) {
+    lines.push(`  input: ${g.inputSchemaRef}`)
+  } else if (g.inputSchemaBlock) {
+    lines.push(`  input: ${fenced('json', g.inputSchemaBlock.code, '  ')}`)
+  } else if (g.inputSchema) {
+    lines.push(`  input: ${fenced('json', JSON.stringify(g.inputSchema, null, 2), '  ')}`)
+  }
+
+  if (g.outputSchemaRef) {
+    lines.push(`  output: ${g.outputSchemaRef}`)
+  } else if (g.outputSchemaBlock) {
+    lines.push(`  output: ${fenced('json', g.outputSchemaBlock.code, '  ')}`)
+  } else if (g.outputSchema) {
+    lines.push(`  output: ${fenced('json', JSON.stringify(g.outputSchema, null, 2), '  ')}`)
+  }
+
+  if (g.by) {
+    lines.push(`  by: ${g.by}`)
+  }
+
+  if (g.invariants.length > 0) {
+    lines.push('  invariant {')
+
+    for (const inv of g.invariants) {
+      lines.push(`    ${inv.name} {`)
+
+      if (inv.before?.length) {
+        lines.push(`      before: [${inv.before.join(', ')}]`)
+      }
+
+      if (inv.query) {
+        lines.push(`      query: ${inv.query}`)
+      }
+
+      if (inv.onViolation) {
+        lines.push(`      onViolation: ${inv.onViolation}`)
+      }
+
+      const checkText = serializeTsConfigValue(inv.check, '      ')
+
+      if (checkText) {
+        lines.push(`      check: ${checkText}`)
+      }
+
+      lines.push('    }')
+    }
+
+    lines.push('  }')
+  }
+
+  if (g.ensure.length > 0) {
+    lines.push('  ensure {')
+
+    for (const check of g.ensure) {
+      lines.push(`    ${check.name} {`)
+
+      if (check.query) {
+        lines.push(`      query: ${check.query}`)
+      }
+
+      const checkText = serializeTsConfigValue(check.check, '      ')
+
+      if (checkText) {
+        lines.push(`      check: ${checkText}`)
+      }
+
+      lines.push('    }')
+    }
+
+    lines.push('  }')
+  }
+
+  if (g.optimize.length > 0) {
+    lines.push('  optimize {')
+
+    for (const opt of g.optimize) {
+      if (opt.kind === 'builtin') {
+        lines.push(`    ${opt.direction}: ${opt.metric}`)
+      } else {
+        const scoreText = serializeTsConfigValue(opt.score, '    ')
+
+        lines.push(
+          scoreText
+            ? `    ${opt.direction}: ${opt.name} ${scoreText}`
+            : `    ${opt.direction}: ${opt.name}`,
+        )
+      }
+    }
+
+    lines.push('  }')
+  }
+
+  if (g.budget) {
+    lines.push('  budget {')
+
+    if (g.budget.cost !== undefined) {
+      lines.push(`    cost: ${g.budget.cost}`)
+    }
+
+    if (g.budget.tokens !== undefined) {
+      lines.push(`    tokens: ${g.budget.tokens}`)
+    }
+
+    if (g.budget.duration !== undefined) {
+      lines.push(`    duration: ${escapeString(g.budget.duration)}`)
+    }
+
+    if (g.budget.attempts !== undefined) {
+      lines.push(`    attempts: ${g.budget.attempts}`)
+    }
+
     lines.push('  }')
   }
 
@@ -2234,6 +2408,10 @@ export function serialize(ast: SwirlsFile): string {
 
   for (const g of ast.workflows) {
     parts.push(withDoc(g, serializeWorkflow(g)))
+  }
+
+  for (const goal of ast.goals ?? []) {
+    parts.push(withDoc(goal, serializeGoal(goal)))
   }
 
   for (const st of ast.streams ?? []) {

@@ -140,6 +140,29 @@ agent a {
 secret s { vars: [K] }
 `
 
+const INLINE_GOAL_INVARIANT = `secret s { vars: [OPENROUTER_API_KEY] }
+agent quoting_agent {
+  secrets: s
+  model: "anthropic/claude-sonnet-4.6"
+}
+workflow send_quote {
+  label: "Send quote"
+  root { type: code code: @ts { return {} } }
+}
+goal generate_quote {
+  by: quoting_agent
+  invariant {
+    minimum_margin {
+      before: [send_quote]
+      check: @ts { return true }
+    }
+  }
+  ensure {
+    ok { check: @ts { return true } }
+  }
+}
+`
+
 const INLINE_APP_PAGE_REFERENCES = `secret s { vars: [K] }
 agent a {
   secrets: s
@@ -564,6 +587,14 @@ connection c {
     line: 22,
     refSubstring: 'review_n',
     expectedDefSubstring: 'node review_n',
+  },
+  {
+    name: 'goal-invariant-before',
+    astField: 'beforeRanges',
+    inline: INLINE_GOAL_INVARIANT,
+    line: 13,
+    refSubstring: 'send_quote',
+    expectedDefSubstring: 'workflow send_quote',
   },
   // Structural-only: composite config keys not discovered by AST scan
   { name: 'struct-config-profile', astField: 'configFields.profile' },

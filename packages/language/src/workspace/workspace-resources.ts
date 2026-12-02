@@ -11,6 +11,7 @@ import type { ConnectorDecl } from '../connector/ast'
 import type { DatabaseDecl } from '../database/ast'
 import type { DecisionDecl } from '../decision'
 import type { DiskDecl } from '../disk/ast'
+import type { GoalDecl } from '../goal/ast'
 import type { McpDecl } from '../mcp/ast'
 import type { OperationDecl } from '../operation/ast'
 import { type ParseResult, parse as parseSource } from '../parser'
@@ -80,6 +81,8 @@ export type WorkspaceResourceIndex = {
   connector: ResourceDeclMap
   /** Top-level `app` block declaration sites. */
   apps: ResourceDeclMap
+  /** Top-level `goal` block declaration sites. */
+  goals?: ResourceDeclMap
   /** Top-level `mock` block declaration sites. */
   mocks: ResourceDeclMap
   /** Top-level `playbook` block declaration sites. */
@@ -116,6 +119,8 @@ export type WorkspaceResourceIndex = {
   connectorBlocks: Map<string, ConnectorDecl>
   /** Action block bodies for cross-file integration node validation. */
   actionBlocks: Map<string, ActionDecl>
+  /** Goal block bodies for cross-file validation and LSP navigation. */
+  goalBlocks?: Map<string, GoalDecl>
 }
 
 function pushSite(map: ResourceDeclMap, name: string, site: DeclSite) {
@@ -188,6 +193,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     queries: emptyDeclMap(),
     connector: emptyDeclMap(),
     apps: emptyDeclMap(),
+    goals: emptyDeclMap(),
     mocks: emptyDeclMap(),
     playbooks: emptyDeclMap(),
     schemas: emptyDeclMap(),
@@ -207,6 +213,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     connectionBlocks: new Map(),
     connectorBlocks: new Map(),
     actionBlocks: new Map(),
+    goalBlocks: new Map(),
   }
 }
 
@@ -271,6 +278,7 @@ const RESOURCE_MAP_KINDS: Array<{
     | 'queries'
     | 'connector'
     | 'apps'
+    | 'goals'
     | 'mocks'
     | 'playbooks'
     | 'schemas'
@@ -300,6 +308,7 @@ const RESOURCE_MAP_KINDS: Array<{
   { key: 'queries', label: 'query' },
   { key: 'connector', label: 'connector' },
   { key: 'apps', label: 'app' },
+  { key: 'goals', label: 'goal' },
   { key: 'mocks', label: 'mock' },
   { key: 'playbooks', label: 'playbook' },
   { key: 'schemas', label: 'schema' },
@@ -478,6 +487,11 @@ export function buildWorkspaceResourceIndex(args: {
 
     for (const a of ast.apps ?? []) {
       pushSite(idx.apps, a.name, siteFromRange(relativePath, a.range))
+    }
+
+    for (const g of ast.goals ?? []) {
+      pushSite(idx.goals!, g.name, siteFromRange(relativePath, g.range))
+      idx.goalBlocks!.set(g.name, g)
     }
 
     for (const m of ast.mocks ?? []) {

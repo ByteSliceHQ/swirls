@@ -69,6 +69,7 @@ const KEYWORDS = new Set([
   'executionTokenTtl',
   'mock',
   'playbook',
+  'goal',
   'case',
   'eval',
   'expect',

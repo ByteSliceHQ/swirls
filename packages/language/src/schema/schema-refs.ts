@@ -140,6 +140,25 @@ export function inlineNamedSchemaRefs(
     }),
   }))
 
+  const goals = (ast.goals ?? []).map((goal) => {
+    const inputResolved = goal.inputSchemaRef ? lit(goal.inputSchemaRef) : undefined
+    const outputResolved = goal.outputSchemaRef ? lit(goal.outputSchemaRef) : undefined
+
+    const {
+      inputSchemaRef: _inputSchemaRef,
+      inputSchemaRefRange: _inputSchemaRefRange,
+      outputSchemaRef: _outputSchemaRef,
+      outputSchemaRefRange: _outputSchemaRefRange,
+      ...rest
+    } = goal
+
+    return {
+      ...rest,
+      ...(inputResolved !== undefined ? { inputSchema: inputResolved } : {}),
+      ...(outputResolved !== undefined ? { outputSchema: outputResolved } : {}),
+    }
+  })
+
   return {
     ...ast,
     forms,
@@ -148,6 +167,7 @@ export function inlineNamedSchemaRefs(
     views,
     actions,
     workflows,
+    goals,
     schemas: [],
   }
 }
@@ -321,6 +341,31 @@ export function validateSchemaFieldRefs(
         }
       }
     }
+  }
+
+  for (const goal of ast.goals ?? []) {
+    const ctx = `Goal "${goal.name}"`
+
+    if (goal.inputSchema !== undefined && goal.inputSchemaRef) {
+      out.push(
+        diag(
+          `${ctx} cannot combine inline input and input: <name>`,
+          goal.inputSchemaRefRange ?? goal.range,
+        ),
+      )
+    }
+
+    if (goal.outputSchema !== undefined && goal.outputSchemaRef) {
+      out.push(
+        diag(
+          `${ctx} cannot combine inline output and output: <name>`,
+          goal.outputSchemaRefRange ?? goal.range,
+        ),
+      )
+    }
+
+    check(goal.inputSchemaRef, goal.inputSchemaRefRange, goal.range, `${ctx} input`)
+    check(goal.outputSchemaRef, goal.outputSchemaRefRange, goal.range, `${ctx} output`)
   }
 
   return out

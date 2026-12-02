@@ -149,12 +149,16 @@ function collectWorkflowReferences(
       if (caseDecl.workflow === workflowName) {
         pushRange(locations, uri, caseDecl.workflowRange)
       }
-    }
 
-    for (const evalDecl of pb.evals) {
-      if (evalDecl.workflow === workflowName) {
-        pushRange(locations, uri, evalDecl.workflowRange)
+      if (caseDecl.by === workflowName) {
+        pushRange(locations, uri, caseDecl.byRange)
       }
+    }
+  }
+
+  for (const goal of ast.goals ?? []) {
+    if (goal.by === workflowName) {
+      pushRange(locations, uri, goal.byRange)
     }
   }
 
@@ -419,6 +423,52 @@ export function getReferences(
     for (const pb of ast.playbooks ?? []) {
       if (pb.mocks === mockDecl.name) {
         pushRange(locations, uri, pb.mocksRange)
+      }
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'goal') {
+    const goalDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, goalDecl.range)
+    }
+
+    for (const wf of ast.workflows ?? []) {
+      if (wf.achieves === goalDecl.name) {
+        pushRange(locations, uri, wf.achievesRange)
+      }
+    }
+
+    for (const ag of ast.agent ?? []) {
+      if (ag.achieves === goalDecl.name) {
+        pushRange(locations, uri, ag.achievesRange)
+      }
+    }
+
+    for (const trig of ast.triggers ?? []) {
+      if (trig.goalName === goalDecl.name) {
+        pushRange(locations, uri, trig.goalNameRange ?? trig.range)
+      } else if (!trig.targetKind && trig.workflowName === goalDecl.name) {
+        pushRange(locations, uri, trig.range)
+      }
+    }
+
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.goal === goalDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
+    for (const pb of ast.playbooks ?? []) {
+      for (const caseDecl of pb.cases) {
+        if (caseDecl.goal === goalDecl.name) {
+          pushRange(locations, uri, caseDecl.goalRange)
+        }
       }
     }
 

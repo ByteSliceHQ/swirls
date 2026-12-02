@@ -40,7 +40,19 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'inputSchemaRefRange' ||
         key === 'outputSchemaRef' ||
         key === 'outputSchemaRefRange' ||
-        key === 'visibilityRange'
+        key === 'visibilityRange' ||
+        key === 'achievesRange' ||
+        key === 'goalNameRange' ||
+        key === 'goalRange' ||
+        key === 'byRange' ||
+        key === 'queryRange' ||
+        key === 'beforeRanges' ||
+        key === 'onViolationRange' ||
+        key === 'metricRange' ||
+        key === 'costRange' ||
+        key === 'tokensRange' ||
+        key === 'durationRange' ||
+        key === 'attemptsRange'
       ) {
         continue
       }

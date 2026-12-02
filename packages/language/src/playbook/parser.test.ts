@@ -102,7 +102,7 @@ playbook smoke {
 
     expect(pb.cases[0]?.expect?.assertions.map((a) => a.kind)).toEqual([
       'status',
-      'duration',
+      'budget',
       'called',
       'notCalled',
       'order',
@@ -167,13 +167,13 @@ playbook quality {
     const { ast, errors } = parse(source)
     expect(errors).toEqual([])
     const pb = ast.playbooks[0]!
-    expect(pb.evals).toHaveLength(2)
-    expect(pb.evals[0]?.judge?.rubric).toBe('criteria')
-    expect(pb.evals[0]?.judge?.minScore).toBe(0.7)
-    expect(pb.evals[0]?.judge?.label).toBe('draft_voice')
-    expect(pb.evals[0]?.judge?.model).toBe('google/gemini-2.5-flash')
-    expect(pb.evals[0]?.retries).toBe(1)
-    expect(pb.evals[1]?.judge?.ts?.kind).toBe('ts_block')
+    expect(pb.cases).toHaveLength(2)
+    expect(pb.cases[0]?.judge?.rubric).toBe('criteria')
+    expect(pb.cases[0]?.judge?.minScore).toBe(0.7)
+    expect(pb.cases[0]?.judge?.label).toBe('draft_voice')
+    expect(pb.cases[0]?.judge?.model).toBe('google/gemini-2.5-flash')
+    expect(pb.cases[0]?.retries).toBe(1)
+    expect(pb.cases[1]?.judge?.ts?.kind).toBe('ts_block')
   })
 
   test('round-trips playbook serialize', () => {

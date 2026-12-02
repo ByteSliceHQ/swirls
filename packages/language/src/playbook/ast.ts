@@ -1,5 +1,5 @@
 /**
- * AST for top-level `playbook` blocks (hosted test suites).
+ * AST for top-level `playbook` blocks (hosted test suites and benchmarks).
  */
 
 import type { ConfigValue, JsonBlockInfo, SourceRange } from '../ast'
@@ -12,14 +12,6 @@ export type ExpectAssertion =
   | {
       kind: 'status'
       status: ExpectStatus
-      severity?: AssertionSeverity
-      label?: string
-      range: SourceRange
-    }
-  | {
-      kind: 'duration'
-      max: string
-      maxSeconds?: number
       severity?: AssertionSeverity
       label?: string
       range: SourceRange
@@ -132,21 +124,6 @@ export interface ExpectDecl {
   range: SourceRange
 }
 
-export interface PlaybookCaseDecl {
-  name: string
-  workflow: string
-  workflowRange?: SourceRange
-  input?: JsonBlockInfo
-  inputLiteral?: Record<string, unknown>
-  dataset?: JsonBlockInfo
-  timeout?: string
-  timeoutSeconds?: number
-  tags?: string[]
-  skip?: string
-  expect?: ExpectDecl
-  range: SourceRange
-}
-
 export interface JudgeDecl {
   rubric?: string
   criteria?: string
@@ -154,15 +131,26 @@ export interface JudgeDecl {
   severity?: AssertionSeverity
   label?: string
   model?: string
-  /** Deterministic @ts scorer over execution outputs. */
+  /** Deterministic @ts scorer (or @ts file ref) over execution outputs. */
   ts?: ConfigValue
   range: SourceRange
 }
 
-export interface PlaybookEvalDecl {
+/**
+ * One scenario inside a `playbook` block (authored as `case <name> { … }`;
+ * `eval <name> { … }` is accepted as a parser alias). Targets either a
+ * `workflow:` or a `goal:` (with optional `by:` executor override for
+ * benchmarking competing strategies against the same goal).
+ */
+export interface PlaybookCaseDecl {
   name: string
-  workflow: string
+  workflow?: string
   workflowRange?: SourceRange
+  goal?: string
+  goalRange?: SourceRange
+  /** Optional executor override (`workflow` or `agent`) when targeting a `goal:`. */
+  by?: string
+  byRange?: SourceRange
   input?: JsonBlockInfo
   inputLiteral?: Record<string, unknown>
   dataset?: JsonBlockInfo
@@ -176,6 +164,9 @@ export interface PlaybookEvalDecl {
   range: SourceRange
 }
 
+/** Alias retained for compatibility; `case` and `eval` share one unified shape. */
+export type PlaybookEvalDecl = PlaybookCaseDecl
+
 /** Top-level `playbook <name> { … }` suite. */
 export interface PlaybookDecl {
   name: string
@@ -187,6 +178,5 @@ export interface PlaybookDecl {
   mocksRange?: SourceRange
   tags?: string[]
   cases: PlaybookCaseDecl[]
-  evals: PlaybookEvalDecl[]
   range: SourceRange
 }

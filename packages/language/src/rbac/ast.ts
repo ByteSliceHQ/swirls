@@ -63,7 +63,11 @@ interface PolicyGrantBase {
 }
 
 export type PolicyGrant = PolicyGrantBase &
-  ({ agent: string; workflow?: never } | { workflow: string; agent?: never })
+  (
+    | { agent: string; workflow?: never; goal?: never }
+    | { workflow: string; agent?: never; goal?: never }
+    | { goal: string; agent?: never; workflow?: never }
+  )
 
 /** File retention settings inside `policy { files { … } }`. */
 export interface FilePolicySettings {

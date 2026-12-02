@@ -7,6 +7,7 @@ import { APP_THEMES } from './app-themes'
 import { connectionModePairError } from './connection-mode'
 import { decisionDefinitionSchema } from './decision'
 import { deviceOsSchema } from './device'
+import { deploymentDefinitionGoalSchema } from './goal'
 import {
   aiProviderSchema,
   configValueKindSchema,
@@ -171,6 +172,8 @@ export const deploymentDefinitionAgentBlockSchema = z.object({
     .array(deploymentDefinitionAgentSuggestionSchema)
     .max(AGENT_SUGGESTION_LIMITS.maxCount)
     .optional(),
+  /** Optional `goal` block name this agent conforms to (`achieves: <goal>`). */
+  achieves: z.string().min(1).optional(),
 })
 
 /**
@@ -757,16 +760,28 @@ export const deploymentDefinitionWorkflowSchema = z.object({
    * workflow snapshots, so they never appear in the workflow list / UI.
    */
   synthetic: z.boolean().optional(),
+  /** Optional `goal` block name this workflow conforms to (`achieves: <goal>`). */
+  achieves: z.string().min(1).optional(),
 })
 
-export const deploymentDefinitionTriggerSchema = z.object({
-  id: uuidLike,
-  name: z.string(),
-  resourceType: triggerTypeSchema,
-  resourceId: uuidLike,
-  workflowId: uuidLike,
-  enabled: z.boolean().optional(),
-})
+export const deploymentDefinitionTriggerSchema = z
+  .object({
+    id: uuidLike,
+    name: z.string(),
+    resourceType: triggerTypeSchema,
+    resourceId: uuidLike,
+    workflowId: uuidLike.optional(),
+    goalId: uuidLike.optional(),
+    enabled: z.boolean().optional(),
+  })
+  .superRefine((trigger, ctx) => {
+    if ((trigger.workflowId === undefined) === (trigger.goalId === undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Trigger must set exactly one of workflowId or goalId',
+      })
+    }
+  })
 
 /** One condition inside a role's `match { }` (eq for scalar, in for list). */
 export const deploymentDefinitionClaimConditionSchema = z.object({
@@ -792,6 +807,7 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
   policyGrantBase.extend({
     agent: z.string(),
     workflow: z.never().optional(),
+    goal: z.never().optional(),
     workflows: z.array(z.string()).optional(),
     tools: z.array(z.string()).optional(),
   }),
@@ -801,6 +817,17 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
       .min(1)
       .refine((name) => name !== '*'),
     agent: z.never().optional(),
+    goal: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+  }),
+  policyGrantBase.extend({
+    goal: z
+      .string()
+      .min(1)
+      .refine((name) => name !== '*'),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
   }),
@@ -874,6 +901,8 @@ export const deploymentDefinitionSchema = z
     /** Role-to-agent grants (`policy { allow <role> -> agent … }`). Grants
      * present opts the deployment into deny-by-default enforcement. */
     policies: z.array(deploymentDefinitionPolicySchema).optional(),
+    /** Operational goal contracts (`goal name { … }`). */
+    goals: z.array(deploymentDefinitionGoalSchema).optional(),
     /** Hosted test harness mock declarations, retained as jsonb-friendly data. */
     mockBlocks: z.array(deploymentDefinitionMockBlockSchema).optional(),
     /** Hosted test harness playbook declarations, retained as jsonb-friendly data. */
@@ -915,6 +944,7 @@ export const deploymentDefinitionSchema = z
       (val.apps?.length ?? 0) +
       (val.roles?.length ?? 0) +
       (val.policies?.length ?? 0) +
+      (val.goals?.length ?? 0) +
       (val.mockBlocks?.length ?? 0) +
       (val.playbookBlocks?.length ?? 0)
 
@@ -1064,7 +1094,82 @@ export const deploymentDefinitionSchema = z
         }
       }
     }
+
+    const goalNames = new Set<string>()
+    const goalIds = new Set<string>()
+    const workflowById = new Map(workflows.map((w) => [w.id, w.name]))
+    const agentById = new Map((val.agentBlocks ?? []).map((a) => [a.id, a.name]))
+    const queryNames = new Set((val.queryBlocks ?? []).map((q) => q.name))
+
+    for (const [gi, goal] of (val.goals ?? []).entries()) {
+      if (goalNames.has(goal.name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['goals', gi, 'name'],
+          message: `Duplicate goal name "${goal.name}"`,
+        })
+      }
+
+      goalNames.add(goal.name)
+      goalIds.add(goal.id)
+
+      const resolvedName =
+        goal.executorKind === 'workflow'
+          ? workflowById.get(goal.executorId)
+          : agentById.get(goal.executorId)
+
+      if (resolvedName !== goal.executorName) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['goals', gi, 'executorId'],
+          message: `Goal "${goal.name}" references unknown ${goal.executorKind} "${goal.executorName}"`,
+        })
+      }
+
+      for (const [ii, inv] of (goal.invariants ?? []).entries()) {
+        if (inv.query && !queryNames.has(inv.query)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['goals', gi, 'invariants', ii, 'query'],
+            message: `Goal "${goal.name}" invariant "${inv.name}" references unknown query "${inv.query}"`,
+          })
+        }
+      }
+
+      for (const [ei, check] of goal.ensure.entries()) {
+        if (check.query && !queryNames.has(check.query)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['goals', gi, 'ensure', ei, 'query'],
+            message: `Goal "${goal.name}" ensure check "${check.name}" references unknown query "${check.query}"`,
+          })
+        }
+      }
+    }
+
+    for (const [ti, trigger] of (val.triggers ?? []).entries()) {
+      if (trigger.goalId && !goalIds.has(trigger.goalId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['triggers', ti, 'goalId'],
+          message: `Trigger "${trigger.name}" references unknown goalId "${trigger.goalId}"`,
+        })
+      }
+    }
   })
+
+export {
+  deploymentDefinitionGoalSchema,
+  type DeploymentDefinitionGoal,
+  type GoalBudget,
+  type GoalBuiltInOptimizeMetric,
+  type GoalCheck,
+  type GoalExecutorKind,
+  type GoalInvariant,
+  type GoalOnViolation,
+  type GoalOptimizeDirection,
+  type GoalOptimizeObjective,
+} from './goal'
 
 export type DeploymentDefinition = z.infer<typeof deploymentDefinitionSchema>
 export type DeploymentDefinitionView = z.infer<typeof deploymentDefinitionViewSchema>

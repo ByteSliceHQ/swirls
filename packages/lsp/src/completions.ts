@@ -127,6 +127,11 @@ const TOP_LEVEL_KEYWORDS: CompletionItem[] = [
     detail: 'Define a workflow',
   },
   {
+    label: 'goal',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Define a verifiable operational goal contract',
+  },
+  {
     label: 'trigger',
     kind: CompletionItemKind.Keyword,
     detail: 'Define a trigger',

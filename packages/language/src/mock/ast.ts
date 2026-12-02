@@ -2,7 +2,7 @@
  * AST for top-level `mock` blocks (playbook side-effect stubs).
  */
 
-import type { JsonBlockInfo, SourceRange } from '../ast'
+import type { ConfigValue, JsonBlockInfo, SourceRange } from '../ast'
 
 export type MockMode = 'all' | 'off' | 'selective'
 
@@ -41,6 +41,8 @@ export interface MockDecl {
   /** Static output (@json). */
   output?: JsonBlockInfo
   outputLiteral?: Record<string, unknown>
+  /** Stateful handler (@ts { … } or @ts "…") receiving `{ args, state }`. */
+  handler?: ConfigValue
   /** LLM-generated stub; true or inline ai config. */
   generate?: boolean | MockAiConfig
   review?: MockReviewConfig

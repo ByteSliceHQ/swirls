@@ -12,6 +12,7 @@ import type { ConnectorDecl } from './connector/ast'
 import type { DatabaseDecl, MigrationDecl } from './database/ast'
 import type { DecisionDecl } from './decision'
 import type { DiskDecl } from './disk/ast'
+import type { GoalDecl } from './goal/ast'
 import type { McpDecl } from './mcp/ast'
 import type { MockDecl } from './mock/ast'
 import type { NetworkDecl } from './network/ast'
@@ -35,6 +36,17 @@ export type { ComputerDecl, ComputerHarnessDecl } from './computer/ast'
 export type { ConnectorDecl } from './connector/ast'
 export type { DatabaseDecl, MigrationDecl, PrismaBlockInfo } from './database/ast'
 export type { DiskDecl } from './disk/ast'
+export {
+  GOAL_BUILTIN_OPTIMIZE_METRICS,
+  type GoalBudgetDecl,
+  type GoalBuiltInOptimizeMetric,
+  type GoalCheckDecl,
+  type GoalDecl,
+  type GoalInvariantDecl,
+  type GoalOnViolation,
+  type GoalOptimizeDecl,
+  type GoalOptimizeDirection,
+} from './goal/ast'
 export type { McpAuthMode, McpDecl } from './mcp/ast'
 export type {
   NetworkDatabaseExposureDecl,
@@ -298,6 +310,9 @@ export interface WorkflowDecl {
   concurrency?: number
   /** Lifetime of the execution authorization token (`executionTokenTtl:`). */
   executionTokenTtl?: string
+  /** Optional `goal` block name this workflow conforms to (`achieves: <goal>`). */
+  achieves?: string
+  achievesRange?: SourceRange
   /** Doc comment (block-comment style) immediately above this declaration; shown on hover. */
   docComment?: string
   nodes: NodeDecl[]
@@ -315,9 +330,15 @@ export interface TriggerDecl {
   resourceType: TriggerType
   resourceName: string
   workflowName: string
+  /** Explicit or resolved goal target (`form: req -> goal generate_quote` or bare goal name). */
+  goalName?: string
+  goalNameRange?: SourceRange
+  /** Explicitly written target kind when author wrote `-> goal <name>` or `-> workflow <name>`. */
+  targetKind?: 'workflow' | 'goal'
   /** Resolved UUIDs for deploy payloads; not produced by the parser. */
   resourceId?: string
   workflowId?: string
+  goalId?: string
   /** Doc comment (block-comment style) immediately above this declaration; shown on hover. */
   docComment?: string
   enabled?: boolean
@@ -409,6 +430,8 @@ export interface SwirlsFile {
   /** Role-to-resource grants (`policy { allow <role> -> agent … }`). A policy
    * with grants opts the deployment into deny-by-default enforcement. */
   policies: PolicyDecl[]
+  /** Operational goal contracts (`goal name { … }`). */
+  goals?: GoalDecl[]
   /** Bespoke OpenUI-backed interfaces (`app name { shell, nav, page … }`). */
   apps: AppDecl[]
   /** Side-effect stubs for playbook runs (`mock name { … }`). */

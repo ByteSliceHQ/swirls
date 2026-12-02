@@ -371,6 +371,11 @@ function tryStandaloneResourceDefinition(
         return resolveNamed(target, idx?.workflows.get(grant.workflow), uri, ctx)
       }
 
+      if (grant.goal && inRange(grant.agentRange)) {
+        const target = (ast.goals ?? []).find((x) => x.name === grant.goal)
+        return resolveNamed(target, idx?.goals?.get(grant.goal), uri, ctx)
+      }
+
       if (grant.agent && grant.agent !== '*' && inRange(grant.agentRange)) {
         const target = (ast.agent ?? []).find((x) => x.name === grant.agent)
         return resolveNamed(target, idx?.agent.get(grant.agent), uri, ctx)
@@ -688,43 +693,117 @@ function tryStandaloneResourceDefinition(
     }
 
     for (const caseDecl of pb.cases) {
-      if (caseDecl.workflowRange && inRange(caseDecl.workflowRange)) {
+      if (caseDecl.workflow && caseDecl.workflowRange && inRange(caseDecl.workflowRange)) {
         const target = ast.workflows.find((x) => x.name === caseDecl.workflow)
         return resolveNamed(target, idx?.workflows.get(caseDecl.workflow), uri, ctx)
       }
 
-      const expectNodeLoc = tryPlaybookExpectNodeDefinition(
-        ast,
-        caseDecl.workflow,
-        caseDecl.expect,
-        inRange,
-        uri,
-        ctx,
-      )
+      if (caseDecl.goal && caseDecl.goalRange && inRange(caseDecl.goalRange)) {
+        const target = (ast.goals ?? []).find((x) => x.name === caseDecl.goal)
+        return resolveNamed(target, idx?.goals?.get(caseDecl.goal), uri, ctx)
+      }
 
-      if (expectNodeLoc) {
-        return expectNodeLoc
+      if (caseDecl.by && caseDecl.byRange && inRange(caseDecl.byRange)) {
+        const wf = ast.workflows.find((x) => x.name === caseDecl.by)
+
+        if (wf || idx?.workflows.has(caseDecl.by)) {
+          return resolveNamed(wf, idx?.workflows.get(caseDecl.by), uri, ctx)
+        }
+
+        const ag = (ast.agent ?? []).find((x) => x.name === caseDecl.by)
+        return resolveNamed(ag, idx?.agent.get(caseDecl.by), uri, ctx)
+      }
+
+      if (caseDecl.workflow) {
+        const expectNodeLoc = tryPlaybookExpectNodeDefinition(
+          ast,
+          caseDecl.workflow,
+          caseDecl.expect,
+          inRange,
+          uri,
+          ctx,
+        )
+
+        if (expectNodeLoc) {
+          return expectNodeLoc
+        }
+      }
+    }
+  }
+
+  for (const goal of ast.goals ?? []) {
+    if (goal.by && goal.byRange && inRange(goal.byRange)) {
+      const wf = ast.workflows.find((x) => x.name === goal.by)
+
+      if (wf || idx?.workflows.has(goal.by)) {
+        return resolveNamed(wf, idx?.workflows.get(goal.by), uri, ctx)
+      }
+
+      const ag = (ast.agent ?? []).find((x) => x.name === goal.by)
+      return resolveNamed(ag, idx?.agent.get(goal.by), uri, ctx)
+    }
+
+    if (goal.inputSchemaRef && goal.inputSchemaRefRange && inRange(goal.inputSchemaRefRange)) {
+      const target = (ast.schemas ?? []).find((x) => x.name === goal.inputSchemaRef)
+      return resolveNamed(target, idx?.schemas.get(goal.inputSchemaRef), uri, ctx)
+    }
+
+    if (goal.outputSchemaRef && goal.outputSchemaRefRange && inRange(goal.outputSchemaRefRange)) {
+      const target = (ast.schemas ?? []).find((x) => x.name === goal.outputSchemaRef)
+      return resolveNamed(target, idx?.schemas.get(goal.outputSchemaRef), uri, ctx)
+    }
+
+    for (const inv of goal.invariants) {
+      if (inv.query && inv.queryRange && inRange(inv.queryRange)) {
+        const target = (ast.queries ?? []).find((x) => x.name === inv.query)
+        return resolveNamed(target, idx?.queries.get(inv.query), uri, ctx)
+      }
+
+      if (inv.before && inv.beforeRanges) {
+        for (let i = 0; i < inv.before.length; i++) {
+          const r = inv.beforeRanges[i]
+          const name = inv.before[i]
+
+          if (r && name && inRange(r)) {
+            const action = (ast.actions ?? []).find((x) => x.name === name)
+
+            if (action || idx?.actions.has(name)) {
+              return resolveNamed(action, idx?.actions.get(name), uri, ctx)
+            }
+
+            const wf = ast.workflows.find((x) => x.name === name)
+            return resolveNamed(wf, idx?.workflows.get(name), uri, ctx)
+          }
+        }
       }
     }
 
-    for (const evalDecl of pb.evals) {
-      if (evalDecl.workflowRange && inRange(evalDecl.workflowRange)) {
-        const target = ast.workflows.find((x) => x.name === evalDecl.workflow)
-        return resolveNamed(target, idx?.workflows.get(evalDecl.workflow), uri, ctx)
+    for (const check of goal.ensure) {
+      if (check.query && check.queryRange && inRange(check.queryRange)) {
+        const target = (ast.queries ?? []).find((x) => x.name === check.query)
+        return resolveNamed(target, idx?.queries.get(check.query), uri, ctx)
       }
+    }
+  }
 
-      const expectNodeLoc = tryPlaybookExpectNodeDefinition(
-        ast,
-        evalDecl.workflow,
-        evalDecl.expect,
-        inRange,
-        uri,
-        ctx,
-      )
+  for (const wf of ast.workflows ?? []) {
+    if (wf.achieves && wf.achievesRange && inRange(wf.achievesRange)) {
+      const target = (ast.goals ?? []).find((x) => x.name === wf.achieves)
+      return resolveNamed(target, idx?.goals?.get(wf.achieves), uri, ctx)
+    }
+  }
 
-      if (expectNodeLoc) {
-        return expectNodeLoc
-      }
+  for (const ag of ast.agent ?? []) {
+    if (ag.achieves && ag.achievesRange && inRange(ag.achievesRange)) {
+      const target = (ast.goals ?? []).find((x) => x.name === ag.achieves)
+      return resolveNamed(target, idx?.goals?.get(ag.achieves), uri, ctx)
+    }
+  }
+
+  for (const trig of ast.triggers ?? []) {
+    if (trig.goalName && trig.goalNameRange && inRange(trig.goalNameRange)) {
+      const target = (ast.goals ?? []).find((x) => x.name === trig.goalName)
+      return resolveNamed(target, idx?.goals?.get(trig.goalName), uri, ctx)
     }
   }
 
@@ -771,19 +850,23 @@ function tryCrossFileTriggerBinding(
 
   const trimmed = lineText.trim()
 
-  if (!/^\s*(form|webhook|schedule)\s*:\s*[a-zA-Z0-9_]+\s*->\s*[a-zA-Z0-9_]+/.test(trimmed)) {
+  if (
+    !/^\s*(form|webhook|schedule)\s*:\s*[a-zA-Z0-9_]+\s*->\s*(?:(?:goal|workflow|graph)\s+)?[a-zA-Z0-9_]+/.test(
+      trimmed,
+    )
+  ) {
     return null
   }
 
   const bindingMatch = trimmed.match(
-    /(form|webhook|schedule)\s*:\s*([a-zA-Z0-9_]+)\s*->\s*([a-zA-Z0-9_]+)/,
+    /(form|webhook|schedule)\s*:\s*([a-zA-Z0-9_]+)\s*->\s*(?:(goal|workflow|graph)\s+)?([a-zA-Z0-9_]+)/,
   )
 
   if (!bindingMatch) {
     return null
   }
 
-  const [, resourceType, resourceName, workflowName] = bindingMatch
+  const [, resourceType, resourceName, targetKind, targetName] = bindingMatch
   const idx = ctx.workspaceIndex
 
   if (word === resourceName) {
@@ -800,8 +883,19 @@ function tryCrossFileTriggerBinding(
     }
   }
 
-  if (word === workflowName) {
-    return resolveNamed(undefined, idx.workflows.get(workflowName), uri, ctx)
+  if (word === targetName) {
+    if (targetKind === 'goal') {
+      return resolveNamed(undefined, idx.goals?.get(targetName), uri, ctx)
+    }
+
+    if (targetKind === 'workflow' || targetKind === 'graph') {
+      return resolveNamed(undefined, idx.workflows.get(targetName), uri, ctx)
+    }
+
+    return (
+      resolveNamed(undefined, idx.workflows.get(targetName), uri, ctx) ??
+      resolveNamed(undefined, idx.goals?.get(targetName), uri, ctx)
+    )
   }
 
   return null

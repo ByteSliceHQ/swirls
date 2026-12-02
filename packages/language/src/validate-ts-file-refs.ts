@@ -84,5 +84,53 @@ export function validateTsFileRefs(ast: SwirlsFile, opts: ValidateTsFileRefsOpti
     validateTsRefsOnNodes(graph.nodes, swirlsFilePath, existsSync, out)
   }
 
+  const checkTsRef = (
+    cv: { kind: string; path?: string; range?: SourceRange; pathRange?: SourceRange } | undefined,
+  ) => {
+    if (cv?.kind !== 'ts_file_ref' || typeof cv.path !== 'string' || !cv.range || !cv.pathRange) {
+      return
+    }
+
+    const raw = cv.path.trim()
+
+    if (!raw) {
+      out.push(diag('@ts file path is empty', cv.range))
+    } else if (!pathEndsWithTsSwirls(raw)) {
+      out.push(diag(`@ts file reference must end with .ts.swirls, got "${raw}"`, cv.pathRange))
+    } else {
+      const abs = resolveTsRefFullPath(swirlsFilePath, raw)
+
+      if (!existsSync(abs)) {
+        out.push(diag(`@ts file not found: ${raw}`, cv.pathRange))
+      }
+    }
+  }
+
+  for (const goal of ast.goals ?? []) {
+    for (const inv of goal.invariants) {
+      checkTsRef(inv.check)
+    }
+
+    for (const check of goal.ensure) {
+      checkTsRef(check.check)
+    }
+
+    for (const opt of goal.optimize) {
+      if (opt.kind === 'custom') {
+        checkTsRef(opt.score)
+      }
+    }
+  }
+
+  for (const mock of ast.mocks ?? []) {
+    checkTsRef(mock.handler)
+  }
+
+  for (const playbook of ast.playbooks ?? []) {
+    for (const c of playbook.cases) {
+      checkTsRef(c.judge?.ts)
+    }
+  }
+
   return out
 }

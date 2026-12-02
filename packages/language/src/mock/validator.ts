@@ -218,7 +218,7 @@ export function validateMockBlocks(
     const isDefaults = mock.name === 'defaults'
 
     if (isDefaults) {
-      if (mock.action || mock.node || mock.output || mock.review) {
+      if (mock.action || mock.node || mock.output || mock.handler || mock.review) {
         diagnostics.push(
           diag(
             'mock defaults may only set mode/only/except/ai — use named mocks for action/node/review stubs',
@@ -226,6 +226,18 @@ export function validateMockBlocks(
           ),
         )
       }
+    }
+
+    if (mock.handler?.kind === 'ts_block' && mock.handler.code.trim() === '') {
+      diagnostics.push(
+        diag(`mock "${mock.name}" handler: @ts block cannot be empty`, mock.handler.range),
+      )
+    }
+
+    if (mock.handler && (mock.output || mock.outputLiteral !== undefined)) {
+      diagnostics.push(
+        diag(`mock "${mock.name}" cannot set both handler: and output:`, mock.handler.range),
+      )
     }
 
     if (mock.mode === 'selective' && (!mock.only || mock.only.length === 0)) {
