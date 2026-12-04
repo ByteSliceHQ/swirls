@@ -67,6 +67,9 @@
                   }
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -78,7 +81,10 @@
               "type": "code",
               "code": "// Function body for the \"Transform data\" node in external-ts-file-pattern.swirls.\n// The same context object is in scope as in an inline @ts block.\nconst items = context.nodes.root.output.items || []\nconst processed = items.map(function(item) {\n  return {\n    name: item.name ? item.name.toUpperCase() : \"\",\n    value: item.value || 0,\n    doubled: (item.value || 0) * 2\n  }\n})\nconst total = processed.reduce(function(sum, item) { return sum + item.value }, 0)\nreturn { items: processed, total: total }\n"
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-5",
@@ -89,7 +95,10 @@
               "type": "code",
               "code": "\n      const result = context.nodes.transform.output\n      return {\n        item_count: result.items ? result.items.length : 0,\n        total: result.total || 0,\n        processed_at: new Date().toISOString()\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -143,6 +152,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "afb1963e813baac6d23f8f848f5ebb6ff95dc996ebaca759c655e84f758d877d",
+  "definitionFingerprint": "b2d56db3cd3fee54eca9089ef931acbeffae722197d6d24c2ab10705cef57e77",
   "sourceFingerprint": "20ece7a1aa1d1a9147b5cd7ddb4d5feb691ae02a029c50256bdad6d0eeac37f4"
 }

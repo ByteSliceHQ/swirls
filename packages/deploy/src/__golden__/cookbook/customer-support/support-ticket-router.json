@@ -62,6 +62,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -94,8 +97,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -108,7 +110,10 @@
               "cases": ["critical", "standard"],
               "router": "\n      if (context.nodes.classify.output.urgency === \"critical\") return \"critical\"\n      return \"standard\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -128,6 +133,7 @@
             },
             "configValueKinds": {
               "url": "ts",
+              "headers": "ts",
               "body": "ts"
             }
           },
@@ -140,7 +146,10 @@
               "type": "code",
               "code": "\n      return {\n        queue: context.nodes.classify.output.department,\n        urgency: context.nodes.classify.output.urgency,\n        customer: context.nodes.root.output.customer_email,\n        subject: context.nodes.root.output.subject\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -213,6 +222,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "1897fc528e2a2dcaa0e2f56086023a6ad64c23d902d8b99dbc2b84804bde863f",
+  "definitionFingerprint": "893b081da84df879261d6be2403f1005feeb2f40ce8d0ded5cf6a99c7250ec9a",
   "sourceFingerprint": "2bccacb65c0cafc929bede8ecfb1744c50ef72e491b59003e02dce9c249e8bbd"
 }

@@ -75,6 +75,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -111,8 +114,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -125,7 +127,10 @@
               "cases": ["critical", "standard"],
               "router": "\n      if (context.nodes.classify.output.severity === \"critical\") return \"critical\"\n      return \"standard\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -145,6 +150,7 @@
             },
             "configValueKinds": {
               "url": "ts",
+              "headers": "ts",
               "body": "ts"
             }
           },
@@ -157,7 +163,10 @@
               "type": "code",
               "code": "\n      const bug = context.nodes.root.output\n      const cls = context.nodes.classify.output\n      return {\n        title: bug.title,\n        severity: cls.severity,\n        priority: cls.priority,\n        category: cls.category,\n        component: bug.component || \"unknown\",\n        team: cls.suggested_assignee_team || \"unassigned\"\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -255,6 +264,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "89998cfbd863db3bf9cea5365973565d0e71c88b4108e9d8150e0ebdcebbac88",
+  "definitionFingerprint": "fb14c219dc9ffabba96089b14676f60bfdc91c469a3f86f80196db31e1fa26f8",
   "sourceFingerprint": "7e1e8b86d061dc33ec72697fcca018ee12f6307858b19ef93513427afc99d08b"
 }

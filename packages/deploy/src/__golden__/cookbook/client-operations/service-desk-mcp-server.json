@@ -61,6 +61,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -104,6 +107,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           }
         ],
@@ -155,6 +161,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -168,7 +177,10 @@
               "version": "v1",
               "filter": "\n      return { ticket_id: { eq: context.nodes.root.output.ticket_id } }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "filter": "ts"
+            }
           },
           {
             "id": "id-10",
@@ -191,6 +203,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           }
         ],
@@ -333,6 +348,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "d348eaf66975d9f716db69283ab55b7306e212a3657c0ca38e38d9bc6cb7de1d",
+  "definitionFingerprint": "d6c095fcd2ae7424cdcdacc1f32bad26e9045b1cee38fc42014416657fa18b25",
   "sourceFingerprint": "604c2f0aa75aa6440cbf218adf1276dbefa317e84e9e7469bc4e4cc2b464bf5b"
 }

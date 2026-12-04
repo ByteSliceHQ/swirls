@@ -46,6 +46,9 @@
                   }
                 }
               }
+            },
+            "configValueKinds": {
+              "select": "sql"
             }
           },
           {
@@ -85,8 +88,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -98,7 +100,10 @@
               "type": "code",
               "code": "\n      const scores = context.nodes.score.output.scores || []\n      const top = scores.sort(function(a, b) { return b.score - a.score })[0]\n      return top || { id: \"\", score: 0, tier: \"cold\" }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -112,7 +117,12 @@
               "params": "\n      const top = context.nodes.pick_top.output\n      return {\n        lead_id: top.id,\n        score: top.score,\n        tier: top.tier,\n        scored_at: new Date().toISOString()\n      }\n    ",
               "condition": "\n      return context.nodes.pick_top.output.id !== \"\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "condition": "ts",
+              "insert": "sql",
+              "params": "ts"
+            }
           }
         ],
         "edges": [
@@ -237,6 +247,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "e4f1dee9a7e6f39b712b155cb319c85349e7045bc8d88f5937a9e4340b0fce45",
+  "definitionFingerprint": "6a1c98ffaee272fc9770b70e70a57702738e09aa377b96cc439a11bc38d1baab",
   "sourceFingerprint": "0c5c20b823c6627a79bc481a1a492ee61d915d832ec4595028b55252680b3e1e"
 }

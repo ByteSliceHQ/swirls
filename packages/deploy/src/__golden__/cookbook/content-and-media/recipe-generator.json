@@ -67,6 +67,9 @@
                   "type": "number"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -128,8 +131,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -141,7 +143,10 @@
               "type": "code",
               "code": "\n      const recipe = context.nodes.create_recipe.output\n      return {\n        name: recipe.name,\n        description: recipe.description || \"\",\n        total_time: recipe.prep_time + recipe.cook_time,\n        servings: recipe.servings || 4,\n        difficulty: recipe.difficulty || \"medium\",\n        ingredients: recipe.ingredients_list,\n        steps: recipe.instructions\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -195,6 +200,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "f93cb75656b350183e00a87b7bff6488b4902b2c2fce48216700d9834c0299f5",
+  "definitionFingerprint": "fed0b10a6d683c09372485aefeeeedddaa5022ee1bf3b15e2aaa5a412922dc4a",
   "sourceFingerprint": "9fbd42c3754af3dc74e4c9573b2aa60aa7145481f271ad02451f1fcb3c5d68fd"
 }

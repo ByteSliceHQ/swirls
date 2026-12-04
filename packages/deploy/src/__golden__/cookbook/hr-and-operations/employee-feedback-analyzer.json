@@ -62,6 +62,9 @@
                   "type": "number"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -103,8 +106,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -116,7 +118,10 @@
               "type": "code",
               "code": "\n      const fb = context.nodes.root.output\n      const analysis = context.nodes.analyze.output\n      return {\n        department: fb.department,\n        satisfaction: fb.satisfaction_score || 0,\n        sentiment: analysis.sentiment,\n        themes: analysis.themes,\n        priority: analysis.priority\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -208,6 +213,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "7c301a8decfa6dc261bc8dc8562162380e8c57ea915bc4361a1f9e194997e37b",
+  "definitionFingerprint": "0e4be590c8d1add59c65d607329409795745f2fed00ab49c625e27b3781a92f2",
   "sourceFingerprint": "d7c6f6f8d683269f745cc2f409fb6ff6045b8fbaa4712ff414c27ad3b96bb5de"
 }

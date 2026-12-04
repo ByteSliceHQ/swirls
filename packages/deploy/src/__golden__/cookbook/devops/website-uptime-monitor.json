@@ -35,6 +35,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -67,7 +70,10 @@
               "type": "code",
               "code": "\n      var statusCode = context.nodes.ping.meta ? context.nodes.ping.meta.status : 0\n      var isUp = statusCode >= 200 && statusCode < 400\n      return {\n        status: isUp ? \"up\" : \"down\",\n        status_code: statusCode,\n        timestamp: context.nodes.root.output.timestamp\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -79,7 +85,10 @@
               "cases": ["up", "down"],
               "router": "\n      return context.nodes.evaluate.output.status\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -90,7 +99,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"up\",\n        checked_at: context.nodes.evaluate.output.timestamp\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -217,6 +229,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "efbc80ed0f21d8e5d782c76c3089d1e20c26df1fa0d5972c6bef2a0bbc2b758a",
+  "definitionFingerprint": "4a85d5c0cc1ecc11f3f316ed233e105c2976df5a6490922d8777cb32988f343f",
   "sourceFingerprint": "fae0736c6c58acef3bd036daada9e182bd8c9367709285e8121e0ca3ce65267c"
 }

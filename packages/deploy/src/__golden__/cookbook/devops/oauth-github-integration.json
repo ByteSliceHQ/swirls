@@ -35,6 +35,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -64,7 +67,10 @@
               "type": "code",
               "code": "\n      const repo = context.nodes.fetch_repo.output\n      return {\n        name: repo.full_name || context.nodes.root.output.repo,\n        stars: repo.stargazers_count || 0,\n        forks: repo.forks_count || 0,\n        open_issues: repo.open_issues_count || 0,\n        watchers: repo.watchers_count || 0\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -139,6 +145,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "57b59e0f56f19b654a8f094c1121f4b5e1fe712bceeb4642189dba0653ee40ed",
+  "definitionFingerprint": "ceb11cbae25510c1e590be3f1120f9a6b2cfc9ec2bc628f07fcdf09db7aac276",
   "sourceFingerprint": "80fa47c42f1c08eeee78c33315e7a872dfc0e2f05f39fe0e48e73976cf2d612d"
 }

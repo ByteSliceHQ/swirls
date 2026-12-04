@@ -62,6 +62,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -92,8 +95,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -105,7 +107,10 @@
               "type": "code",
               "code": "\n      const req = context.nodes.root.output\n      const result = context.nodes.translate.output\n      return {\n        original: req.content,\n        translated: result.translation,\n        from: result.source_language,\n        to: req.target_language,\n        notes: result.notes || \"\"\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -159,6 +164,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "696116d1879942a0324ab7b9ef03d501dca2af381c3ecb2004df1441e4b2738c",
+  "definitionFingerprint": "5ce84e8d4e9d0137e98e5022242f5051bc633889cc886ee9968204630598a088",
   "sourceFingerprint": "f0434857691d666c6889b92cd23049c16c04afb7c51a2540139346d7153411d3"
 }

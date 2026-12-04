@@ -632,8 +632,8 @@ function buildDeploymentWorkflowPayload(
     }
 
     const configValueKinds = buildConfigValueKindsFromNodeDecl({
-      type: n.type,
       configFields: omitCredentialFieldsFromConfigFields(n.configFields),
+      config: persistConfig,
     })
 
     let secretsMapPayload: Record<string, string[]> | undefined = n.secretsMap

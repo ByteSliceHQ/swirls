@@ -49,6 +49,9 @@
                   "type": "object"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -60,7 +63,10 @@
               "type": "code",
               "code": "\n      const record = context.nodes.root.output\n      const issues = []\n\n      if (!record.payload || typeof record.payload !== \"object\") {\n        issues.push(\"payload is not an object\")\n      }\n\n      const keys = Object.keys(record.payload || {})\n      if (keys.length === 0) {\n        issues.push(\"payload is empty\")\n      }\n\n      for (const key of keys) {\n        if (record.payload[key] === null || record.payload[key] === undefined) {\n          issues.push(\"null value for key: \" + key)\n        }\n      }\n\n      return {\n        source: record.source,\n        field_count: keys.length,\n        issues: issues,\n        is_valid: issues.length === 0\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-5",
@@ -72,7 +78,10 @@
               "cases": ["valid", "invalid"],
               "router": "\n      if (context.nodes.validate.output.is_valid) return \"valid\"\n      return \"invalid\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -83,7 +92,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"accepted\",\n        source: context.nodes.validate.output.source,\n        fields: context.nodes.validate.output.field_count\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -94,7 +106,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"quarantined\",\n        source: context.nodes.validate.output.source,\n        issues: context.nodes.validate.output.issues\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -195,6 +210,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "8611c73e4c07dc0b20c9ca1c134b0bda9ff3e24ea4b520a85e01ece3430ce28b",
+  "definitionFingerprint": "7545a8b68514baa898ac58737b4454d142114245ba54d8a76d6aaa4681408d10",
   "sourceFingerprint": "8bb4789324811f234902409e63d7275e3ff02d22677355baf4639e48bb5202db"
 }

@@ -76,6 +76,9 @@
                   "enum": ["policy", "procedure", "contract", "proposal"]
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -114,8 +117,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -158,6 +160,9 @@
                   "outcome": "reject"
                 }
               ]
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -170,7 +175,10 @@
               "cases": ["approved", "needs_work"],
               "router": "\n      const review = context.reviews.manager_review\n      if (review.decision === \"approve\") return \"approved\"\n      return \"needs_work\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -181,7 +189,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"published\",\n        title: context.nodes.root.output.title,\n        author: context.nodes.root.output.author,\n        published_at: new Date().toISOString()\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -272,6 +283,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "802d451e412762ff6ae9c0d3ec101beef71279a395fa6ab56eec136138c88244",
+  "definitionFingerprint": "5e0207fc3bd1301a9d14e1cd37be580c3ef6147c0465a531b414401388e7ce18",
   "sourceFingerprint": "2c9c0e04b62485a3d41602e7a5db351d5ec328b3f5d8a242fa640249c3988288"
 }

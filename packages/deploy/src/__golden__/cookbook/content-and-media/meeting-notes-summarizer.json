@@ -66,6 +66,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -119,8 +122,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -132,7 +134,10 @@
               "type": "code",
               "code": "\n      const notes = context.nodes.root.output\n      const result = context.nodes.summarize.output\n      return {\n        title: notes.title,\n        date: notes.date || \"not specified\",\n        attendees: notes.attendees || \"not specified\",\n        summary: result.summary,\n        action_items: result.action_items,\n        decisions: result.decisions,\n        follow_ups: result.follow_ups || []\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -186,6 +191,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "c00fd43957b70048c6556abb390e44382913d2f6f17587a480c0777440c3cae4",
+  "definitionFingerprint": "6206efa36576e71e883301f6a46f4932237523cd4b886aade31c4cfe24c9b4f8",
   "sourceFingerprint": "e171dd3682c0dad77f80a8642ff253c7ddf73a7eaf1cc3899fab1bee32dd20f1"
 }

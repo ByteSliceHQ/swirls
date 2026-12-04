@@ -53,6 +53,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -69,8 +72,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -90,8 +92,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -103,7 +104,10 @@
               "type": "code",
               "code": "\n      return {\n        original_description: context.nodes.root.output.description,\n        optimized_prompt: context.nodes.create_prompt.output,\n        image: context.nodes.generate.output\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -162,6 +166,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "d5a05477e0ca86369827f889b57242409513c4c0c281b8decb9668e8618e34b4",
+  "definitionFingerprint": "0ad8036292e05bf7d8b448303159973c3839e27420643da003b26e8056327c6b",
   "sourceFingerprint": "3be47898ccd1c7fc9ba22324a50362913d05859cbea979610ad22e9c7c044030"
 }
