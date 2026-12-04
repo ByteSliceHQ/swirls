@@ -68,6 +68,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -101,8 +104,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -115,7 +117,10 @@
               "cases": ["hot", "other"],
               "router": "\n      if (context.nodes.score.output.tier === \"hot\") return \"hot\"\n      return \"other\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -146,7 +151,10 @@
               "type": "code",
               "code": "\n      return {\n        email: context.nodes.root.output.email,\n        company: context.nodes.root.output.company,\n        score: context.nodes.score.output.score,\n        tier: context.nodes.score.output.tier\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -244,6 +252,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "998e832e817230cb8c49e28891f1e3be3825902355b433081f6945e2be0f586c",
+  "definitionFingerprint": "a2f7feefa2c66a138b53377063c348aae83009b23a18b70fa56ae12cae99bb71",
   "sourceFingerprint": "34491a09326c39a372eab01ede5f12edb4db999e0d1cc69b4dbd99d92fe400b2"
 }

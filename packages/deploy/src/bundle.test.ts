@@ -893,7 +893,7 @@ graph g {
     expect(webhooksOut[0]?.headerName).toBeUndefined()
   })
 
-  test('includes configValueKinds for email string literals', () => {
+  test('records no configValueKinds for email string literals', () => {
     const source = `
 secret resend_creds {
   type: managed
@@ -943,15 +943,56 @@ workflow notify {
       text: 'Body',
     })
 
-    expect(send?.configValueKinds).toEqual({
-      from: 'literal',
-      to: 'literal',
-      subject: 'literal',
-      text: 'literal',
-    })
+    expect(send?.configValueKinds).toBeUndefined()
   })
 
-  test('includes configValueKinds for plain string disk command', () => {
+  test('records the kind of every code-valued http field, headers included', () => {
+    const source = `
+secret probe {
+  vars: [TOKEN]
+}
+
+workflow g {
+  label: "G"
+  root {
+    type: http
+    label: "Probe"
+    method: "POST"
+    url: "https://example.com/hook"
+    headers: @ts { return { "X-Probe": context.secrets.probe.TOKEN } }
+    body: @ts { return JSON.stringify({ ok: true }) }
+    secrets: {
+      probe: [TOKEN]
+    }
+  }
+}
+`
+
+    const result = parse(source)
+    expect(result.errors.length).toBe(0)
+
+    const { definition, parseError } = buildDeploymentDefinitionPayload(result.ast)
+    expect(parseError).toBeNull()
+
+    const parsed = parseDeploymentDefinition(definition)
+    expect(parsed.success).toBe(true)
+
+    if (!parsed.success) {
+      return
+    }
+
+    const http = parsed.data.workflows?.[0]?.nodes.find((n) => n.type === 'http')
+
+    expect(http?.config).toMatchObject({
+      url: 'https://example.com/hook',
+      headers: ' return { "X-Probe": context.secrets.probe.TOKEN } ',
+    })
+
+    // The url is a literal, so it has no entry; the method is never code.
+    expect(http?.configValueKinds).toEqual({ headers: 'ts', body: 'ts' })
+  })
+
+  test('records no configValueKinds for a plain string disk command', () => {
     const source = `
 disk proj {}
 
@@ -986,7 +1027,7 @@ workflow g {
       command: 'find poems -type f',
     })
 
-    expect(diskNode?.configValueKinds).toEqual({ command: 'literal' })
+    expect(diskNode?.configValueKinds).toBeUndefined()
   })
 
   test('maps mcp blocks and agent/profile mcp lists into the definition', () => {

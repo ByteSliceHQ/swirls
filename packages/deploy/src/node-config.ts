@@ -7,31 +7,8 @@ import {
 } from '@swirls/definition/schemas'
 import type { ConfigValue, WorkflowDecl } from '@swirls/language'
 
-/**
- * Executable config fields that may be a plain string or `@ts` / `@sql`.
- *
- * A runtime resolves these fields at execution time, so the definition records
- * which form each one was written in. Fields that must return non-strings
- * (objects, arrays) or that are code-only by design stay off this list.
- */
-export const EXECUTABLE_STRING_FIELDS: Partial<Record<NodeType, readonly string[]>> = {
-  disk: ['command', 'path', 'file'],
-  shell: ['command'],
-  device: ['device', 'input'],
-  http: ['url', 'body'],
-  email: ['from', 'to', 'subject', 'text', 'html', 'replyTo'],
-  scrape: ['url'],
-  search: ['query', 'location', 'country', 'tbs'],
-  ai: ['prompt', 'model'],
-  agent: ['prompt', 'system', 'model'],
-  decision: ['state', 'model'],
-  parallel: ['objective', 'entityType'],
-}
-
-function configValueKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
+function codeKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
   switch (cv.kind) {
-    case 'string':
-      return 'literal'
     case 'ts_block':
     case 'ts_file_ref':
       return 'ts'
@@ -42,30 +19,27 @@ function configValueKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
   }
 }
 
-/** Build the `configValueKinds` sidecar from a node's parsed `configFields`. */
+/**
+ * Build the `configValueKinds` sidecar from a node's parsed `configFields`.
+ *
+ * After lowering, a field written as `@ts { … }` or `@sql { … }` is a string
+ * like any literal, so the definition records which fields were code. Every
+ * field of the persisted `config` written as `@ts` or `@sql` gets an entry,
+ * whatever the node type and whatever its code returns (a url, a headers
+ * object, a list of params): a runtime evaluates by the kind, never by a list
+ * of fields it expects to be code. A field with no entry is the value as
+ * written.
+ */
 export function buildConfigValueKindsFromNodeDecl(node: {
-  type: string
   configFields: Record<string, ConfigValue>
+  config: WorkflowNodeConfig
 }): Record<string, ConfigValueKind> | undefined {
-  const nodeType = nodeTypeSchema.parse(node.type)
-  const fields = EXECUTABLE_STRING_FIELDS[nodeType]
-
-  if (!fields) {
-    return undefined
-  }
-
   const kinds: Record<string, ConfigValueKind> = {}
 
-  for (const key of fields) {
-    const cv = node.configFields[key]
+  for (const [key, cv] of Object.entries(node.configFields)) {
+    const kind = codeKindFromCv(cv)
 
-    if (!cv) {
-      continue
-    }
-
-    const kind = configValueKindFromCv(cv)
-
-    if (kind) {
+    if (kind && key in node.config) {
       kinds[key] = kind
     }
   }

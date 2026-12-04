@@ -109,7 +109,6 @@ export {
 export {
   buildConfigValueKindsFromNodeDecl,
   buildWorkflowNodeConfigFromNodeDecl,
-  EXECUTABLE_STRING_FIELDS,
   flattenInlineSubgraphsInGraph,
 } from './node-config'
 export { createNodeDeployBundleFs } from './node-fs'

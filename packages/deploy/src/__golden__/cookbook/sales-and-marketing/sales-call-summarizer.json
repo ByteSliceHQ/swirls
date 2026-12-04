@@ -61,6 +61,9 @@
                   "type": "number"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -123,8 +126,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -136,7 +138,10 @@
               "type": "code",
               "code": "\n      const call = context.nodes.root.output\n      const analysis = context.nodes.analyze.output\n      return {\n        rep: call.rep_name,\n        company: call.prospect_company,\n        summary: analysis.summary,\n        stage: analysis.deal_stage,\n        probability: analysis.deal_probability,\n        sentiment: analysis.sentiment,\n        next_steps: analysis.next_steps\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -234,6 +239,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "96c5456c44d7ea8f889a3b1cd3401d2b0ea983e83b31955572032c4eae63983f",
+  "definitionFingerprint": "dcf8cb535edc400610bd14ce199a3dad1344e2231d94627d0c011798de553e1b",
   "sourceFingerprint": "87a917257ff1e9b6ab4f4f11afb7608864af0f88064669e5f834aba48b1aceab"
 }

@@ -90,6 +90,9 @@
                   "type": "number"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -102,7 +105,10 @@
               "cases": ["opened", "ignore"],
               "router": "\n      const action = context.nodes.root.output.action\n      if (action === \"opened\" || action === \"ready_for_review\") return \"opened\"\n      return \"ignore\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-5",
@@ -118,8 +124,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -140,6 +145,7 @@
             },
             "configValueKinds": {
               "url": "ts",
+              "headers": "ts",
               "body": "ts"
             }
           },
@@ -152,7 +158,10 @@
               "type": "code",
               "code": "\n      return { skipped: true, action: context.nodes.root.output.action }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -225,6 +234,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "9e6ca6195fadc4eb8fb8c6eb9945598803216fb2a4cbdc955de4f4509fffcb5d",
+  "definitionFingerprint": "f5160f822192a4e25a12fcc34c4fca73a9db81500cc043aa939739fa73b334e1",
   "sourceFingerprint": "41a7c2067f36b3647b2ade91e1700beca9ba480eabbbfcd07f514bb06db6cffb"
 }

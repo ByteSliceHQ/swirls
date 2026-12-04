@@ -36,6 +36,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -61,7 +64,10 @@
               "type": "code",
               "code": "\n      const ids = context.nodes.fetch_tech.output\n      return { ids: Array.isArray(ids) ? ids.slice(0, 5) : [] }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -74,7 +80,10 @@
               "maxItems": 5,
               "graph": "build_digest__fetch_details__iter"
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "items": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -85,7 +94,10 @@
               "type": "code",
               "code": "\n      const rows = context.nodes.fetch_details.output || []\n      const stories = rows\n        .map(function(row) { return row.root })\n        .filter(function(story) { return story && story.title })\n        .map(function(story) { return { title: story.title, url: story.url || \"\", score: story.score || 0 } })\n      return { stories: stories }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -101,8 +113,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -224,6 +235,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "2ec37129ed87e80949f4f94e2348ec1bb0a5c64071f0a36d9cd678f1bf957e22",
+  "definitionFingerprint": "75f55a8aa688e93e5c94b14a3d57479dd66697ade0d636f0da713ca5c742b9e0",
   "sourceFingerprint": "ae5225e7ebdf3a502e104cc40f63f3d1c659c72ca623657d8dc2712a67251076"
 }

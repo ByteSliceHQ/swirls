@@ -60,6 +60,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -104,8 +107,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -123,8 +125,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -162,6 +163,9 @@
                   "outcome": "reject"
                 }
               ]
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -173,7 +177,10 @@
               "type": "code",
               "code": "\n      const review = context.reviews.review_article || {}\n      return {\n        title: context.nodes.research.output.title,\n        article: context.nodes.write_article.output,\n        section_count: context.nodes.research.output.sections.length,\n        reviewer_notes: review.notes || \"\"\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -237,6 +244,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "99de6e0d4874173e1e7eba060be9eaa4bc70d01f883fa37ef720da16031e80d2",
+  "definitionFingerprint": "feb47ef13db2faf2218ff384fc5257916d6a966e1324bd3007e3d597cb6bd36f",
   "sourceFingerprint": "93e01a49f9637caba2bb582ea2ac89bdd0dd0f96364a5fc7f27280c00f9d9a7a"
 }

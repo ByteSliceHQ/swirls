@@ -36,6 +36,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -53,7 +56,8 @@
               "inventory_config": ["INVENTORY_API_URL", "INVENTORY_API_KEY"]
             },
             "configValueKinds": {
-              "url": "ts"
+              "url": "ts",
+              "headers": "ts"
             }
           },
           {
@@ -65,7 +69,10 @@
               "type": "code",
               "code": "\n      const items = context.nodes.fetch_levels.output.items || []\n      const low = items.filter(function(item) {\n        return item.quantity <= item.reorder_point\n      })\n      return {\n        total_items: items.length,\n        low_stock_count: low.length,\n        low_stock_items: low,\n        has_alerts: low.length > 0\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -77,7 +84,10 @@
               "cases": ["alert", "ok"],
               "router": "\n      if (context.nodes.find_low_stock.output.has_alerts) return \"alert\"\n      return \"ok\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -108,7 +118,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"ok\",\n        total_items: context.nodes.find_low_stock.output.total_items,\n        checked_at: context.nodes.root.output.checked_at\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -186,6 +199,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "4cee0c0660efc9e332ce9996e755a3835258cf0be80607b042dcd8a2511c312a",
+  "definitionFingerprint": "1ac245fd4773a85d5fbbe293ad7407366bae50dee38c8276f38e1217a8830ad8",
   "sourceFingerprint": "b0cc57f6fea321b0b4183d3a4014bfd42af4075379ac254017529de4d1928c3e"
 }

@@ -55,6 +55,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -82,8 +85,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -99,8 +101,7 @@
             },
             "reviewConfig": null,
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -112,7 +113,10 @@
               "type": "code",
               "code": "\n      const words = context.nodes.root.output.body.split(\" \").length\n      return { read_time_minutes: Math.ceil(words / 200) }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -123,7 +127,10 @@
               "type": "code",
               "code": "\n      return {\n        title: context.nodes.root.output.title,\n        author: context.nodes.root.output.author,\n        summary: context.nodes.generate_summary.output,\n        keywords: context.nodes.extract_keywords.output.keywords,\n        read_time: context.nodes.estimate_read_time.output.read_time_minutes\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -197,6 +204,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "0750b2f5a994f969ccd2d4574587fff140f0165eacfb6c683483bd4a4b6ea1a9",
+  "definitionFingerprint": "75d2c17704e31779ee7a0ead3f93dce8b61ecd307b3b762b07f0baac83e18e50",
   "sourceFingerprint": "42174e742b72c07f9d78c7d1957edefa2f76818c56f332b456dfd5c133def8ec"
 }

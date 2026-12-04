@@ -74,6 +74,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -87,7 +90,10 @@
               "version": "v1",
               "filter": "\n      return { status: { eq: \"registered\" } }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "filter": "ts"
+            }
           },
           {
             "id": "id-5",
@@ -99,7 +105,10 @@
               "cases": ["registered", "waitlisted"],
               "router": "\n      const rows = context.nodes.check_capacity.output || []\n      const count = Array.isArray(rows) ? rows.length : 0\n      if (count < 100) return \"registered\"\n      return \"waitlisted\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -240,6 +249,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "4f2944f72cc06153ecbe6eae0f377988b0e5b6ee7792234b0e270c2e2e080633",
+  "definitionFingerprint": "3865757649171b24b1e6e1a476154eca9adaa9c96e7fb50f17edb488eea2ddbb",
   "sourceFingerprint": "5a0ddce9db79c1ff8b375edb52c8b3a587f42153fe64b35f7d9ce3dd326d3d4a"
 }

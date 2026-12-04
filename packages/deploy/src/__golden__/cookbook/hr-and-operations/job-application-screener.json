@@ -74,6 +74,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -116,8 +119,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -130,7 +132,10 @@
               "cases": ["advance", "maybe", "pass"],
               "router": "\n      return context.nodes.evaluate.output.recommendation\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -167,6 +172,9 @@
                   "outcome": "approve"
                 }
               ]
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -179,7 +187,10 @@
               "cases": ["interview", "reject"],
               "router": "\n      const review = context.reviews.prepare_review || {}\n      return review.decision === \"interview\" ? \"interview\" : \"reject\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -190,7 +201,10 @@
               "type": "code",
               "code": "\n      const review = context.reviews.prepare_review || {}\n      return {\n        status: \"interview\",\n        name: context.nodes.root.output.name,\n        email: context.nodes.root.output.email,\n        role: context.nodes.root.output.role,\n        score: context.nodes.evaluate.output.score,\n        reviewer_notes: review.notes || \"\"\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-9",
@@ -241,7 +255,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"maybe_pool\",\n        name: context.nodes.root.output.name,\n        email: context.nodes.root.output.email,\n        role: context.nodes.root.output.role,\n        score: context.nodes.evaluate.output.score\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -330,6 +347,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "167a1998ade7d7f21da7c61afd12a7badf7b68f34c3ebf1c1a0bb609de432993",
+  "definitionFingerprint": "f3b57cbc9e0322859417aeecac5b90e0f9ad35ccaa093ce05d45fdebbb9697f3",
   "sourceFingerprint": "edfcf3f4eb48b604cd23c01ef88ce6360e03f8a679af9facb7cf4e74c412e140"
 }

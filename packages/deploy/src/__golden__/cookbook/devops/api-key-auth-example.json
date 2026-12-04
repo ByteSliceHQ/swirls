@@ -38,6 +38,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -67,7 +70,10 @@
               "type": "code",
               "code": "\n      const data = context.nodes.get_weather.output\n      return {\n        city: data.name || \"unknown\",\n        temp: data.main ? data.main.temp : 0,\n        description: data.weather && data.weather[0] ? data.weather[0].description : \"unknown\",\n        humidity: data.main ? data.main.humidity : 0\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -140,6 +146,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "b31e3ad1b89acf319ab16606d08b11f8e16eb01d27edb29eefc1057e6937d1f9",
+  "definitionFingerprint": "e65a33700576285860b11837533b7e44f1297539499128082a02eed5dc1381a5",
   "sourceFingerprint": "f26398e9dd875c4f029dd6daca9f00d349b771680e8df6bab56844f1c94e3655"
 }

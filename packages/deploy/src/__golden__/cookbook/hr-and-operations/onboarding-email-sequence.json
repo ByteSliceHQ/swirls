@@ -63,6 +63,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -97,8 +100,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -173,6 +175,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "841d2607bd1303bb3651bf5b140cbfcc934a433686c4e35af9a50c5c850905e6",
+  "definitionFingerprint": "238556772c282d4d3ed3d8344aef34732a1629d3d84b628711dfc94e04955f9d",
   "sourceFingerprint": "8f645337db4b71204f7e8d6136cb42d4cf4a926101f31309e161ffb7a12fc12a"
 }

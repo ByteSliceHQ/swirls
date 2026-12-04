@@ -51,6 +51,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -162,6 +165,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "ede48e32747c00ea4b1866eaf9e645e7e876a401dbfb8245851785564277632e",
+  "definitionFingerprint": "dc891ec5d678114595cd4fceda971a23513a0ff52039ffd108b8eedac6c9b5ff",
   "sourceFingerprint": "93836c99ad8ee2558c16ed4e93733e2b2e4a6800883d38bc1d817d0708ff3d48"
 }

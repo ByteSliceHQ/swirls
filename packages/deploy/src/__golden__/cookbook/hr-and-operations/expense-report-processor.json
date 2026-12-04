@@ -75,6 +75,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -86,7 +89,10 @@
               "type": "code",
               "code": "\n      const expense = context.nodes.root.output\n      const limits = { travel: 500, meals: 100, software: 200, equipment: 1000, other: 250 }\n      const limit = limits[expense.category] || 250\n      const over_limit = expense.amount > limit\n      return {\n        amount: expense.amount,\n        category: expense.category,\n        limit: limit,\n        over_limit: over_limit,\n        needs_approval: expense.amount > 250\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-5",
@@ -98,7 +104,10 @@
               "cases": ["auto_approve", "needs_approval"],
               "router": "\n      if (context.nodes.check_policy.output.needs_approval) return \"needs_approval\"\n      return \"auto_approve\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -109,7 +118,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"approved\",\n        employee: context.nodes.root.output.employee_email,\n        amount: context.nodes.root.output.amount,\n        category: context.nodes.root.output.category\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -145,6 +157,9 @@
                   "outcome": "approve"
                 }
               ]
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -236,6 +251,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "af4d6240de33564938e2f14ae7460e643397dab0c290a35aae6375c1303330cf",
+  "definitionFingerprint": "4ff1ce31cdfba55cc8bc971c47e3890d839776500e01043fb6832d7441788b1d",
   "sourceFingerprint": "ec88cb2c09cff5be6a9032fdb498e3e89325760d660723a285ec087a45f674b0"
 }

@@ -61,6 +61,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -142,8 +145,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -155,7 +157,10 @@
               "type": "code",
               "code": "\n      const audit = context.nodes.analyze_seo.output\n      const critical = audit.issues.filter(function(i) { return i.severity === \"critical\" })\n      return {\n        url: context.nodes.root.output.url,\n        score: audit.score,\n        critical_issues: critical.length,\n        total_issues: audit.issues.length,\n        issues: audit.issues,\n        recommendations: audit.recommendations,\n        word_count: audit.word_count\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -214,6 +219,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "44149a20310ac7b7c1104353f5122fa9b4ed3750315d6e2c824d22b810203918",
+  "definitionFingerprint": "d48cf6b393fe8d703471759aadb6d2d102bdae7f1b78fe53facedd1a06d445f6",
   "sourceFingerprint": "57ba501c22fa0e192519cf913680fd2bcd058f7e8bedc82674ffd53083ad5d12"
 }

@@ -61,6 +61,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -108,8 +111,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -122,7 +124,10 @@
               "cases": ["ok", "flagged"],
               "router": "\n      if (context.nodes.extract_details.output.total_matches) return \"ok\"\n      return \"flagged\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -133,7 +138,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"approved\",\n        vendor: context.nodes.root.output.vendor,\n        amount: context.nodes.root.output.amount,\n        line_items: context.nodes.extract_details.output.line_items.length\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-7",
@@ -144,7 +152,10 @@
               "type": "code",
               "code": "\n      return {\n        status: \"flagged\",\n        vendor: context.nodes.root.output.vendor,\n        amount: context.nodes.root.output.amount,\n        note: context.nodes.extract_details.output.discrepancy_note\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -245,6 +256,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "3cd1b5c338543e5aabe563ba6b761858fb2970e2dc1e17b64ae733265e65ca27",
+  "definitionFingerprint": "664253fad1d3883d5e84e64aba05ef0f28d500a3bd94d8a172aba51f876e6d6e",
   "sourceFingerprint": "e0e9083ae04ef4690c1e3e3c059af35c6b57f6e032eef1ed9ea8cc7cb94aa1f3"
 }

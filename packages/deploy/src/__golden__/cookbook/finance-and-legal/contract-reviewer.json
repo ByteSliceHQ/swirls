@@ -63,6 +63,9 @@
                   "enum": ["buyer", "seller", "partner"]
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -123,8 +126,7 @@
               }
             },
             "configValueKinds": {
-              "prompt": "ts",
-              "model": "literal"
+              "prompt": "ts"
             }
           },
           {
@@ -137,7 +139,10 @@
               "cases": ["needs_legal", "low_risk"],
               "router": "\n      const level = context.nodes.analyze.output.risk_level\n      if (level === \"high\" || level === \"critical\") return \"needs_legal\"\n      return \"low_risk\"\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "router": "ts"
+            }
           },
           {
             "id": "id-6",
@@ -174,6 +179,9 @@
                   "outcome": "reject"
                 }
               ]
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -185,7 +193,10 @@
               "type": "code",
               "code": "\n      const analysis = context.nodes.analyze.output\n      const review = context.reviews.legal_review || {}\n      return {\n        status: \"approved_by_legal\",\n        risk_level: analysis.risk_level,\n        risks: analysis.risks,\n        key_terms: analysis.key_terms,\n        contract_type: context.nodes.root.output.contract_type,\n        legal_notes: review.notes || \"\"\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -196,7 +207,10 @@
               "type": "code",
               "code": "\n      const analysis = context.nodes.analyze.output\n      return {\n        status: \"reviewed\",\n        risk_level: analysis.risk_level,\n        term_count: analysis.key_terms.length,\n        risk_count: analysis.risks.length,\n        recommendations: analysis.recommendations\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           }
         ],
         "edges": [
@@ -267,6 +281,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "5e83ffe8f5af55c3f16ad7a41ef7fdce9e3c0f71c110b08d66f60e8af84401b7",
+  "definitionFingerprint": "325978f9dba3f5d46d448abcf02bde505b0c58d3cfade203ed906819a5ae138d",
   "sourceFingerprint": "192584c3cd11d656bac15d5b8d1e5cbe00c0515de799370d04b13ec17e989736"
 }

@@ -63,6 +63,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           }
         ],
@@ -91,6 +94,9 @@
                   "type": "string"
                 }
               }
+            },
+            "configValueKinds": {
+              "code": "ts"
             }
           },
           {
@@ -104,7 +110,10 @@
               "version": "v1",
               "filter": "\n      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()\n      return { created_at: { gte: since } }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "filter": "ts"
+            }
           },
           {
             "id": "id-8",
@@ -115,7 +124,10 @@
               "type": "code",
               "code": "\n      const events = context.nodes.recent_events.output || []\n      const byType = {}\n      for (const event of events) {\n        const t = event.event_type || \"unknown\"\n        if (!byType[t]) byType[t] = { count: 0, total_value: 0 }\n        byType[t].count += 1\n        byType[t].total_value += event.value || 0\n      }\n      return {\n        date: context.nodes.root.output.date,\n        total_events: events.length,\n        by_type: byType\n      }\n    "
             },
-            "reviewConfig": null
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
           },
           {
             "id": "id-9",
@@ -231,6 +243,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "53c835aad85821a8ee3b24e8922276c14569c15149c0f2b5239ee4ffbd38fa80",
+  "definitionFingerprint": "f47612c3d1d6524bf32705ae6072a5106d316f6ca80e25f3a5fe710a105010d3",
   "sourceFingerprint": "94d47097edc4734a29f67377d747ca68f654c178d317c7460a7917312cbcf010"
 }
