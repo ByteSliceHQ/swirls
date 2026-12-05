@@ -1486,7 +1486,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
             out.push(
               diag(
-                `Invalid ai kind "${kindVal}". Must be one of: text, object, image, video, embed`,
+                `Invalid ai kind "${kindVal}". Must be one of: ${aiKindSchema.options.join(', ')}`,
                 range,
               ),
             )

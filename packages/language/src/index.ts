@@ -82,6 +82,8 @@ export type {
   PostgresTableDecl,
   PrismaBlockInfo,
   QueryDecl,
+  ReviewCodeField,
+  ReviewConfigKind,
   ReviewConfigLiteral,
   RoleDecl,
   ScheduleDecl,
@@ -104,6 +106,7 @@ export type {
   WebhookDecl,
   WorkflowDecl,
 } from './ast'
+export { isReviewCodeField, REVIEW_CODE_FIELDS } from './ast'
 export { channelResponsePolicyToDeploymentPayload } from './channel/validator'
 export { SWIRLS_HARNESSES } from './computer/harness'
 export { swirlsHost } from './hosts/swirls'

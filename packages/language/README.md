@@ -34,6 +34,60 @@ The files under [`examples/`](examples) cover each of them and are parsed and va
 - **Nothing is dropped silently.** An unrecognised character, an unknown or repeated key in a block, a wrongly typed value and an unclosed brace are all reported with a range.
 - **Validate only a clean parse.** `validate` assumes the file parsed without errors; on a recovered AST it would report references to blocks that failed to parse.
 
+## Review fields
+
+A node's `review:` block is parsed into `NodeDecl.reviewConfig`, a plain object. Its `title`, `description`, `content`, `approvedOutput` and `rejectedOutput` may each be a quoted string or an `@ts { … }` / `@sql { … }` block:
+
+```swirls
+review: {
+  title: "Approve the draft"
+  content: @ts {
+    return { kind: "markdown", markdown: context.nodes.draft.output.body }
+  }
+}
+```
+
+Either way the field holds a string in `reviewConfig`: the literal, or the body of the block. `NodeDecl.reviewConfigKinds` records which fields were code, by field name (`{ content: 'ts' }` above). A field with no entry is the value as written, and the property is absent when no field is code. `REVIEW_CODE_FIELDS` lists the five fields.
+
+`content` written as code may return a string, shown as Markdown, or a content envelope (`Content` in `@swirls/definition/schemas`). The validator checks the review's shape, not what its code returns. `serialize` writes a field back as `@ts { … }` or `@sql { … }` when its kind says so, and as a quoted string otherwise.
+
+## AI nodes
+
+An `ai` node has a `kind`, which fixes what the node outputs. `provider`, `model`, `prompt`, `temperature` and `maxTokens` are written beside `kind`. Options specific to the kind are written in `options`:
+
+```swirls
+node speak {
+  type: ai
+  label: "Speak"
+  kind: audio
+  model: "hexgrad/kokoro-82m"
+  prompt: @ts { return context.nodes.draft.output }
+  options: { voice: "af_heart" }
+}
+```
+
+| `kind`   | The node outputs                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`   | A string.                                                                                                                                    |
+| `object` | JSON matching the node's schema.                                                                                                             |
+| `image`  | A stored file, as a file handle. A list of file handles when `options.n` is above 1.                                                         |
+| `audio`  | Speech synthesized from the prompt, which is the text to speak. One file handle.                                                             |
+| `video`  | One file handle.                                                                                                                             |
+| `embed`  | One vector (`number[]`) when `prompt` returns a string. A list of vectors (`number[][]`), in order, when `prompt` returns a list of strings. |
+
+A file handle is the `swirls.file` value of `@swirls/definition/file-values`.
+
+Every option is optional. `text` and `object` take none. A key not listed for a kind is unknown for that kind.
+
+| `kind`  | Options                                                                                                                                                                                                                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image` | `n` (integer, 1 to 10), `size` (string: `"1024x1024"`, or a tier such as `"2K"`), `aspectRatio` (string: `"16:9"`), `resolution` (string: `"1K"`, `"2K"`), `quality` (string: `"low"`, `"medium"`, `"high"`), `format` (`"png"`, `"jpeg"` or `"webp"`), `background` (`"auto"`, `"transparent"` or `"opaque"`), `seed` (integer) |
+| `audio` | `voice` (string; voices are specific to the model, and most models require one), `format` (`"mp3"` or `"wav"`; the default is `mp3`), `speed` (number), `instructions` (string: tone, pacing, emotion)                                                                                                                           |
+| `video` | `duration` (integer, in seconds), `resolution` (string: `"720p"`), `aspectRatio` (string), `size` (string: `"WIDTHxHEIGHT"`), `audio` (boolean: generate a sound track), `seed` (integer)                                                                                                                                        |
+| `embed` | `dimensions` (integer)                                                                                                                                                                                                                                                                                                           |
+
+The kinds are `aiKindSchema` in `@swirls/definition/schemas`, and the option schemas are beside it. The validator reports a `kind` or a `provider` that is not on its list, and names the list. It does not check `options`; the language server reports an option the kind does not take. [`examples/ai-tasks.swirls`](examples/ai-tasks.swirls) has one node of every kind.
+
 ## The runtime's part: `LanguageHost`
 
 Some rules belong to the runtime that will run the file, not to the language: which integration providers exist, how the body of an `@openui { }` block is checked, and which coding harnesses a `computer` may declare. Pass them in:

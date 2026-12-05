@@ -10,9 +10,9 @@ The **Language Server Protocol** is a standard (JSON-RPC over stdio or other tra
 
 Without an LSP, editing `.swirls` files would be plain text: no red squiggles for parse or validation errors, no autocomplete for keywords or node names, no hover docs, and no “Go to definition” for forms, graphs, or nodes. The LSP gives:
 
-- **Diagnostics** — Parse and validation errors (and, inside embedded blocks, TypeScript/JSON/SQL errors) with correct ranges.
+- **Diagnostics** — Parse and validation errors (and, inside embedded blocks, TypeScript/JSON/SQL errors) with correct ranges. On an `ai` node: a field that is not a root field, a missing `prompt`, and an option its `kind` does not take.
 - **Completions** — DSL keywords, resource names, node types, property keys, and inside `@ts { }` / `@sql { }` blocks, TS/SQL completions.
-- **Hover** — Documentation for declarations (forms, graphs, nodes, etc.) and for the `review` property; inside `@ts { }`, TypeScript type info.
+- **Hover** — Documentation for declarations (forms, graphs, nodes, etc.) and for the `review` property (its fields, and what `content` written as `@ts { }` may return: a string or a content envelope); inside `@ts { }`, TypeScript type info.
 - **Go to definition** — Jump from a reference (e.g. trigger’s `form: X -> Y` or edge `A -> B`) to the definition of `X`, `Y`, `A`, or `B`; inside `@ts { }`, TS symbol definition.
 - **Find references** — Find all edges and the definition for a node.
 - **Signature help** — Inside `@ts { }`, parameter hints for function calls.
@@ -48,9 +48,45 @@ The server runs as a **stdio** process: the editor spawns it and talks over stdi
 - **`@json { }`** — Content is validated with the JSON language service; diagnostics are mapped back to the file via the block’s `innerRange`.
 - **`@sql { }`** — Block boundaries and (optionally) stream context are derived from the AST; completions suggest SQL keywords and stream/table names.
 
+## AI nodes
+
+An `ai` node has a `kind`: `text`, `object`, `image`, `audio`, `video` or `embed`. The server knows the root fields of the node, the options of each kind, and what each kind outputs.
+
+**Root fields.** `kind`, `provider`, `model`, `prompt`, `temperature`, `maxTokens` and `options`. Any other field is reported, apart from the fields every node has. A node with no `prompt` is reported.
+
+**Options.** Every option is optional. An option not listed for the node's kind is reported as unknown.
+
+| `kind`           | Options                                                                                                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image`          | `n` (integer, 1 to 10), `size` (string: `"1024x1024"`, or a tier such as `"2K"`), `aspectRatio` (string: `"16:9"`), `resolution` (string: `"1K"`, `"2K"`), `quality` (string: `"low"`, `"medium"`, `"high"`), `format` (`"png"`, `"jpeg"` or `"webp"`), `background` (`"auto"`, `"transparent"` or `"opaque"`), `seed` (integer) |
+| `audio`          | `voice` (string; voices are specific to the model, and most models require one), `format` (`"mp3"` or `"wav"`; the default is `mp3`), `speed` (number), `instructions` (string: tone, pacing, emotion)                                                                                                                           |
+| `video`          | `duration` (integer, in seconds), `resolution` (string: `"720p"`), `aspectRatio` (string), `size` (string: `"WIDTHxHEIGHT"`), `audio` (boolean: generate a sound track), `seed` (integer)                                                                                                                                        |
+| `embed`          | `dimensions` (integer)                                                                                                                                                                                                                                                                                                           |
+| `text`, `object` | None                                                                                                                                                                                                                                                                                                                             |
+
+The server checks the keys of `options`, not their values.
+
+**Outputs.** Inside `@ts { }`, `context.nodes.<name>.output` of an `ai` node is typed by its kind. A node with a `schema` is typed by the schema.
+
+| `kind`   | Type of `output`                                                                                                                                           |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`   | `string`                                                                                                                                                   |
+| `object` | The node's schema, or `unknown` with no schema                                                                                                             |
+| `image`  | A file handle. A list of file handles when `options.n` is a number above 1. Either when `options.n` is not a number written in the file.                   |
+| `audio`  | A file handle                                                                                                                                              |
+| `video`  | A file handle                                                                                                                                              |
+| `embed`  | `number[]` when `prompt` is a string. `number[][]` when `prompt` returns a list. `number[] \| number[][]` when the source of `prompt` does not show which. |
+
+A file handle is `{ kind: 'swirls.file'; id: string; mediaType: string; name: string; size: number; sha256?: string }`.
+
+For an `embed` node the server reads the `return` statements of the `prompt` block. A string literal, a template literal or a `+` with a string literal on either side is a string. An array literal is a list. A conditional is what both of its branches are. Any other expression, such as a variable or a property, is not followed. When the returns are not all strings or all lists, the output is typed as `number[] | number[][]`.
+
+The `prompt` block of an `ai` node must return a `string`. For an `embed` node it may return a `string` or a `string[]`.
+
 ## Dependencies
 
 - **@swirls/language** — `parse`, `validate`, AST types, and source ranges for the whole pipeline.
+- **@swirls/definition** — The schemas the language shares with a runtime: the ai kinds and the options of each kind, decisions, file values.
 - **vscode-languageserver** / **vscode-languageserver-textdocument** — LSP connection and document model.
 - **vscode-json-languageservice** — JSON validation for `@json { }` blocks.
 - **typescript** — TypeScript compiler API for the TS language service and virtual TS files.

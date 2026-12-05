@@ -9,6 +9,7 @@ import type {
 } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
+import { aiPromptReturnTypeString } from './ai-output-types'
 import {
   getGraphRefFromConfigFields,
   getLoopBodyWorkflowDecl,
@@ -209,7 +210,7 @@ export function getExpectedReturnTypePreamble(block: TsBlockForReturnType): stri
 /**
  * Return the expected TypeScript return type for a TS block, or undefined if unconstrained.
  * - input + graph node: subgraph root inputSchema type
- * - prompt + ai node: string
+ * - prompt + ai node: string; string | string[] when the node's kind is embed
  * - router + switch node: union of case label string literals
  * - code + node with outputSchema: outputSchema type
  * - params + postgres node: object type from table schema and {{placeholders}} (select, insert, update, delete)
@@ -280,7 +281,7 @@ export function getExpectedReturnType(block: TsBlockForReturnType): string | und
 
     case 'prompt': {
       if (block.node.type === 'ai') {
-        return 'string'
+        return aiPromptReturnTypeString(block.node)
       }
 
       return undefined

@@ -13,6 +13,7 @@ import {
   getWordAtPosition,
   HARNESS_BLOCK_HOVER,
   markdownTsQuickInfo,
+  REVIEW_PROPERTY_HOVER,
 } from './hover'
 
 const EXAMPLES_DIR = path.join(import.meta.dir, '../../language/examples')
@@ -31,6 +32,30 @@ function loadMinimal(): {
   const { ast } = parse(content)
   return { content, doc, ast }
 }
+
+describe('REVIEW_PROPERTY_HOVER', () => {
+  test('says content written as code may return a string or a content envelope', () => {
+    expect(REVIEW_PROPERTY_HOVER).toContain('may return a string (shown as Markdown)')
+    expect(REVIEW_PROPERTY_HOVER).toContain('content envelope')
+  })
+
+  test('names every content kind', () => {
+    for (const kind of [
+      'markdown',
+      'text',
+      'html',
+      'image',
+      'video',
+      'audio',
+      'email',
+      'file',
+      'json',
+      'mixed',
+    ]) {
+      expect(REVIEW_PROPERTY_HOVER).toContain(`\`${kind}\``)
+    }
+  })
+})
 
 describe('getWordAtPosition', () => {
   test('returns word at start of identifier', () => {

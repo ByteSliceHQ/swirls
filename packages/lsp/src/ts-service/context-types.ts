@@ -21,7 +21,11 @@ import {
 } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
-import { EMBEDDED_EMPTY_SECRETS, EMBEDDED_OPEN_OBJECT } from './emitted-ts-literals'
+import {
+  EMBEDDED_EMPTY_SECRETS,
+  EMBEDDED_OPEN_OBJECT,
+  SWIRLS_FILE_HANDLE_TS,
+} from './emitted-ts-literals'
 import { integrationOutputTypeString, type WorkspaceFileReader } from './integration-types'
 import { inferOutputTypeForNode } from './postgres-types'
 import { type DbClientScopeKind, renderDbContextField } from './prisma-client-types'
@@ -141,6 +145,18 @@ const SWIRLS_CONTENT_TYPE_TS = `type Content =
       data?: unknown
     }
   | { kind: 'audio'; url: string; mime?: string; data?: unknown }
+  | {
+      kind: 'email'
+      from?: string
+      to: string
+      cc?: string
+      bcc?: string
+      replyTo?: string
+      subject: string
+      text?: string
+      html?: string
+    }
+  | { kind: 'file'; file: ${SWIRLS_FILE_HANDLE_TS}; alt?: string }
   | { kind: 'json'; value: unknown }
   | { kind: 'mixed'; parts: Content[] }
 `

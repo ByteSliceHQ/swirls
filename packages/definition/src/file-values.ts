@@ -2,6 +2,9 @@
  * File values: schema-marked fields whose runtime representation is a JSON-safe
  * file handle (`kind: swirls.file`), never raw bytes. See
  * `wiki/features/workflows/file-values/SPEC.md`.
+ *
+ * A node that makes a file returns a file blob (`kind: swirls.blob`) holding
+ * the bytes; the runtime stores them and gives the handle in its place.
  */
 
 import type { JSONSchema7 } from 'json-schema'
@@ -49,6 +52,34 @@ export const fileHandleSchema = z
   .strict()
 
 export type FileHandle = z.infer<typeof fileHandleSchema>
+
+/**
+ * Discriminator on a file blob: bytes a node returns to have stored. The
+ * runtime stores them and puts the file's handle where the blob was.
+ */
+export const FILE_BLOB_KIND = 'swirls.blob' as const
+
+const fileBlobFields = {
+  kind: z.literal(FILE_BLOB_KIND),
+  mediaType: z.string().min(1),
+  name: z.string().min(1),
+}
+
+/**
+ * A file blob carries its bytes one way or the other, never both: `base64`
+ * for binary content, `text` for content that is already a string (an SVG, a
+ * CSV, a Markdown document).
+ */
+export const fileBlobSchema = z.union([
+  z.object({ ...fileBlobFields, base64: z.string() }).strict(),
+  z.object({ ...fileBlobFields, text: z.string() }).strict(),
+])
+
+export type FileBlob = z.infer<typeof fileBlobSchema>
+
+export function isFileBlob(value: unknown): value is FileBlob {
+  return fileBlobSchema.safeParse(value).success
+}
 
 /** Forbidden handle fields that must never appear in workflow payloads. */
 const FORBIDDEN_HANDLE_KEYS = [

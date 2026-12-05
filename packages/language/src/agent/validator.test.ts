@@ -351,6 +351,49 @@ secrets creds {
     expect(leafSchemaError(validateAgentBlocks(ast))).toBe(false)
   })
 
+  test('accepts an AI kind:audio leaf with no output schema', () => {
+    const source = `
+workflow read_aloud {
+  label: "Read aloud"
+  description: "Speak a line of text"
+  root {
+    type: code
+    label: "Entry"
+    inputSchema: @json {
+      { "type": "object", "properties": { "text": { "type": "string" } } }
+    }
+    code: @ts { return {} }
+  }
+  node speak {
+    type: ai
+    label: "Speak"
+    kind: audio
+    model: "hexgrad/kokoro-82m"
+    prompt: @ts { return "" }
+    options: { voice: "af_heart" }
+  }
+  flow {
+    root -> speak
+  }
+}
+
+agent concierge {
+  label: "Concierge"
+  provider: openrouter
+  model: "openai/gpt-4o-mini"
+  secrets: creds
+  tools: [ read_aloud ]
+}
+
+secrets creds {
+  vars: [ OPENROUTER_API_KEY ]
+}
+`
+
+    const { ast } = parse(source)
+    expect(leafSchemaError(validateAgentBlocks(ast))).toBe(false)
+  })
+
   test('still requires output schema on an AI kind:object leaf', () => {
     const source = `
 workflow company_info {

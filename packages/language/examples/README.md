@@ -6,7 +6,7 @@
 |------|----------------|
 | **minimal.swirls** | One form, one workflow (`root` code node), one trigger. Optional review on `root`. |
 | **contact-form-workflow.swirls** | Form → normalize (`root`) → AI summarize → email confirmation. |
-| **ai-tasks.swirls** | AI kinds: `object`, `image`, `embed`, `video` in parallel from one entry. |
+| **ai-tasks.swirls** | One AI node of every kind (`text`, `object`, `image`, `audio`, `video`, `embed`) in parallel from one entry, each with the `options` of its kind; a code node then reads every output. |
 | **image-classify.swirls** | File upload (`swirls:file`) → AI vision (`kind: object`); `remix_image` returns generated image handles via engine blob promotion; `vision_lab` Surface app with chat agent, remix OpenUI page (`WorkflowLauncher` + `RunTimeline`). |
 
 ## Resources and triggers
@@ -56,6 +56,7 @@
 |------|----------------|
 | **review-workflow.swirls** | Review `schema`, `context.reviews`, inline object-literal `inputSchema` / `outputSchema`. |
 | **content_review.swirls** | AI screen, review with **`actions:`**, switch routing on `context.reviews.*.decision`, Resend branches. |
+| **review-previews.swirls** | What a reviewer is shown: review `content: @ts { }` returning Markdown, a `mixed` envelope (image + video + HTML + a stored file), and an `email` envelope; a review on an `email` node with no `content`; an upstream node with `format: markdown`; a code node returning a `swirls.blob`. |
 
 ## Streams (persist + query)
 

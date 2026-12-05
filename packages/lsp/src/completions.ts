@@ -2,6 +2,7 @@ import type { CompletionItem, Position } from 'vscode-languageserver'
 import { CompletionItemKind } from 'vscode-languageserver'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 
+import { type AIKind, aiKindSchema } from '@swirls/definition/schemas'
 import type { SwirlsFile, WorkflowDecl } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
@@ -207,7 +208,7 @@ const NODE_TYPES: CompletionItem[] = [
   {
     label: 'ai',
     kind: CompletionItemKind.Constant,
-    detail: 'AI node (text, image, embedding, video)',
+    detail: `AI node (${aiKindSchema.options.join(', ')})`,
   },
   {
     label: 'code',
@@ -386,12 +387,12 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'kind',
     kind: CompletionItemKind.Property,
-    detail: 'AI kind (text, object, image, video, embed)',
+    detail: `AI kind (${aiKindSchema.options.join(', ')})`,
   },
   {
     label: 'options',
     kind: CompletionItemKind.Property,
-    detail: 'AI options object (model, prompt, etc.)',
+    detail: 'AI options specific to the kind (image, audio, video, embed)',
   },
   {
     label: 'cron',
@@ -411,7 +412,7 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'prompt',
     kind: CompletionItemKind.Property,
-    detail: '@ts prompt body (AI `options.prompt`, agent nodes, etc.)',
+    detail: '@ts prompt body (AI nodes, agent nodes, etc.)',
   },
   { label: 'model', kind: CompletionItemKind.Property, detail: 'LLM model' },
   {
@@ -489,7 +490,7 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'review',
     kind: CompletionItemKind.Property,
-    detail: 'Human review (true or { enabled, title, description, schema, actions })',
+    detail: 'Human review (true or { enabled, title, description, content, schema, actions })',
   },
   {
     label: 'objective',
@@ -648,29 +649,22 @@ const TRIGGER_RESOURCE_PREFIXES: CompletionItem[] = [
   },
 ]
 
-const AI_KIND_VALUES: CompletionItem[] = [
-  {
-    label: 'text',
-    kind: CompletionItemKind.Constant,
-    detail: 'Plain text output',
-  },
-  {
-    label: 'object',
-    kind: CompletionItemKind.Constant,
-    detail: 'Structured output (use outputSchema)',
-  },
-  {
-    label: 'image',
-    kind: CompletionItemKind.Constant,
-    detail: 'Generate image',
-  },
-  {
-    label: 'video',
-    kind: CompletionItemKind.Constant,
-    detail: 'Generate video',
-  },
-  { label: 'embed', kind: CompletionItemKind.Constant, detail: 'Embedding(s)' },
-]
+/** What each ai kind outputs. Keyed by kind, so a kind added to the definition must be described. */
+const AI_KIND_DETAILS: Record<AIKind, string> = {
+  text: 'Plain text output',
+  object: 'Structured output (use outputSchema)',
+  image: 'Generate image (a file handle, or a list when options.n is above 1)',
+  audio: 'Generate speech from the prompt (a file handle)',
+  video: 'Generate video (a file handle)',
+  embed: 'Embedding(s): one vector for a string, a list of vectors for a list of strings',
+}
+
+/** The values offered for an ai node's `kind`: every kind of the definition, in its order. */
+export const AI_KIND_VALUES: CompletionItem[] = aiKindSchema.options.map((kind) => ({
+  label: kind,
+  kind: CompletionItemKind.Constant,
+  detail: AI_KIND_DETAILS[kind],
+}))
 
 const GRAPH_LEVEL_KEYWORDS: CompletionItem[] = [
   {

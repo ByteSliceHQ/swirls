@@ -3,8 +3,11 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
+import { aiKindSchema } from '@swirls/definition/schemas'
+
 import type { Diagnostic, FormVisibility } from './ast'
 import { parse } from './parser'
+import { serialize } from './serializer'
 import { validateTsFileRefs } from './validate-ts-file-refs'
 import { validate } from './validator'
 import {
@@ -169,6 +172,7 @@ workflow malformed {
       'postgres.swirls',
       'loop-batch-pipeline.swirls',
       'agent.swirls',
+      'review-previews.swirls',
     ]
 
     for (const file of validFiles) {
@@ -929,6 +933,93 @@ schema a {
     })
   })
 
+  describe('review fields written as code', () => {
+    test('content may return a string, an envelope, a file handle or a list of them', () => {
+      const returns = [
+        'return "## Draft"',
+        'return { kind: "markdown", markdown: "## Draft" }',
+        'return { kind: "email", to: "ada@example.com", subject: "Hello", html: "<p>Hi</p>" }',
+        'return { kind: "file", file: context.nodes.root.output.file, alt: "Chart" }',
+        'return { kind: "mixed", parts: [{ kind: "image", url: "https://example.com/a.png" }] }',
+        'return context.nodes.root.output.file',
+        'return ["Intro", context.nodes.root.output.file, { kind: "html", html: "<b>x</b>" }]',
+      ]
+
+      for (const body of returns) {
+        const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+  }
+  node gate {
+    type: code
+    label: "Gate"
+    code: @ts { return {} }
+    review: {
+      title: @ts { return "Approve" }
+      content: @ts { ${body} }
+    }
+  }
+  flow {
+    root -> gate
+  }
+}
+`)
+
+        expect(errors).toEqual([])
+        expect(validate(ast)).toEqual([])
+      }
+    })
+
+    test('a review on an email node needs no content', () => {
+      const { ast, errors } = parse(`
+secret email_vendor {
+  vars: [RESEND_API_KEY]
+}
+
+workflow g {
+  label: "G"
+  root {
+    type: email
+    label: "Send"
+    from: "Swirls <noreply@example.com>"
+    to: "ada@example.com"
+    subject: "Hello"
+    text: "Body"
+    review: {
+      title: "Send this email?"
+    }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+      expect(validate(ast)).toEqual([])
+    })
+
+    test('a review field that is not text or code is still refused', () => {
+      const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      content: { kind: "markdown", markdown: "## Draft" }
+    }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+      expect(hasDiagnostic(validate(ast), 'review: content')).toBe(true)
+    })
+  })
+
   describe('DAG validation', () => {
     test('edge to non-existent node', () => {
       const source = `
@@ -1369,6 +1460,100 @@ workflow g {
       expect(errors.length).toBe(0)
       const diags = validate(ast)
       expect(hasDiagnostic(diags, 'Invalid ai kind')).toBe(true)
+    })
+
+    test('the invalid ai kind message lists every kind of the schema', () => {
+      const source = `
+workflow g {
+  label: "G"
+  node ai {
+    type: ai
+    label: "AI"
+    kind: speech
+    model: "x"
+    prompt: @ts {
+      return "x"
+    }
+  }
+  flow { }
+}
+`
+
+      const { ast, errors } = parse(source)
+      expect(errors.length).toBe(0)
+
+      const invalid = validate(ast).find((d) => d.message.includes('Invalid ai kind'))
+
+      expect(invalid?.message).toBe(
+        `Invalid ai kind "speech". Must be one of: ${aiKindSchema.options.join(', ')}`,
+      )
+
+      expect(invalid?.message).toContain('text, object, image, audio, video, embed')
+    })
+
+    for (const kind of aiKindSchema.options) {
+      test(`ai kind ${kind} is valid`, () => {
+        const source = `
+workflow g {
+  label: "G"
+  node ai {
+    type: ai
+    label: "AI"
+    kind: ${kind}
+    model: "x"
+    prompt: @ts {
+      return "x"
+    }
+  }
+  flow { }
+}
+`
+
+        const { ast, errors } = parse(source)
+        expect(errors.length).toBe(0)
+        expect(hasDiagnostic(validate(ast), 'Invalid ai kind')).toBe(false)
+      })
+    }
+
+    test('an audio node with its options validates and serializes back', () => {
+      const source = `
+workflow g {
+  label: "G"
+  root {
+    type: ai
+    label: "Speak"
+    kind: audio
+    model: "hexgrad/kokoro-82m"
+    prompt: "Hello there."
+    options: {
+      voice: "af_heart"
+      format: "mp3"
+      speed: 1.1
+      instructions: "Warm and unhurried."
+    }
+  }
+}
+`
+
+      const { ast, errors } = parse(source)
+      expect(errors).toEqual([])
+      expect(validate(ast).filter((d) => d.severity === 'error')).toEqual([])
+
+      const again = parse(serialize(ast))
+      expect(again.errors).toEqual([])
+
+      const fields = again.ast.workflows[0]?.nodes[0]?.configFields
+      expect(fields?.kind).toMatchObject({ kind: 'string', value: 'audio' })
+
+      expect(fields?.options).toMatchObject({
+        kind: 'object',
+        value: {
+          voice: { kind: 'string', value: 'af_heart' },
+          format: { kind: 'string', value: 'mp3' },
+          speed: { kind: 'number', value: 1.1 },
+          instructions: { kind: 'string', value: 'Warm and unhurried.' },
+        },
+      })
     })
 
     test('invalid ai provider produces diagnostic', () => {

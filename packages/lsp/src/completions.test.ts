@@ -4,9 +4,27 @@ import * as path from 'node:path'
 
 import { TextDocument } from 'vscode-languageserver-textdocument'
 
-import { getBlockContext, getCompletions } from './completions'
+import { aiKindSchema } from '@swirls/definition/schemas'
+
+import { AI_KIND_VALUES, getBlockContext, getCompletions } from './completions'
 
 const AI_TASKS_PATH = path.join(import.meta.dir, '../../language/examples/ai-tasks.swirls')
+
+describe('AI_KIND_VALUES', () => {
+  test('offers every kind of the definition, each with a detail', () => {
+    expect(AI_KIND_VALUES.map((item) => item.label)).toEqual([...aiKindSchema.options])
+
+    for (const item of AI_KIND_VALUES) {
+      expect(item.detail).toBeTruthy()
+    }
+  })
+
+  test('audio is speech made from the prompt', () => {
+    expect(AI_KIND_VALUES.find((item) => item.label === 'audio')?.detail).toBe(
+      'Generate speech from the prompt (a file handle)',
+    )
+  })
+})
 
 describe('getBlockContext', () => {
   test('search nodes offer provider selection in property completions', () => {
@@ -196,6 +214,22 @@ describe('getCompletions', () => {
     const labels = items.map((i) => i.label)
     expect(labels).toContain('model')
     expect(labels).toContain('kind')
+  })
+
+  test('the kind property lists every kind of the definition', () => {
+    const doc = createDoc(`graph g {
+  node n {
+    type: ai
+
+  }
+}
+`)
+
+    const items = getCompletions(doc, { line: 3, character: 4 })
+
+    expect(items.find((i) => i.label === 'kind')?.detail).toBe(
+      'AI kind (text, object, image, audio, video, embed)',
+    )
   })
 
   test('agent blocks offer computer and profiles do not', () => {

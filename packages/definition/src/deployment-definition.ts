@@ -419,6 +419,8 @@ export const deploymentDefinitionNodeSchema = z.object({
   /**
    * Per-field DSL value kind for executable string fields (`command`, `url`, …).
    * When `literal`, runtime uses the stored string as-is; `ts`/`sql` run the sandbox.
+   * A `reviewConfig` field written as code is recorded as `review.<field>`
+   * (`review.content`, `review.title`, …).
    */
   configValueKinds: z.record(z.string(), configValueKindSchema).optional(),
   position: z.object({ x: z.number(), y: z.number() }).optional(),

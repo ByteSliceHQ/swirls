@@ -1006,6 +1006,147 @@ workflow g {
     })
   })
 
+  describe('review field kinds', () => {
+    test('records every review field written as @ts or @sql, on a root and on a node', () => {
+      const source = `
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      title: @ts { return "Approve " + context.nodes.root.input.name }
+      description: "Check the draft"
+      content: @ts {
+        return { kind: "markdown", markdown: "# Draft" }
+      }
+    }
+  }
+  node n {
+    type: code
+    label: "N"
+    code: @ts { return {} }
+    review: {
+      enabled: true
+      content: @sql { SELECT body FROM drafts }
+      approvedOutput: @ts { return { ok: true } }
+      rejectedOutput: @ts { return { ok: false } }
+    }
+  }
+  flow {
+    root -> n
+  }
+}
+`
+
+      const { ast, errors } = parse(source)
+      expect(errors).toEqual([])
+
+      const root = ast.workflows[0]?.nodes.find((n) => n.isRoot)
+      const node = ast.workflows[0]?.nodes.find((n) => n.name === 'n')
+
+      // The value is the block's body either way; only the kind says it is code.
+      expect(root?.reviewConfig?.title).toBe(' return "Approve " + context.nodes.root.input.name ')
+      expect(root?.reviewConfig?.description).toBe('Check the draft')
+      expect(root?.reviewConfigKinds).toEqual({ title: 'ts', content: 'ts' })
+
+      expect(node?.reviewConfigKinds).toEqual({
+        content: 'sql',
+        approvedOutput: 'ts',
+        rejectedOutput: 'ts',
+      })
+    })
+
+    test('records nothing when every review field is a literal', () => {
+      const source = `
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      title: "Approve"
+      content: "return 1"
+      schema: @json { { "type": "object" } }
+    }
+  }
+  node flagged {
+    type: code
+    label: "Flagged"
+    code: @ts { return {} }
+    review: true
+  }
+  flow {
+    root -> flagged
+  }
+}
+`
+
+      const { ast, errors } = parse(source)
+      expect(errors).toEqual([])
+
+      for (const node of ast.workflows[0]?.nodes ?? []) {
+        expect(node.reviewConfig).toBeDefined()
+        expect(node.reviewConfigKinds).toBeUndefined()
+      }
+    })
+
+    test('records nothing for a node with no review', () => {
+      const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+      expect(ast.workflows[0]?.nodes[0]?.reviewConfigKinds).toBeUndefined()
+    })
+
+    test('records the kinds of a review inside an inline subgraph', () => {
+      const source = `
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return { items: [1] } }
+  }
+  node each {
+    type: map
+    label: "Each"
+    items: @ts { return context.nodes.root.output.items }
+    subgraph {
+      root {
+        type: code
+        label: "Inner"
+        code: @ts { return {} }
+        review: {
+          content: @ts { return "Item" }
+        }
+      }
+    }
+  }
+  flow {
+    root -> each
+  }
+}
+`
+
+      const { ast, errors } = parse(source)
+      expect(errors).toEqual([])
+
+      const each = ast.workflows[0]?.nodes.find((n) => n.name === 'each')
+      expect(each?.subgraph?.nodes[0]?.reviewConfigKinds).toEqual({ content: 'ts' })
+    })
+  })
+
   describe('round-trip invariants', () => {
     const exampleFiles = [
       'minimal.swirls',

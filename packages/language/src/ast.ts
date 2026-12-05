@@ -85,6 +85,29 @@ export interface JsonBlockInfo {
 /** Review config literal (enabled, title, description, actions, etc.). */
 export type ReviewConfigLiteral = Record<string, unknown>
 
+/**
+ * The review fields that may be written as code. Each holds a string in
+ * `reviewConfig` either way, so `reviewConfigKinds` records which were code.
+ */
+export const REVIEW_CODE_FIELDS = [
+  'title',
+  'description',
+  'content',
+  'approvedOutput',
+  'rejectedOutput',
+] as const
+
+export type ReviewCodeField = (typeof REVIEW_CODE_FIELDS)[number]
+
+const reviewCodeFields = new Set<string>(REVIEW_CODE_FIELDS)
+
+export function isReviewCodeField(key: string): key is ReviewCodeField {
+  return reviewCodeFields.has(key)
+}
+
+/** How a review field written as code was fenced: `@ts { … }` or `@sql { … }`. */
+export type ReviewConfigKind = 'ts' | 'sql'
+
 export type ConfigValue =
   | { kind: 'null'; value: null; range: SourceRange }
   | { kind: 'string'; value: string; range: SourceRange }
@@ -263,6 +286,13 @@ export interface NodeDecl {
   outputSchemaRef?: string
   outputSchemaRefRange?: SourceRange
   reviewConfig?: ReviewConfigLiteral
+  /**
+   * Which `reviewConfig` fields were written as `@ts { … }` or `@sql { … }`,
+   * by field name (`title`, `description`, `content`, `approvedOutput`,
+   * `rejectedOutput`). A field with no entry is the value as written. Absent
+   * when no review field is code.
+   */
+  reviewConfigKinds?: Record<string, ReviewConfigKind>
   /**
    * Declared secret block → var subsets exposed as `context.secrets.<block>.<var>`
    * (DSL: `secrets: { blockName: [VAR1, VAR2] }`).

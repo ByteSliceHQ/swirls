@@ -1,9 +1,9 @@
-// AI node example: kind (text, object, image, video, embed).
-// Shared options (model, prompt, temperature, maxTokens) at root; kind-specific in options.
+// AI node example: one node of every kind (text, object, image, audio, video, embed).
+// Shared fields (provider, model, prompt, temperature, maxTokens) at root; kind-specific in options.
 
 form ai_demo_form {
   label: "AI Demo"
-  description: "Submit a topic to run all AI kinds (text, object, image, embed, video)."
+  description: "Submit a topic to run all AI kinds (text, object, image, audio, video, embed)."
   enabled: true
   schema: @json {
     {
@@ -19,7 +19,7 @@ form ai_demo_form {
 
 workflow ai_tasks_demo {
   label: "AI Tasks Demo"
-  description: "One entry feeds four AI nodes: text, object, image, embed, video."
+  description: "One entry feeds six AI nodes, one of each kind: text, object, image, audio, video, embed."
 
   root {
     type: code
@@ -53,21 +53,35 @@ workflow ai_tasks_demo {
   node gen_text {
     type: ai
     label: "Generate text"
-    description: "AI kind: object — structured output with schema."
-    kind: object
-    model: "anthropic/claude-3.5-sonnet"
+    description: "AI kind: text. Outputs a string. Takes no options."
+    kind: text
+    model: "google/gemini-2.5-flash"
     prompt: @ts {
       const topic = context.nodes.root.output.topic
       return `Write two sentences about "${topic}" in a neutral tone.`
     }
     temperature: 0.7
     maxTokens: 200
+  }
+
+  node gen_object {
+    type: ai
+    label: "Generate object"
+    description: "AI kind: object. Outputs JSON matching the schema. Takes no options."
+    kind: object
+    model: "anthropic/claude-3.5-sonnet"
+    prompt: @ts {
+      const topic = context.nodes.root.output.topic
+      return `Give a title and three key points about "${topic}".`
+    }
+    temperature: 0.2
     schema: @json {
       {
         "type": "object",
-        "required": ["text"],
+        "required": ["title", "points"],
         "properties": {
-          "text": { "type": "string" }
+          "title": { "type": "string" },
+          "points": { "type": "array", "items": { "type": "string" } }
         }
       }
     }
@@ -76,9 +90,9 @@ workflow ai_tasks_demo {
   node gen_image {
     type: ai
     label: "Generate image"
-    description: "AI kind: image — options only for kind-specific (n, size, aspectRatio)."
+    description: "AI kind: image. Outputs a file handle, or a list of handles when options.n is above 1. Options: n, size, aspectRatio, resolution, quality, format, background, seed."
     kind: image
-    model: "openai/dall-e-3"
+    model: "openai/gpt-image-2"
     prompt: @ts {
       const topic = context.nodes.root.output.topic
       return `A simple, professional illustration of: ${topic}`
@@ -86,38 +100,89 @@ workflow ai_tasks_demo {
     options: {
       n: 1
       size: "1024x1024"
+      quality: "medium"
+      format: "png"
     }
   }
 
-  node embed_text {
+  node gen_audio {
     type: ai
-    label: "Embed"
-    description: "AI kind: embed — no kind-specific options."
-    kind: embed
-    model: "openai/text-embedding-3-small"
+    label: "Generate speech"
+    description: "AI kind: audio. The prompt is the text to speak. Outputs a file handle. Options: voice, format, speed, instructions."
+    kind: audio
+    model: "hexgrad/kokoro-82m"
     prompt: @ts {
       const topic = context.nodes.root.output.topic
-      return [topic, `Summary: ${topic}`]
+      return `Here is a short introduction to ${topic}.`
+    }
+    options: {
+      voice: "af_heart"
     }
   }
 
   node gen_video {
     type: ai
     label: "Generate video"
-    description: "AI kind: video (requires SDK support for experimental_generateVideo)."
+    description: "AI kind: video. Outputs a file handle. Options: duration, resolution, aspectRatio, size, audio, seed."
     kind: video
-    model: "minimax/video-01"
+    model: "google/veo-3.1-lite"
     prompt: @ts {
       const topic = context.nodes.root.output.topic
       return `A short clip about ${topic}`
+    }
+    options: {
+      duration: 4
+      resolution: "720p"
+      aspectRatio: "16:9"
+    }
+  }
+
+  node embed_text {
+    type: ai
+    label: "Embed"
+    description: "AI kind: embed. The prompt returns a list of strings, so the node outputs a list of vectors, in order. A prompt that returns one string gives one vector. Options: dimensions."
+    kind: embed
+    model: "openai/text-embedding-3-small"
+    prompt: @ts {
+      const topic = context.nodes.root.output.topic
+      return [topic, `Summary: ${topic}`]
+    }
+    options: {
+      dimensions: 512
+    }
+  }
+
+  node collect {
+    type: code
+    label: "Collect"
+    description: "Reads the output of every kind: a string, an object, file handles and vectors."
+    code: @ts {
+      const { gen_text, gen_object, gen_image, gen_audio, gen_video, embed_text } = context.nodes
+
+      return {
+        text: gen_text.output,
+        title: gen_object.output.title,
+        image: gen_image.output.name,
+        speech: gen_audio.output.mediaType,
+        video: gen_video.output.size,
+        vectors: embed_text.output.length
+      }
     }
   }
 
   flow {
     root -> gen_text
+    root -> gen_object
     root -> gen_image
-    root -> embed_text
+    root -> gen_audio
     root -> gen_video
+    root -> embed_text
+    gen_text -> collect
+    gen_object -> collect
+    gen_image -> collect
+    gen_audio -> collect
+    gen_video -> collect
+    embed_text -> collect
   }
 }
 
