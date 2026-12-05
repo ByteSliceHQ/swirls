@@ -41,7 +41,11 @@ import { positionInRange } from './ts-service/virtual-docs'
 export const REVIEW_PROPERTY_HOVER =
   '**Human review** — When enabled, execution pauses at this node for approval.\n\n' +
   'Use `review: true` or `review: { enabled, title, description, content, schema, actions, ... }`. ' +
-  'Title, description, and content can be string literals or @ts { } blocks. Schema can be a JSON object or @json { } block.'
+  'Title, description, and content can be string literals or @ts { } blocks. Schema can be a JSON object or @json { } block.\n\n' +
+  '`content` is what the reviewer is shown. A string literal is Markdown. A @ts { } block is evaluated when the run reaches the review, ' +
+  'and may return a string (shown as Markdown) or a content envelope: an object whose `kind` is ' +
+  '`markdown`, `text`, `html`, `image`, `video`, `audio`, `email`, `file`, `json`, or `mixed` (a list of `parts`). ' +
+  'It may also return a file handle, or an array of strings, file handles and envelopes.'
 
 /** Return the identifier (word) that contains the given position, or null. */
 export function getWordAtPosition(document: TextDocument, position: Position): string | null {

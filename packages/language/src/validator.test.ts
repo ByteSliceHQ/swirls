@@ -169,6 +169,7 @@ workflow malformed {
       'postgres.swirls',
       'loop-batch-pipeline.swirls',
       'agent.swirls',
+      'review-previews.swirls',
     ]
 
     for (const file of validFiles) {
@@ -926,6 +927,93 @@ schema a {
       expect(errors.length).toBe(0)
       const diags = validate(ast)
       expect(hasDiagnostic(diags, 'Duplicate schema name')).toBe(true)
+    })
+  })
+
+  describe('review fields written as code', () => {
+    test('content may return a string, an envelope, a file handle or a list of them', () => {
+      const returns = [
+        'return "## Draft"',
+        'return { kind: "markdown", markdown: "## Draft" }',
+        'return { kind: "email", to: "ada@example.com", subject: "Hello", html: "<p>Hi</p>" }',
+        'return { kind: "file", file: context.nodes.root.output.file, alt: "Chart" }',
+        'return { kind: "mixed", parts: [{ kind: "image", url: "https://example.com/a.png" }] }',
+        'return context.nodes.root.output.file',
+        'return ["Intro", context.nodes.root.output.file, { kind: "html", html: "<b>x</b>" }]',
+      ]
+
+      for (const body of returns) {
+        const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+  }
+  node gate {
+    type: code
+    label: "Gate"
+    code: @ts { return {} }
+    review: {
+      title: @ts { return "Approve" }
+      content: @ts { ${body} }
+    }
+  }
+  flow {
+    root -> gate
+  }
+}
+`)
+
+        expect(errors).toEqual([])
+        expect(validate(ast)).toEqual([])
+      }
+    })
+
+    test('a review on an email node needs no content', () => {
+      const { ast, errors } = parse(`
+secret email_vendor {
+  vars: [RESEND_API_KEY]
+}
+
+workflow g {
+  label: "G"
+  root {
+    type: email
+    label: "Send"
+    from: "Swirls <noreply@example.com>"
+    to: "ada@example.com"
+    subject: "Hello"
+    text: "Body"
+    review: {
+      title: "Send this email?"
+    }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+      expect(validate(ast)).toEqual([])
+    })
+
+    test('a review field that is not text or code is still refused', () => {
+      const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      content: { kind: "markdown", markdown: "## Draft" }
+    }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+      expect(hasDiagnostic(validate(ast), 'review: content')).toBe(true)
     })
   })
 

@@ -1,5 +1,6 @@
 import { decisionNodeConfigSchema } from './decision'
 import { deviceSelectorSchema } from './device'
+import { type FileHandle, fileHandleSchema } from './file-values'
 
 export { decisionNodeConfigSchema } from './decision'
 
@@ -102,6 +103,16 @@ export const configValueKindSchema = z.enum(['literal', 'ts', 'sql'])
 
 export type ConfigValueKind = z.infer<typeof configValueKindSchema>
 
+/**
+ * The content envelope: what a node output, or a review's `content`, is shown
+ * as. `kind` says how to draw it.
+ *
+ * - `email` is a message as it will be sent: its headers, then the HTML body
+ *   or the text body.
+ * - `file` is a stored file, by its handle. It is shown as what its
+ *   `mediaType` is: an image, a video, audio, or a download for anything else.
+ * - `mixed` holds several parts, drawn in order.
+ */
 export type Content =
   | { kind: 'text'; text: string; data?: unknown }
   | { kind: 'markdown'; markdown: string; data?: unknown }
@@ -121,8 +132,44 @@ export type Content =
       data?: unknown
     }
   | { kind: 'audio'; url: string; mime?: string; data?: unknown }
+  | {
+      kind: 'email'
+      from?: string
+      to: string
+      cc?: string
+      bcc?: string
+      replyTo?: string
+      subject: string
+      text?: string
+      html?: string
+    }
+  | { kind: 'file'; file: FileHandle; alt?: string }
   | { kind: 'json'; value: unknown }
   | { kind: 'mixed'; parts: Content[] }
+
+/** An email shown as a message (`kind: 'email'`). */
+export type EmailContent = Extract<Content, { kind: 'email' }>
+
+/** A stored file shown by its media type (`kind: 'file'`). */
+export type FileContent = Extract<Content, { kind: 'file' }>
+
+export const emailContentSchema = z.object({
+  kind: z.literal('email'),
+  from: z.string().optional(),
+  to: z.string(),
+  cc: z.string().optional(),
+  bcc: z.string().optional(),
+  replyTo: z.string().optional(),
+  subject: z.string(),
+  text: z.string().optional(),
+  html: z.string().optional(),
+})
+
+export const fileContentSchema = z.object({
+  kind: z.literal('file'),
+  file: fileHandleSchema,
+  alt: z.string().optional(),
+})
 
 export const contentSchema: z.ZodType<Content> = z.lazy(() =>
   z.union([
@@ -161,6 +208,8 @@ export const contentSchema: z.ZodType<Content> = z.lazy(() =>
       mime: z.string().optional(),
       data: z.unknown().optional(),
     }),
+    emailContentSchema,
+    fileContentSchema,
     z.object({
       kind: z.literal('json'),
       value: z.unknown(),

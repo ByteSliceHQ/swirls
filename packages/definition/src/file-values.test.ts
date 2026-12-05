@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  FILE_BLOB_KIND,
   FILE_HANDLE_KIND,
+  fileBlobSchema,
   fileHandleSchema,
+  isFileBlob,
   isFileHandle,
   isTextPresentableMediaType,
   parseFileRetentionLiteral,
@@ -37,6 +40,87 @@ describe('fileHandleSchema', () => {
         bucket: 'secret',
       }),
     ).toBe(false)
+  })
+})
+
+describe('fileBlobSchema', () => {
+  const svg = {
+    kind: FILE_BLOB_KIND,
+    mediaType: 'image/svg+xml',
+    name: 'chart.svg',
+    text: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  }
+
+  const png = {
+    kind: FILE_BLOB_KIND,
+    mediaType: 'image/png',
+    name: 'pixel.png',
+    base64: 'iVBORw0KGgo=',
+  }
+
+  test('the kind is swirls.blob', () => {
+    expect(FILE_BLOB_KIND).toBe('swirls.blob')
+  })
+
+  test('accepts a blob holding text', () => {
+    expect(fileBlobSchema.parse(svg)).toEqual(svg)
+    expect(isFileBlob(svg)).toBe(true)
+  })
+
+  test('accepts a blob holding base64', () => {
+    expect(fileBlobSchema.parse(png)).toEqual(png)
+    expect(isFileBlob(png)).toBe(true)
+  })
+
+  test('accepts empty content: an empty file is still a file', () => {
+    expect(isFileBlob({ ...svg, text: '' })).toBe(true)
+    expect(isFileBlob({ ...png, base64: '' })).toBe(true)
+  })
+
+  test('rejects a blob holding both base64 and text', () => {
+    expect(isFileBlob({ ...svg, base64: 'PHN2Zy8+' })).toBe(false)
+  })
+
+  test('rejects a blob holding neither', () => {
+    expect(isFileBlob({ kind: FILE_BLOB_KIND, mediaType: 'text/plain', name: 'a.txt' })).toBe(false)
+  })
+
+  test('rejects content that is not a string', () => {
+    expect(isFileBlob({ ...svg, text: 42 })).toBe(false)
+    expect(isFileBlob({ ...png, base64: [1, 2, 3] })).toBe(false)
+  })
+
+  test('rejects a missing or empty media type or name', () => {
+    expect(isFileBlob({ kind: FILE_BLOB_KIND, name: 'a.txt', text: 'hi' })).toBe(false)
+    expect(isFileBlob({ kind: FILE_BLOB_KIND, mediaType: 'text/plain', text: 'hi' })).toBe(false)
+    expect(isFileBlob({ ...svg, mediaType: '' })).toBe(false)
+    expect(isFileBlob({ ...svg, name: '' })).toBe(false)
+  })
+
+  test('rejects any other field', () => {
+    expect(isFileBlob({ ...svg, size: 41 })).toBe(false)
+    expect(isFileBlob({ ...png, url: 'https://example.com/pixel.png' })).toBe(false)
+  })
+
+  test('rejects another kind, and a handle is not a blob', () => {
+    expect(isFileBlob({ ...svg, kind: 'blob' })).toBe(false)
+
+    expect(
+      isFileBlob({
+        kind: FILE_HANDLE_KIND,
+        id: 'f_abc123',
+        mediaType: 'image/svg+xml',
+        name: 'chart.svg',
+        size: 41,
+      }),
+    ).toBe(false)
+
+    expect(isFileHandle(svg)).toBe(false)
+  })
+
+  test('rejects values that are not objects', () => {
+    expect(isFileBlob(null)).toBe(false)
+    expect(isFileBlob('swirls.blob')).toBe(false)
   })
 })
 

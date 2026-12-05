@@ -2,10 +2,17 @@ import {
   type ConfigValueKind,
   type NodeType,
   nodeTypeSchema,
+  type ReviewConfig,
   type WorkflowNodeConfig,
   workflowNodeConfigSchema,
 } from '@swirls/definition/schemas'
-import type { ConfigValue, WorkflowDecl } from '@swirls/language'
+import {
+  type ConfigValue,
+  REVIEW_CODE_FIELDS,
+  type ReviewCodeField,
+  type ReviewConfigKind,
+  type WorkflowDecl,
+} from '@swirls/language'
 
 function codeKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
   switch (cv.kind) {
@@ -20,6 +27,14 @@ function codeKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
 }
 
 /**
+ * The key a review field's kind is recorded under in `configValueKinds`. A
+ * config field name holds no dot, so it never collides with one.
+ */
+function reviewKindKey(field: ReviewCodeField): string {
+  return `review.${field}`
+}
+
+/**
  * Build the `configValueKinds` sidecar from a node's parsed `configFields`.
  *
  * After lowering, a field written as `@ts { … }` or `@sql { … }` is a string
@@ -29,10 +44,19 @@ function codeKindFromCv(cv: ConfigValue): ConfigValueKind | undefined {
  * object, a list of params): a runtime evaluates by the kind, never by a list
  * of fields it expects to be code. A field with no entry is the value as
  * written.
+ *
+ * The same holds for the node's `review:` block. Its `title`, `description`,
+ * `content`, `approvedOutput` and `rejectedOutput` are recorded as
+ * `review.<field>` when the field is in the lowered `reviewConfig` and was
+ * written as code. A review field with no entry is the value as written.
  */
 export function buildConfigValueKindsFromNodeDecl(node: {
   configFields: Record<string, ConfigValue>
   config: WorkflowNodeConfig
+  /** The lowered review config, when the node has one. */
+  reviewConfig?: ReviewConfig | null
+  /** How the parser saw each review field written (`NodeDecl.reviewConfigKinds`). */
+  reviewConfigKinds?: Record<string, ReviewConfigKind>
 }): Record<string, ConfigValueKind> | undefined {
   const kinds: Record<string, ConfigValueKind> = {}
 
@@ -41,6 +65,16 @@ export function buildConfigValueKindsFromNodeDecl(node: {
 
     if (kind && key in node.config) {
       kinds[key] = kind
+    }
+  }
+
+  if (node.reviewConfig && node.reviewConfigKinds) {
+    for (const field of REVIEW_CODE_FIELDS) {
+      const kind = node.reviewConfigKinds[field]
+
+      if (kind !== undefined && node.reviewConfig[field] !== undefined) {
+        kinds[reviewKindKey(field)] = kind
+      }
     }
   }
 

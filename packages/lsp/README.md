@@ -12,7 +12,7 @@ Without an LSP, editing `.swirls` files would be plain text: no red squiggles fo
 
 - **Diagnostics** — Parse and validation errors (and, inside embedded blocks, TypeScript/JSON/SQL errors) with correct ranges.
 - **Completions** — DSL keywords, resource names, node types, property keys, and inside `@ts { }` / `@sql { }` blocks, TS/SQL completions.
-- **Hover** — Documentation for declarations (forms, graphs, nodes, etc.) and for the `review` property; inside `@ts { }`, TypeScript type info.
+- **Hover** — Documentation for declarations (forms, graphs, nodes, etc.) and for the `review` property (its fields, and what `content` written as `@ts { }` may return: a string or a content envelope); inside `@ts { }`, TypeScript type info.
 - **Go to definition** — Jump from a reference (e.g. trigger’s `form: X -> Y` or edge `A -> B`) to the definition of `X`, `Y`, `A`, or `B`; inside `@ts { }`, TS symbol definition.
 - **Find references** — Find all edges and the definition for a node.
 - **Signature help** — Inside `@ts { }`, parameter hints for function calls.

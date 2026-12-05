@@ -2,12 +2,15 @@ import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 
 import { parseDeploymentDefinition } from '@swirls/definition/deployment-definition'
-import { parse, type SwirlsFile } from '@swirls/language'
+import { inlineNamedSchemaRefs, parse, type SwirlsFile } from '@swirls/language'
 
 import { buildDeploymentDefinitionPayload, mergeProjectSwirlsFiles } from './bundle'
 import { COMPUTER_HARNESS_RUNTIME, compileComputerRecipe } from './computer/recipe'
+import { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint'
 import { createMemoryRepoFs, virtualRepoCwd } from './memory-repo-fs'
+import { buildConfigValueKindsFromNodeDecl } from './node-config'
 import { operationScriptSha256 } from './operation'
+import { stripEditorMetadata } from './strip-metadata'
 
 /** RFC 9562: version digit is the first hex of UUID third group (string index 14). */
 function expectUuidVersion7(id: string) {
@@ -990,6 +993,269 @@ workflow g {
 
     // The url is a literal, so it has no entry; the method is never code.
     expect(http?.configValueKinds).toEqual({ headers: 'ts', body: 'ts' })
+  })
+
+  describe('review fields written as code', () => {
+    function nodesOf(source: string) {
+      const result = parse(source)
+      expect(result.errors).toEqual([])
+
+      const { definition, parseError } = buildDeploymentDefinitionPayload(result.ast)
+      expect(parseError).toBeNull()
+
+      const parsed = parseDeploymentDefinition(definition)
+      expect(parsed.success).toBe(true)
+
+      return parsed.success ? (parsed.data.workflows ?? []).flatMap((w) => w.nodes) : []
+    }
+
+    test('records review.<field> for every review field written as @ts or @sql', () => {
+      const nodes = nodesOf(`
+schema notes {
+  label: "Notes"
+  schema: @json { { "type": "object", "properties": { "notes": { "type": "string" } } } }
+}
+
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "Draft"
+    code: @ts { return { title: "Hello" } }
+  }
+  node gate {
+    type: code
+    label: "Gate"
+    code: @ts { return { sent: true } }
+    review: {
+      title: @ts { return "Approve " + context.nodes.root.output.title }
+      description: @ts { return "Check it" }
+      content: @ts { return { kind: "markdown", markdown: "# " + context.nodes.root.output.title } }
+      approvedOutput: @ts { return { sent: true } }
+      rejectedOutput: @sql { SELECT false AS sent }
+      schema: notes
+    }
+  }
+  flow {
+    root -> gate
+  }
+}
+`)
+
+      const gate = nodes.find((n) => n.name === 'gate')
+
+      // The lowered review holds each field as the code's text, as before.
+      expect(gate?.reviewConfig).toMatchObject({
+        enabled: true,
+        title: ' return "Approve " + context.nodes.root.output.title ',
+        content: ' return { kind: "markdown", markdown: "# " + context.nodes.root.output.title } ',
+        rejectedOutput: ' SELECT false AS sent ',
+        // The named schema is inlined on the way, and the kinds survive it.
+        schema: { type: 'object' },
+      })
+
+      expect(gate?.configValueKinds).toEqual({
+        code: 'ts',
+        'review.title': 'ts',
+        'review.description': 'ts',
+        'review.content': 'ts',
+        'review.approvedOutput': 'ts',
+        'review.rejectedOutput': 'sql',
+      })
+    })
+
+    test('schema-ref inlining and metadata stripping keep reviewConfigKinds', () => {
+      const { ast, errors } = parse(`
+schema notes {
+  label: "Notes"
+  schema: @json { { "type": "object" } }
+}
+
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      content: @ts { return "Draft" }
+      rejectedOutput: @sql { SELECT 1 }
+      schema: notes
+    }
+  }
+}
+`)
+
+      expect(errors).toEqual([])
+
+      const kinds = { content: 'ts', rejectedOutput: 'sql' } as const
+      const inlined = inlineNamedSchemaRefs(ast)
+      const stripped = stripEditorMetadata(inlined) as SwirlsFile
+
+      expect(ast.workflows[0]?.nodes[0]?.reviewConfigKinds).toEqual(kinds)
+      expect(inlined.workflows[0]?.nodes[0]?.reviewConfig?.schema).toEqual({ type: 'object' })
+      expect(inlined.workflows[0]?.nodes[0]?.reviewConfigKinds).toEqual(kinds)
+      expect(stripped.workflows[0]?.nodes[0]?.reviewConfigKinds).toEqual(kinds)
+    })
+
+    test('a review field written as a quoted string has no entry', () => {
+      const nodes = nodesOf(`
+workflow g {
+  label: "G"
+  root {
+    type: email
+    label: "Send"
+    to: "user@example.com"
+    subject: "Hello"
+    text: "Body"
+    review: {
+      title: "Approve this email"
+      description: "return 1"
+      content: @ts { return "## Draft" }
+    }
+  }
+}
+`)
+
+      const root = nodes.find((n) => n.name === 'root')
+
+      expect(root?.reviewConfig).toMatchObject({
+        title: 'Approve this email',
+        description: 'return 1',
+        content: ' return "## Draft" ',
+      })
+
+      expect(root?.configValueKinds).toEqual({ 'review.content': 'ts' })
+    })
+
+    test('a review of literals leaves the node kinds as they were', () => {
+      const nodes = nodesOf(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "Draft"
+    code: @ts { return {} }
+    review: {
+      title: "Approve"
+      content: "The draft is in the root output."
+    }
+  }
+  node plain {
+    type: email
+    label: "Plain"
+    to: "user@example.com"
+    subject: "Hello"
+    text: "Body"
+    review: true
+  }
+  flow {
+    root -> plain
+  }
+}
+`)
+
+      expect(nodes.find((n) => n.name === 'root')?.configValueKinds).toEqual({ code: 'ts' })
+      expect(nodes.find((n) => n.name === 'plain')?.configValueKinds).toBeUndefined()
+    })
+
+    test('records the kinds of a review inside an inline subgraph', () => {
+      const nodes = nodesOf(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return { items: [1] } }
+  }
+  node each {
+    type: map
+    label: "Each"
+    items: @ts { return context.nodes.root.output.items }
+    subgraph {
+      root {
+        type: code
+        label: "Inner"
+        code: @ts { return {} }
+        review: {
+          content: @ts { return "Item" }
+        }
+      }
+    }
+  }
+  flow {
+    root -> each
+  }
+}
+`)
+
+      const inner = nodes.find((n) => n.label === 'Inner')
+
+      expect(inner?.configValueKinds).toEqual({ code: 'ts', 'review.content': 'ts' })
+    })
+
+    test('the kind is part of the definition fingerprint', () => {
+      const lowered = (content: string) => {
+        const { ast } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      content: ${content}
+    }
+  }
+}
+`)
+
+        const parsed = parseDeploymentDefinition(buildDeploymentDefinitionPayload(ast).definition)
+
+        if (!parsed.success) {
+          throw new Error('definition did not parse')
+        }
+
+        return parsed.data
+      }
+
+      // The same text, once as code and once as a literal.
+      const asCode = lowered('@ts {return "Draft"}')
+      const asLiteral = lowered('"return \\"Draft\\""')
+
+      expect(asCode.workflows?.[0]?.nodes[0]?.reviewConfig?.content).toBe(
+        asLiteral.workflows?.[0]?.nodes[0]?.reviewConfig?.content,
+      )
+
+      expect(computeDeploymentDefinitionFingerprint(asCode)).not.toBe(
+        computeDeploymentDefinitionFingerprint(asLiteral),
+      )
+    })
+
+    test('buildConfigValueKindsFromNodeDecl ignores a kind whose field was not lowered', () => {
+      const kinds = buildConfigValueKindsFromNodeDecl({
+        configFields: {},
+        config: { type: 'code' },
+        reviewConfig: { enabled: true, content: 'return 1' },
+        reviewConfigKinds: { content: 'ts', title: 'ts', schema: 'ts' },
+      })
+
+      expect(kinds).toEqual({ 'review.content': 'ts' })
+
+      expect(
+        buildConfigValueKindsFromNodeDecl({
+          configFields: {},
+          config: { type: 'code' },
+          reviewConfig: null,
+          reviewConfigKinds: { content: 'ts' },
+        }),
+      ).toBeUndefined()
+
+      // Callers that pass no review keep the result they had.
+      expect(
+        buildConfigValueKindsFromNodeDecl({ configFields: {}, config: { type: 'code' } }),
+      ).toBeUndefined()
+    })
   })
 
   test('records no configValueKinds for a plain string disk command', () => {

@@ -323,6 +323,49 @@ graph g {
     expect(preamble).toContain('approved')
     expect(preamble).toContain('reviews: {\n    root: RootReview')
   })
+
+  test('the Content type a format: node brings in has the email and file kinds', () => {
+    const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    format: markdown
+    code: @ts { return "# Title" }
+  }
+  node after {
+    type: code
+    label: "After"
+    code: @ts { return {} }
+  }
+  flow {
+    root -> after
+  }
+}
+`)
+
+    expect(errors).toEqual([])
+
+    const graph = ast.workflows[0]
+
+    if (!graph) {
+      throw new Error('expected graph')
+    }
+
+    const preamble = generateContextTypePreamble(graph, 'after', ast.workflows)
+
+    expect(preamble).toContain('type Content =')
+    expect(preamble).toContain("kind: 'email'")
+    expect(preamble).toContain('to: string')
+    expect(preamble).toContain('subject: string')
+
+    expect(preamble).toContain(
+      "| { kind: 'file'; file: { kind: 'swirls.file'; id: string; mediaType: string; name: string; size: number; sha256?: string }; alt?: string }",
+    )
+
+    expect(preamble).toContain("formatted?: Extract<Content, { kind: 'markdown' }>")
+  })
 })
 
 describe('generateStreamBlockContextPreamble', () => {

@@ -267,6 +267,7 @@ workflow concurrent {
       'switch-routing.swirls',
       'subgraph-workflow.swirls',
       'loop-batch-pipeline.swirls',
+      'review-previews.swirls',
     ]
 
     test('valid-auth.swirls fixture produces structurally equivalent AST', () => {
@@ -557,6 +558,128 @@ workflow g {
       expect(out).toContain('review:')
       const nodeWithReview = ast.workflows[0]?.nodes.find((n) => n.reviewConfig != null)
       expect(nodeWithReview).toBeDefined()
+    })
+
+    const REVIEW_KINDS_SOURCE = `
+workflow g {
+  label: "G"
+  root {
+    type: code
+    label: "R"
+    code: @ts { return {} }
+    review: {
+      title: @ts { return "Approve " + context.nodes.root.input.name }
+      description: "Looks like code:\\nreturn 1"
+      content: @ts {
+        const draft = context.nodes.root.output
+        return { kind: "markdown", markdown: \`# \${draft.title}
+
+Line two\` }
+      }
+    }
+  }
+  node n {
+    type: code
+    label: "N"
+    code: @ts { return {} }
+    review: {
+      title: "Plain"
+      content: @sql { SELECT body FROM drafts WHERE id = {{context.nodes.root.output.id}} }
+      approvedOutput: @ts { return { ok: true } }
+      rejectedOutput: "return { ok: false }"
+    }
+  }
+  flow {
+    root -> n
+  }
+}
+`
+
+    test('writes a review field back as @ts or @sql when its kind says so', () => {
+      const { ast, errors } = parse(REVIEW_KINDS_SOURCE)
+      expect(errors).toEqual([])
+
+      const out = serialize(ast)
+
+      expect(out).toContain('title: @ts { return "Approve " + context.nodes.root.input.name }')
+      expect(out).toContain('content: @ts {\n')
+
+      expect(out).toContain(
+        'content: @sql { SELECT body FROM drafts WHERE id = {{context.nodes.root.output.id}} }',
+      )
+
+      expect(out).toContain('approvedOutput: @ts { return { ok: true } }')
+    })
+
+    test('keeps a literal a quoted string, even one of several lines', () => {
+      const { ast } = parse(REVIEW_KINDS_SOURCE)
+      const out = serialize(ast)
+
+      // Before kinds were recorded, a literal holding a newline came back as @ts.
+      expect(out).toContain('description: "Looks like code:\\nreturn 1"')
+      expect(out).toContain('title: "Plain"')
+      expect(out).toContain('rejectedOutput: "return { ok: false }"')
+    })
+
+    test('parse -> serialize -> parse keeps every review value and kind', () => {
+      const first = parse(REVIEW_KINDS_SOURCE)
+      expect(first.errors).toEqual([])
+
+      const out = serialize(first.ast)
+      const second = parse(out)
+      expect(second.errors).toEqual([])
+
+      const firstNodes = first.ast.workflows[0]?.nodes ?? []
+      const secondNodes = second.ast.workflows[0]?.nodes ?? []
+
+      expect(firstNodes.map((n) => n.reviewConfigKinds)).toEqual([
+        { title: 'ts', content: 'ts' },
+        { content: 'sql', approvedOutput: 'ts' },
+      ])
+
+      expect(secondNodes.map((n) => n.reviewConfigKinds)).toEqual(
+        firstNodes.map((n) => n.reviewConfigKinds),
+      )
+
+      expect(secondNodes.map((n) => n.reviewConfig)).toEqual(firstNodes.map((n) => n.reviewConfig))
+
+      // A fixed point: serializing again changes nothing.
+      expect(serialize(second.ast)).toBe(out)
+    })
+
+    test('a review field set in code with no kind is written as a literal', () => {
+      const { ast } = parse(REVIEW_KINDS_SOURCE)
+      const root = ast.workflows[0]?.nodes[0]
+
+      if (root) {
+        root.reviewConfigKinds = undefined
+      }
+
+      const second = parse(serialize(ast))
+      expect(second.errors).toEqual([])
+      expect(second.ast.workflows[0]?.nodes[0]?.reviewConfigKinds).toBeUndefined()
+
+      expect(second.ast.workflows[0]?.nodes[0]?.reviewConfig?.title).toBe(
+        ' return "Approve " + context.nodes.root.input.name ',
+      )
+    })
+
+    test('review kinds round-trip for every example that reviews with code', () => {
+      for (const file of ['decisions.swirls', 'crm.swirls', 'review-previews.swirls']) {
+        const first = parse(loadSource(file))
+        expect(first.errors).toEqual([])
+
+        const second = parse(serialize(first.ast))
+        expect(second.errors).toEqual([])
+
+        const kindsOf = (ast: SwirlsFile) =>
+          ast.workflows.flatMap((workflow) =>
+            workflow.nodes.map((n) => [workflow.name, n.name, n.reviewConfigKinds ?? null]),
+          )
+
+        expect(kindsOf(first.ast).some(([, , kinds]) => kinds !== null)).toBe(true)
+        expect(kindsOf(second.ast)).toEqual(kindsOf(first.ast))
+      }
     })
   })
 

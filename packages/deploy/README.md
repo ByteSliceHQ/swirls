@@ -49,6 +49,28 @@ A diagnostic's `stage` says which step reported it: `mount` for an input that ca
 
 `lowerSwirlsSources` is `lowerSwirlsMounts` over one mount, with the outputs in this shape.
 
+## Fields written as code
+
+In the definition, a node field written as `@ts { … }` or `@sql { … }` is a string like any literal: the body of the block. The node's `configValueKinds` records which fields were code, so a runtime evaluates by the kind and never by a list of fields it expects to be code. A field with no entry is the value as written.
+
+| Field                                                                                   | Key in `configValueKinds`             |
+| --------------------------------------------------------------------------------------- | ------------------------------------- |
+| A field of `config` (`code`, `url`, `headers`, `to`, …)                                 | The field's name: `code`, `url`, …    |
+| `title`, `description`, `content`, `approvedOutput`, `rejectedOutput` of `reviewConfig` | `review.<field>`: `review.content`, … |
+
+```swirls
+node gate {
+  type: code
+  code: @ts { return {} }
+  review: {
+    title: "Approve the draft"
+    content: @ts { return { kind: "markdown", markdown: context.nodes.draft.output.body } }
+  }
+}
+```
+
+lowers to a node with `reviewConfig.title` and `reviewConfig.content` both strings and `configValueKinds: { code: 'ts', 'review.content': 'ts' }`. The title is a literal, so it has no entry. `content` written as code may return a string or a content envelope (`Content` in `@swirls/definition/schemas`); what is done with it is the runtime's part.
+
 ## Several directories as one program
 
 `lowerSwirlsMounts(mounts, options?)` lowers several directories, called mounts, into one definition. Each mount is `{ id, files, skillsRoot? }`:

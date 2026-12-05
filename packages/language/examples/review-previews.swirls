@@ -1,0 +1,349 @@
+// Review previews: what a reviewer is shown at each review.
+// RESEND_API_KEY: see vendor-keys.swirls (email_vendor::RESEND_API_KEY)
+//
+// A review's `content` written as `@ts { ... }` is evaluated when the run
+// reaches the review. It may return a string (shown as Markdown) or a content
+// envelope: { kind: "markdown" | "text" | "html" | "image" | "video" | "audio"
+// | "email" | "file" | "json" | "mixed", ... }. This workflow walks through
+// one of each case:
+//
+//   report                -> upstream node with `format: markdown`
+//   chart                 -> code node returning a `swirls.blob` (stored as a file)
+//   approve_report        -> computed Markdown content
+//   approve_media         -> mixed envelope: image + video + HTML (+ the stored chart)
+//   approve_announcement  -> `email` envelope
+//   send_report           -> review on an `email` node with no `content`:
+//                            the preview is the email the node will send
+
+/* Ask for a quarterly report to be written, reviewed and sent to a customer. */
+form report_request {
+  label: "Report request"
+  description: "Write a quarterly report for a customer, review it, then send it."
+  enabled: true
+  schema: @json {
+    {
+      "type": "object",
+      "required": ["customer", "email", "quarter"],
+      "properties": {
+        "customer": { "type": "string", "title": "Customer" },
+        "email": { "type": "string", "title": "Customer email" },
+        "quarter": { "type": "string", "title": "Quarter", "default": "Q3 2026" }
+      },
+      "additionalProperties": false
+    }
+  }
+}
+
+/*
+ * Write the report and draw its chart, then stop four times for a person:
+ * once per way a review can show what is being approved.
+ */
+workflow review_previews {
+  label: "Review previews"
+  description: "A quarterly report reviewed as Markdown, as media, and as the emails that go out."
+
+  /* Tidies the request and adds the figures the report is written from. */
+  root {
+    type: code
+    label: "Accept request"
+    inputSchema: @json {
+      {
+        "type": "object",
+        "required": ["customer", "email", "quarter"],
+        "properties": {
+          "customer": { "type": "string" },
+          "email": { "type": "string" },
+          "quarter": { "type": "string" }
+        }
+      }
+    }
+    outputSchema: @json {
+      {
+        "type": "object",
+        "required": ["customer", "email", "quarter", "months", "revenue"],
+        "properties": {
+          "customer": { "type": "string" },
+          "email": { "type": "string" },
+          "quarter": { "type": "string" },
+          "months": { "type": "array", "items": { "type": "string" } },
+          "revenue": { "type": "array", "items": { "type": "number" } }
+        }
+      }
+    }
+    code: @ts {
+      const { customer, email, quarter } = context.nodes.root.input
+
+      return {
+        customer: customer.trim(),
+        email: email.trim().toLowerCase(),
+        quarter: quarter.trim() || "Q3 2026",
+        months: ["July", "August", "September"],
+        revenue: [42, 48, 61],
+      }
+    }
+  }
+
+  /*
+   * `format: markdown` says how this node's output is shown, and the schema
+   * marks which field holds the Markdown.
+   */
+  node report {
+    type: code
+    label: "Write report"
+    format: markdown
+    schema: @json {
+      {
+        "type": "object",
+        "required": ["title", "markdown", "total"],
+        "properties": {
+          "title": { "type": "string" },
+          "markdown": { "type": "string", "contentMediaType": "text/markdown" },
+          "total": { "type": "number" }
+        }
+      }
+    }
+    code: @ts {
+      const { customer, quarter, months, revenue } = context.nodes.root.output
+      const total = revenue.reduce((sum, value) => sum + value, 0)
+      const title = `${quarter} report for ${customer}`
+
+      const markdown = [
+        `# ${title}`,
+        ``,
+        `Revenue grew every month and closed the quarter at **$${total}k**.`,
+        ``,
+        `| Month | Revenue |`,
+        `| --- | --- |`,
+        ...months.map((month, index) => `| ${month} | $${revenue[index]}k |`),
+        ``,
+        `## Next quarter`,
+        ``,
+        `- Renew the two contracts that end in November`,
+        `- Open the pilot in the second region`,
+      ].join("\n")
+
+      return { title, markdown, total }
+    }
+  }
+
+  /*
+   * Returns a file blob: the bytes of a file, here as text. The runtime
+   * stores them and puts a `swirls.file` handle where the blob was, so
+   * `context.nodes.chart.output.chart` is a file handle downstream.
+   */
+  node chart {
+    type: code
+    label: "Draw chart"
+    code: @ts {
+      const { months, revenue } = context.nodes.root.output
+      const top = Math.max(...revenue)
+
+      const bars = revenue
+        .map((value, index) => {
+          const height = Math.round((value / top) * 110)
+          const x = 30 + index * 80
+
+          return [
+            `<rect x="${x}" y="${130 - height}" width="50" height="${height}" rx="4" fill="#4f46e5" />`,
+            `<text x="${x + 25}" y="148" font-size="10" text-anchor="middle" fill="#334155">${months[index]}</text>`,
+            `<text x="${x + 25}" y="${124 - height}" font-size="10" text-anchor="middle" fill="#334155">$${value}k</text>`,
+          ].join("")
+        })
+        .join("")
+
+      const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 160" width="560" height="320" font-family="sans-serif">` +
+        `<rect width="280" height="160" fill="#f8fafc" />${bars}</svg>`
+
+      return {
+        chart: {
+          kind: "swirls.blob",
+          mediaType: "image/svg+xml",
+          name: "revenue.svg",
+          text: svg,
+        },
+      }
+    }
+  }
+
+  /* Computed Markdown: `content` returns a string, shown as Markdown. */
+  node approve_report {
+    type: code
+    label: "Approve report"
+    code: @ts { return { approved: true } }
+    review: {
+      title: @ts { return "Approve: " + context.nodes.report.output.title }
+      description: "Read the report as the customer will. Approve it to move on to the media kit."
+      content: @ts {
+        const { customer, email } = context.nodes.root.output
+        const { markdown, total } = context.nodes.report.output
+
+        return [
+          markdown,
+          ``,
+          `---`,
+          ``,
+          `_Prepared for ${customer} (${email}). Quarter total: $${total}k._`,
+        ].join("\n")
+      }
+      schema: @json {
+        {
+          "type": "object",
+          "properties": {
+            "notes": { "type": "string", "title": "Notes" }
+          },
+          "additionalProperties": false
+        }
+      }
+    }
+  }
+
+  /*
+   * A mixed envelope: each part is drawn as its own kind, in order. The chart
+   * is added as a `file` part once the runtime has stored it.
+   */
+  node approve_media {
+    type: code
+    label: "Approve media kit"
+    code: @ts { return { approved: true } }
+    review: {
+      title: "Approve the media kit"
+      description: "The cover image, the teaser video and the pricing table that go out with the report."
+      content: @ts {
+        const { customer, quarter, months, revenue } = context.nodes.root.output
+        const chart = context.nodes.chart.output.chart
+
+        const rows = months
+          .map((month, index) => `<tr><td>${month}</td><td align="right">$${revenue[index]}k</td></tr>`)
+          .join("")
+
+        const parts = [
+          { kind: "markdown", markdown: `## Media kit for ${customer}\n\nEverything below ships with the ${quarter} report.` },
+          {
+            kind: "image",
+            url: `https://picsum.photos/seed/${encodeURIComponent(quarter)}/960/480`,
+            mime: "image/jpeg",
+            alt: `Cover image for the ${quarter} report`,
+          },
+          {
+            kind: "video",
+            url: "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+            mime: "video/mp4",
+            poster: "https://interactive-examples.mdn.mozilla.net/media/cc0-images/grapefruit-slice-332-332.jpg",
+          },
+          {
+            kind: "html",
+            html:
+              `<table cellpadding="6" style="border-collapse:collapse;font-family:sans-serif">` +
+              `<thead><tr><th align="left">Month</th><th align="right">Revenue</th></tr></thead>` +
+              `<tbody>${rows}</tbody></table>`,
+          },
+        ]
+
+        if (chart && chart.kind === "swirls.file") {
+          parts.push({ kind: "file", file: chart, alt: "Revenue by month" })
+        }
+
+        return { kind: "mixed", parts }
+      }
+    }
+  }
+
+  /* An `email` envelope: the reviewer sees a message, not its fields as JSON. */
+  node approve_announcement {
+    type: code
+    label: "Approve announcement"
+    code: @ts { return { approved: true } }
+    review: {
+      title: "Approve the team announcement"
+      description: "The heads-up the account team gets when the report goes out."
+      content: @ts {
+        const { customer, quarter } = context.nodes.root.output
+        const { title, total } = context.nodes.report.output
+
+        return {
+          kind: "email",
+          from: "Reports <noreply@swirls.ai>",
+          to: "account-team@example.com",
+          cc: "finance@example.com",
+          replyTo: "reports@example.com",
+          subject: `Going out today: ${title}`,
+          text: `The ${quarter} report for ${customer} goes out today. Quarter total: $${total}k.`,
+          html:
+            `<div style="font-family:sans-serif">` +
+            `<h2 style="margin:0 0 8px">${title}</h2>` +
+            `<p>The ${quarter} report for <strong>${customer}</strong> goes out today.</p>` +
+            `<p>Quarter total: <strong>$${total}k</strong>.</p>` +
+            `</div>`,
+        }
+      }
+    }
+  }
+
+  /*
+   * A review on an `email` node with no `content`: the preview is built from
+   * the node's own `from`, `to`, `subject`, `text` and `html`, so the reviewer
+   * approves the email exactly as it will be sent.
+   */
+  node send_report {
+    type: email
+    label: "Send report"
+    description: "Send the approved report to the customer."
+    from: "Reports <noreply@swirls.ai>"
+    replyTo: "reports@example.com"
+    to: @ts {
+      return context.nodes.root.output.email
+    }
+    subject: @ts {
+      return context.nodes.report.output.title
+    }
+    text: @ts {
+      const { customer } = context.nodes.root.output
+      const { markdown } = context.nodes.report.output
+
+      return `Hello ${customer},\n\nYour report is below.\n\n${markdown}`
+    }
+    html: @ts {
+      const { customer, quarter, months, revenue } = context.nodes.root.output
+      const { title, total } = context.nodes.report.output
+
+      const rows = months
+        .map((month, index) => `<tr><td>${month}</td><td align="right">$${revenue[index]}k</td></tr>`)
+        .join("")
+
+      return (
+        `<div style="font-family:sans-serif;max-width:560px">` +
+        `<h1 style="font-size:20px">${title}</h1>` +
+        `<p>Hello ${customer},</p>` +
+        `<p>Revenue grew every month of ${quarter} and closed at <strong>$${total}k</strong>.</p>` +
+        `<table cellpadding="6" style="border-collapse:collapse">${rows}</table>` +
+        `<p>Reply to this email with any questions.</p>` +
+        `</div>`
+      )
+    }
+    review: {
+      title: @ts { return "Send to " + context.nodes.root.output.email + "?" }
+      description: "This is the email as it will be sent. Approve to send it, or hold it to stop the run."
+      actions: [
+        { id: "send", label: "Send", outcome: "approve" },
+        { id: "hold", label: "Hold", outcome: "reject" }
+      ]
+    }
+  }
+
+  flow {
+    root -> report
+    root -> chart
+    report -> approve_report
+    chart -> approve_report
+    approve_report -> approve_media
+    approve_media -> approve_announcement
+    approve_announcement -> send_report
+  }
+}
+
+/* A submitted report request starts the workflow. */
+trigger on_report_request {
+  form:report_request -> review_previews
+  enabled: true
+}

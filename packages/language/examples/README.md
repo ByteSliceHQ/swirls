@@ -56,6 +56,7 @@
 |------|----------------|
 | **review-workflow.swirls** | Review `schema`, `context.reviews`, inline object-literal `inputSchema` / `outputSchema`. |
 | **content_review.swirls** | AI screen, review with **`actions:`**, switch routing on `context.reviews.*.decision`, Resend branches. |
+| **review-previews.swirls** | What a reviewer is shown: review `content: @ts { }` returning Markdown, a `mixed` envelope (image + video + HTML + a stored file), and an `email` envelope; a review on an `email` node with no `content`; an upstream node with `format: markdown`; a code node returning a `swirls.blob`. |
 
 ## Streams (persist + query)
 

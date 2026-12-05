@@ -13,6 +13,7 @@ import type {
   FormVisibility,
   JsonBlockInfo,
   NodeDecl,
+  ReviewConfigKind,
   ScheduleDecl,
   SchemaDecl,
   SecretsDecl,
@@ -22,6 +23,7 @@ import type {
   WebhookDecl,
   WorkflowDecl,
 } from './ast'
+import { isReviewCodeField } from './ast'
 import { parseChannelBlock } from './channel/parser'
 import { parseComputerBlock } from './computer/parser'
 import { parseConnectionBlock } from './connection/parser'
@@ -1791,15 +1793,23 @@ class Parser {
   /**
    * Parse a review config object `{ enabled?, title?, description?, content?, schema?, actions?, ... }`.
    * Supports schema as @json { } block (parsed as object); other values via parseValue().
+   *
+   * `parseValue()` gives the body of an `@ts { }` or `@sql { }` block as a
+   * plain string, so `kinds` records which of the code fields were fenced.
    */
   private parseReviewConfigObject():
-    | { config: Record<string, unknown>; schemaRefRange?: SourceRange }
+    | {
+        config: Record<string, unknown>
+        kinds?: Record<string, ReviewConfigKind>
+        schemaRefRange?: SourceRange
+      }
     | undefined {
     if (!this.expect('lbrace')) {
       return undefined
     }
 
     const out: Record<string, unknown> = {}
+    const kinds = new Map<string, ReviewConfigKind>()
     let schemaRefRange: SourceRange | undefined
 
     while (!this.eof()) {
@@ -1862,10 +1872,22 @@ class Parser {
         continue
       }
 
+      const valueTok = this.peek()
       const value = this.parseValue()
 
       if (value !== undefined) {
         out[key] = value
+
+        // A repeated key keeps its last value, so it keeps that value's kind.
+        kinds.delete(key)
+
+        if (
+          isReviewCodeField(key) &&
+          valueTok?.kind === 'fenced_block' &&
+          (valueTok.fencedLang === 'ts' || valueTok.fencedLang === 'sql')
+        ) {
+          kinds.set(key, valueTok.fencedLang)
+        }
       }
 
       if (this.peek()?.kind === 'rbrace') {
@@ -1878,7 +1900,12 @@ class Parser {
     }
 
     this.expect('rbrace')
-    return { config: out, schemaRefRange }
+
+    return {
+      config: out,
+      kinds: kinds.size > 0 ? Object.fromEntries(kinds) : undefined,
+      schemaRefRange,
+    }
   }
 
   private parseArrayLiteral(): unknown[] | undefined {
@@ -2516,6 +2543,7 @@ class Parser {
     let outputSchemaRef: string | undefined
     let outputSchemaRefRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
+    let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
     let outputFormatVal: string | undefined
     let secretsMap: Record<string, string[]> | undefined
@@ -2691,6 +2719,7 @@ class Parser {
               enabled: obj.enabled !== undefined ? obj.enabled : true,
             }
 
+            reviewConfigKinds = parsedReview.kinds
             reviewSchemaRefRange = parsedReview.schemaRefRange
           }
         } else {
@@ -2738,6 +2767,7 @@ class Parser {
       outputSchemaRef,
       outputSchemaRefRange,
       reviewConfig,
+      reviewConfigKinds,
       reviewSchemaRefRange,
       secretsMap,
       secretsMapBlockRanges,
@@ -2779,6 +2809,7 @@ class Parser {
     let outputSchemaRef: string | undefined
     let outputSchemaRefRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
+    let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
     let outputFormatVal: string | undefined
     let secretsMap: Record<string, string[]> | undefined
@@ -2968,6 +2999,7 @@ class Parser {
               enabled: obj.enabled !== undefined ? obj.enabled : true,
             }
 
+            reviewConfigKinds = parsedReview.kinds
             reviewSchemaRefRange = parsedReview.schemaRefRange
           }
         } else {
@@ -3010,6 +3042,7 @@ class Parser {
       outputSchemaRef,
       outputSchemaRefRange,
       reviewConfig,
+      reviewConfigKinds,
       reviewSchemaRefRange,
       secretsMap,
       secretsMapBlockRanges,

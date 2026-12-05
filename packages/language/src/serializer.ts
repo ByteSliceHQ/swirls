@@ -36,6 +36,7 @@ import type {
   PolicyDecl,
   PolicyGrant,
   PostgresDecl,
+  ReviewConfigKind,
   RoleDecl,
   ScheduleDecl,
   SchemaDecl,
@@ -48,6 +49,7 @@ import type {
   WebhookDecl,
   WorkflowDecl,
 } from './ast'
+import { isReviewCodeField } from './ast'
 import type { ChannelDecl } from './channel/ast'
 import type { MockDecl } from './mock/ast'
 import type { OperationDecl } from './operation/ast'
@@ -110,16 +112,16 @@ function serializeObjectLiteral(obj: Record<string, unknown>, indent: string): s
   return entries.length ? `{\n${entries.join('\n')}\n${indent}}` : '{}'
 }
 
-/** Serialize review config so schema can be @json { } and title/description/content as @ts { } when multi-line. */
-function serializeReviewConfig(rc: Record<string, unknown>, indent: string): string {
-  const codeLikeKeys = new Set([
-    'title',
-    'description',
-    'content',
-    'approvedOutput',
-    'rejectedOutput',
-  ])
-
+/**
+ * Serialize review config: schema as @json { }, and each code field as
+ * @ts { } or @sql { } when `kinds` says it was written that way. A code field
+ * with no kind is a literal and stays a quoted string, whatever it holds.
+ */
+function serializeReviewConfig(
+  rc: Record<string, unknown>,
+  indent: string,
+  kinds: Record<string, ReviewConfigKind> | undefined,
+): string {
   const entries: string[] = []
 
   for (const [k, v] of Object.entries(rc)) {
@@ -151,9 +153,11 @@ function serializeReviewConfig(rc: Record<string, unknown>, indent: string): str
       continue
     }
 
-    if (codeLikeKeys.has(k) && typeof v === 'string') {
-      if (v.includes('\n')) {
-        entries.push(`${keyIndent}${key}: ${fenced('ts', v, keyIndent)}`)
+    if (isReviewCodeField(k) && typeof v === 'string') {
+      const kind = kinds?.[k]
+
+      if (kind !== undefined) {
+        entries.push(`${keyIndent}${key}: ${fenced(kind, v, keyIndent)}`)
       } else {
         entries.push(`${keyIndent}${key}: ${escapeString(v)}`)
       }
@@ -1013,7 +1017,7 @@ function serializeRoot(n: NodeDecl): string {
     if (keys.length === 1 && keys[0] === 'enabled' && rc.enabled === true) {
       lines.push('    review: true')
     } else {
-      lines.push(`    review: ${serializeReviewConfig(rc, '    ')}`)
+      lines.push(`    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds)}`)
     }
   }
 
@@ -1070,7 +1074,7 @@ function serializeNode(n: NodeDecl): string {
     if (keys.length === 1 && keys[0] === 'enabled' && rc.enabled === true) {
       lines.push('    review: true')
     } else {
-      lines.push(`    review: ${serializeReviewConfig(rc, '    ')}`)
+      lines.push(`    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds)}`)
     }
   }
 

@@ -34,6 +34,23 @@ The files under [`examples/`](examples) cover each of them and are parsed and va
 - **Nothing is dropped silently.** An unrecognised character, an unknown or repeated key in a block, a wrongly typed value and an unclosed brace are all reported with a range.
 - **Validate only a clean parse.** `validate` assumes the file parsed without errors; on a recovered AST it would report references to blocks that failed to parse.
 
+## Review fields
+
+A node's `review:` block is parsed into `NodeDecl.reviewConfig`, a plain object. Its `title`, `description`, `content`, `approvedOutput` and `rejectedOutput` may each be a quoted string or an `@ts { … }` / `@sql { … }` block:
+
+```swirls
+review: {
+  title: "Approve the draft"
+  content: @ts {
+    return { kind: "markdown", markdown: context.nodes.draft.output.body }
+  }
+}
+```
+
+Either way the field holds a string in `reviewConfig`: the literal, or the body of the block. `NodeDecl.reviewConfigKinds` records which fields were code, by field name (`{ content: 'ts' }` above). A field with no entry is the value as written, and the property is absent when no field is code. `REVIEW_CODE_FIELDS` lists the five fields.
+
+`content` written as code may return a string, shown as Markdown, or a content envelope (`Content` in `@swirls/definition/schemas`). The validator checks the review's shape, not what its code returns. `serialize` writes a field back as `@ts { … }` or `@sql { … }` when its kind says so, and as a quoted string otherwise.
+
 ## The runtime's part: `LanguageHost`
 
 Some rules belong to the runtime that will run the file, not to the language: which integration providers exist, how the body of an `@openui { }` block is checked, and which coding harnesses a `computer` may declare. Pass them in:

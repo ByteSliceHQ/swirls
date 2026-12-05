@@ -489,7 +489,7 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'review',
     kind: CompletionItemKind.Property,
-    detail: 'Human review (true or { enabled, title, description, schema, actions })',
+    detail: 'Human review (true or { enabled, title, description, content, schema, actions })',
   },
   {
     label: 'objective',
