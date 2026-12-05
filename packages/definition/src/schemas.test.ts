@@ -2,11 +2,23 @@ import { describe, expect, test } from 'bun:test'
 
 import { FILE_HANDLE_KIND, type FileHandle } from './file-values'
 import {
+  type AIAudioOptions,
+  type AIEmbedOptions,
+  type AIImageOptions,
+  type AINodeConfig,
+  type AIVideoOptions,
+  aiAudioOptionsSchema,
+  aiEmbedOptionsSchema,
+  aiImageOptionsSchema,
+  aiKindSchema,
+  aiNodeConfigSchema,
+  aiVideoOptionsSchema,
   type Content,
   contentSchema,
   emailContentSchema,
   fileContentSchema,
   isContentEnvelope,
+  NODE_CREDIT_POLICIES,
 } from './schemas'
 
 const handle: FileHandle = {
@@ -126,5 +138,175 @@ describe('file content', () => {
         file: { kind: 'swirls.blob', mediaType: 'text/plain', name: 'a.txt', text: 'hi' },
       }),
     ).toBe(false)
+  })
+})
+
+describe('ai kinds', () => {
+  test('the kinds are text, object, image, audio, video and embed', () => {
+    expect(aiKindSchema.options).toEqual(['text', 'object', 'image', 'audio', 'video', 'embed'])
+  })
+
+  test('an ai node config accepts every kind, and refuses any other', () => {
+    for (const kind of aiKindSchema.options) {
+      expect(aiNodeConfigSchema.safeParse({ type: 'ai', kind }).success).toBe(true)
+    }
+
+    expect(aiNodeConfigSchema.safeParse({ type: 'ai', kind: 'speech' }).success).toBe(false)
+  })
+
+  test('an audio node config keeps its root fields and its options', () => {
+    const config: AINodeConfig = {
+      type: 'ai',
+      kind: 'audio',
+      provider: 'openrouter',
+      model: 'hexgrad/kokoro-82m',
+      prompt: 'Hello',
+      options: { voice: 'af_heart', format: 'mp3' },
+    }
+
+    expect(aiNodeConfigSchema.parse(config)).toEqual(config)
+  })
+
+  test('audio adds no credit tier', () => {
+    const { ai } = NODE_CREDIT_POLICIES
+
+    if (ai.kind !== 'ai') {
+      throw new Error('expected the ai policy to be priced by tier')
+    }
+
+    expect(Object.keys(ai.tiers).sort()).toEqual([
+      'cheap',
+      'embed',
+      'frontier',
+      'image',
+      'mid',
+      'video',
+    ])
+  })
+})
+
+describe('ai image options', () => {
+  const all: AIImageOptions = {
+    n: 4,
+    size: '1024x1024',
+    aspectRatio: '16:9',
+    resolution: '2K',
+    quality: 'high',
+    format: 'webp',
+    background: 'transparent',
+    seed: 42,
+  }
+
+  test('accepts every option, and none', () => {
+    expect(aiImageOptionsSchema.parse(all)).toEqual(all)
+    expect(aiImageOptionsSchema.parse({})).toEqual({})
+  })
+
+  test('n is an integer from 1 to 10', () => {
+    expect(aiImageOptionsSchema.safeParse({ n: 1 }).success).toBe(true)
+    expect(aiImageOptionsSchema.safeParse({ n: 10 }).success).toBe(true)
+    expect(aiImageOptionsSchema.safeParse({ n: 0 }).success).toBe(false)
+    expect(aiImageOptionsSchema.safeParse({ n: 11 }).success).toBe(false)
+    expect(aiImageOptionsSchema.safeParse({ n: 1.5 }).success).toBe(false)
+  })
+
+  test('format is png, jpeg or webp', () => {
+    for (const format of ['png', 'jpeg', 'webp']) {
+      expect(aiImageOptionsSchema.safeParse({ format }).success).toBe(true)
+    }
+
+    expect(aiImageOptionsSchema.safeParse({ format: 'gif' }).success).toBe(false)
+  })
+
+  test('background is auto, transparent or opaque', () => {
+    for (const background of ['auto', 'transparent', 'opaque']) {
+      expect(aiImageOptionsSchema.safeParse({ background }).success).toBe(true)
+    }
+
+    expect(aiImageOptionsSchema.safeParse({ background: 'white' }).success).toBe(false)
+  })
+
+  test('seed is an integer', () => {
+    expect(aiImageOptionsSchema.safeParse({ seed: 0.5 }).success).toBe(false)
+  })
+
+  test('rejects an option of another kind', () => {
+    expect(aiImageOptionsSchema.safeParse({ voice: 'af_heart' }).success).toBe(false)
+    expect(aiImageOptionsSchema.safeParse({ temperature: 0.5 }).success).toBe(false)
+  })
+})
+
+describe('ai audio options', () => {
+  const all: AIAudioOptions = {
+    voice: 'af_heart',
+    format: 'wav',
+    speed: 1.25,
+    instructions: 'Calm and slow.',
+  }
+
+  test('accepts every option, and none', () => {
+    expect(aiAudioOptionsSchema.parse(all)).toEqual(all)
+    expect(aiAudioOptionsSchema.parse({})).toEqual({})
+  })
+
+  test('format is mp3 or wav', () => {
+    expect(aiAudioOptionsSchema.safeParse({ format: 'mp3' }).success).toBe(true)
+    expect(aiAudioOptionsSchema.safeParse({ format: 'wav' }).success).toBe(true)
+    expect(aiAudioOptionsSchema.safeParse({ format: 'ogg' }).success).toBe(false)
+  })
+
+  test('rejects a voice or a speed of the wrong type', () => {
+    expect(aiAudioOptionsSchema.safeParse({ voice: 1 }).success).toBe(false)
+    expect(aiAudioOptionsSchema.safeParse({ speed: 'fast' }).success).toBe(false)
+  })
+
+  test('rejects an option of another kind', () => {
+    expect(aiAudioOptionsSchema.safeParse({ n: 2 }).success).toBe(false)
+    expect(aiAudioOptionsSchema.safeParse({ duration: 4 }).success).toBe(false)
+  })
+})
+
+describe('ai video options', () => {
+  const all: AIVideoOptions = {
+    duration: 4,
+    resolution: '720p',
+    aspectRatio: '16:9',
+    size: '1280x720',
+    audio: true,
+    seed: 7,
+  }
+
+  test('accepts every option, and none', () => {
+    expect(aiVideoOptionsSchema.parse(all)).toEqual(all)
+    expect(aiVideoOptionsSchema.parse({})).toEqual({})
+  })
+
+  test('duration and seed are integers, and audio is a boolean', () => {
+    expect(aiVideoOptionsSchema.safeParse({ duration: 4.5 }).success).toBe(false)
+    expect(aiVideoOptionsSchema.safeParse({ seed: 0.5 }).success).toBe(false)
+    expect(aiVideoOptionsSchema.safeParse({ audio: 'on' }).success).toBe(false)
+  })
+
+  test('rejects an option of another kind', () => {
+    expect(aiVideoOptionsSchema.safeParse({ n: 2 }).success).toBe(false)
+    expect(aiVideoOptionsSchema.safeParse({ voice: 'af_heart' }).success).toBe(false)
+  })
+})
+
+describe('ai embed options', () => {
+  test('accepts dimensions, and none', () => {
+    const options: AIEmbedOptions = { dimensions: 512 }
+
+    expect(aiEmbedOptionsSchema.parse(options)).toEqual(options)
+    expect(aiEmbedOptionsSchema.parse({})).toEqual({})
+  })
+
+  test('dimensions is an integer', () => {
+    expect(aiEmbedOptionsSchema.safeParse({ dimensions: 512.5 }).success).toBe(false)
+    expect(aiEmbedOptionsSchema.safeParse({ dimensions: '512' }).success).toBe(false)
+  })
+
+  test('rejects an option of another kind', () => {
+    expect(aiEmbedOptionsSchema.safeParse({ n: 2 }).success).toBe(false)
   })
 })

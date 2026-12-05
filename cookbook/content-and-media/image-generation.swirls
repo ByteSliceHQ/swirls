@@ -55,9 +55,9 @@ workflow generate_image {
     type: ai
     label: "Generate image"
     kind: image
-    model: "openai/dall-e-3"
+    model: "google/gemini-2.5-flash-image"
     prompt: @ts { return context.nodes.create_prompt.output }
-    options: { n: 1, size: "1024x1024" }
+    options: { aspectRatio: "1:1" }
   }
 
   node result {

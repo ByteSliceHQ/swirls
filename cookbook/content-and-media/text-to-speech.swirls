@@ -1,0 +1,84 @@
+/**
+ * Turns written text into narrated audio.
+ * Demonstrates the AI node with kind: audio (text to speech).
+ */
+
+form narration_request {
+  label: "Narrate Text"
+  schema: @json {
+    {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "title": "Text to Narrate" },
+        "audience": {
+          "type": "string",
+          "title": "Audience",
+          "enum": ["general", "technical", "children"]
+        }
+      }
+    }
+  }
+}
+
+workflow narrate_text {
+  label: "Narrate Text"
+
+  root {
+    type: code
+    label: "Extract request"
+    code: @ts { return context.nodes.root.input }
+    outputSchema: @json {
+      {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string" },
+          "audience": { "type": "string" }
+        }
+      }
+    }
+  }
+
+  node write_script {
+    type: ai
+    label: "Write script"
+    kind: text
+    model: "google/gemini-2.5-flash"
+    prompt: @ts {
+      const req = context.nodes.root.output
+      return "Rewrite this text as a script to be read aloud to a " + (req.audience || "general") + " audience. Use short sentences. Spell out numbers and abbreviations. Leave out headings, lists, and links.\n\nText: " + req.text + "\n\nReturn only the script, nothing else."
+    }
+    temperature: 0.4
+  }
+
+  node speak {
+    type: ai
+    label: "Generate speech"
+    kind: audio
+    model: "hexgrad/kokoro-82m"
+    prompt: @ts { return context.nodes.write_script.output }
+    options: { voice: "af_heart" }
+  }
+
+  node result {
+    type: code
+    label: "Format result"
+    code: @ts {
+      return {
+        script: context.nodes.write_script.output,
+        audio: context.nodes.speak.output
+      }
+    }
+  }
+
+  flow {
+    root -> write_script
+    write_script -> speak
+    speak -> result
+  }
+}
+
+trigger on_narration_request {
+  form:narration_request -> narrate_text
+  enabled: true
+}

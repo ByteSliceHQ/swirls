@@ -2,6 +2,14 @@
  * Validates AI node config: root-level (model, prompt, etc.) and options (kind-specific only).
  */
 
+import {
+  type AIKind,
+  aiAudioOptionsSchema,
+  aiEmbedOptionsSchema,
+  aiImageOptionsSchema,
+  aiNodeConfigSchema,
+  aiVideoOptionsSchema,
+} from '@swirls/definition/schemas'
 import type { ConfigValue, NodeDecl, SourceRange } from '@swirls/language'
 
 interface AiValidationDiagnostic {
@@ -10,15 +18,25 @@ interface AiValidationDiagnostic {
   severity?: 'error' | 'warning'
 }
 
-const ROOT_KEYS = new Set(['kind', 'model', 'prompt', 'temperature', 'maxTokens', 'options'])
+/** The fields of an ai node's config in the definition, less `type`, which every node has. */
+const ROOT_KEYS: readonly string[] = Object.keys(aiNodeConfigSchema.shape).filter(
+  (key) => key !== 'type',
+)
 
-/** Kind-specific keys allowed inside options (only these). */
-const KIND_OPTIONS_KEYS: Record<string, Set<string>> = {
+const rootKeySet = new Set(ROOT_KEYS)
+
+/** Kind-specific keys allowed inside options (only these), read from the definition's schemas. */
+const KIND_OPTIONS_KEYS: Record<AIKind, ReadonlySet<string>> = {
   text: new Set(),
   object: new Set(),
-  image: new Set(['n', 'size', 'aspectRatio']),
-  video: new Set(),
-  embed: new Set(),
+  image: new Set(Object.keys(aiImageOptionsSchema.shape)),
+  audio: new Set(Object.keys(aiAudioOptionsSchema.shape)),
+  video: new Set(Object.keys(aiVideoOptionsSchema.shape)),
+  embed: new Set(Object.keys(aiEmbedOptionsSchema.shape)),
+}
+
+function isAiKind(kind: string): kind is AIKind {
+  return Object.hasOwn(KIND_OPTIONS_KEYS, kind)
 }
 
 function getKindFromNode(node: NodeDecl): string | undefined {
@@ -58,23 +76,24 @@ export function getAiNodeOptionsDiagnostics(nodes: NodeDecl[]): AiValidationDiag
       continue
     }
 
-    const allowedOptions = KIND_OPTIONS_KEYS[kind]
-
-    if (!allowedOptions) {
+    // An unknown kind is reported by the language's validator.
+    if (!isAiKind(kind)) {
       continue
     }
+
+    const allowedOptions = KIND_OPTIONS_KEYS[kind]
 
     for (const key of Object.keys(node.configFields)) {
       if (key === 'type' || key === 'label' || key === 'description') {
         continue
       }
 
-      if (!ROOT_KEYS.has(key)) {
+      if (!rootKeySet.has(key)) {
         const range = getConfigFieldRange(node, key)
 
         if (range) {
           out.push({
-            message: `Unknown property "${key}" for ai node. Root-level allowed: kind, model, prompt, temperature, maxTokens, options`,
+            message: `Unknown property "${key}" for ai node. Root-level allowed: ${ROOT_KEYS.join(', ')}`,
             range,
             severity: 'error',
           })

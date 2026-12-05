@@ -143,3 +143,98 @@ describe('getAiNodeOptionsDiagnostics', () => {
     expect(hasMessage(diags, 'temperature')).toBe(true)
   })
 })
+
+/** Diagnostics for one ai node of `kind` whose body also holds `fields`. */
+function diagnosticsFor(kind: string, fields: string) {
+  const { ast, errors } = parse(`
+workflow g {
+  label: "G"
+  root {
+    type: ai
+    label: "AI"
+    kind: ${kind}
+    model: "x"
+    prompt: "Say hello."
+    ${fields}
+  }
+}
+`)
+
+  expect(errors).toEqual([])
+
+  return getAiNodeOptionsDiagnostics(ast.workflows[0]?.nodes ?? [])
+}
+
+describe('ai node root fields', () => {
+  test('provider is a root field', () => {
+    expect(diagnosticsFor('text', 'provider: openai')).toEqual([])
+  })
+
+  test('every root field is accepted together', () => {
+    expect(
+      diagnosticsFor(
+        'text',
+        'provider: openrouter\n    temperature: 0.2\n    maxTokens: 100\n    options: {}',
+      ),
+    ).toEqual([])
+  })
+
+  test('an unknown root field is named, with the fields that are allowed', () => {
+    const diags = diagnosticsFor('text', 'voice: "af_heart"')
+
+    expect(diags.map((d) => d.message)).toEqual([
+      'Unknown property "voice" for ai node. Root-level allowed: kind, provider, model, prompt, temperature, maxTokens, options',
+    ])
+  })
+})
+
+describe('ai node options per kind', () => {
+  const optionsByKind: Record<string, string> = {
+    image:
+      'n: 2, size: "1024x1024", aspectRatio: "16:9", resolution: "2K", quality: "high", format: "png", background: "transparent", seed: 7',
+    audio: 'voice: "af_heart", format: "mp3", speed: 1.1, instructions: "Calm."',
+    video:
+      'duration: 4, resolution: "720p", aspectRatio: "16:9", size: "1280x720", audio: true, seed: 7',
+    embed: 'dimensions: 512',
+  }
+
+  for (const [kind, options] of Object.entries(optionsByKind)) {
+    test(`${kind} accepts each of its options`, () => {
+      expect(diagnosticsFor(kind, `options: { ${options} }`)).toEqual([])
+    })
+  }
+
+  test('an option of another kind is unknown, and the message lists the options of the kind', () => {
+    expect(diagnosticsFor('audio', 'options: { n: 2 }').map((d) => d.message)).toEqual([
+      'Unknown option "n" for ai kind "audio". Kind-specific options: format, instructions, speed, voice',
+    ])
+
+    expect(diagnosticsFor('video', 'options: { voice: "af_heart" }').map((d) => d.message)).toEqual(
+      [
+        'Unknown option "voice" for ai kind "video". Kind-specific options: aspectRatio, audio, duration, resolution, seed, size',
+      ],
+    )
+
+    expect(diagnosticsFor('embed', 'options: { size: "2K" }').map((d) => d.message)).toEqual([
+      'Unknown option "size" for ai kind "embed". Kind-specific options: dimensions',
+    ])
+
+    expect(diagnosticsFor('image', 'options: { voice: "af_heart" }').map((d) => d.message)).toEqual(
+      [
+        'Unknown option "voice" for ai kind "image". Kind-specific options: aspectRatio, background, format, n, quality, resolution, seed, size',
+      ],
+    )
+  })
+
+  test('text and object take no options', () => {
+    for (const kind of ['text', 'object']) {
+      expect(diagnosticsFor(kind, 'options: { seed: 7 }').map((d) => d.message)).toEqual([
+        `Unknown option "seed" for ai kind "${kind}". Kind-specific options: none (omit options)`,
+      ])
+    }
+  })
+
+  test('a kind the definition does not have is left to the validator', () => {
+    expect(diagnosticsFor('speech', 'options: { voice: "af_heart" }')).toEqual([])
+  })
+})
