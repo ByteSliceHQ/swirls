@@ -1,5 +1,26 @@
 # @swirls/deploy
 
+## 0.5.0
+
+### Minor Changes
+
+- e7a0b16: Add the `audio` ai kind, and define the options each ai kind takes.
+
+  - An `ai` node may have `kind: audio`. The node synthesizes speech from its prompt, which is the text to speak, and outputs one file handle (`swirls.file`). Before, `kind: audio` was refused as an invalid ai kind. The kinds are now `text`, `object`, `image`, `audio`, `video` and `embed`.
+  - The diagnostic for an invalid ai kind lists the kinds from `aiKindSchema`, so it names `audio`.
+  - The options of each kind have a schema in the definition, beside `aiImageOptionsSchema`: `aiAudioOptionsSchema` (`voice`, `format`, `speed`, `instructions`), `aiVideoOptionsSchema` (`duration`, `resolution`, `aspectRatio`, `size`, `audio`, `seed`) and `aiEmbedOptionsSchema` (`dimensions`), with the types `AIImageOptions`, `AIAudioOptions`, `AIVideoOptions` and `AIEmbedOptions`. `text` and `object` take no options.
+  - `aiImageOptionsSchema` gains `resolution`, `quality`, `format` (`png`, `jpeg` or `webp`), `background` (`auto`, `transparent` or `opaque`) and `seed`. Its `n` is now an integer from 1 to 10, and the schema is strict: it refuses a key it does not list, as the three new schemas do.
+  - Lowering is unchanged: a node's `options` reach the definition as written, and `aiNodeConfigSchema` keeps them as an open record. This package does not export the option schemas.
+  - `audio` adds no credit tier. `AIModelTier` and `NODE_CREDIT_POLICIES` are unchanged.
+
+- e7a0b16: Record which fields of a node's `review:` block were written as code, and add the `email` and `file` content kinds.
+
+  - A review's `title`, `description`, `content`, `approvedOutput` or `rejectedOutput` written as `@ts { … }` or `@sql { … }` now has an entry in the node's `configValueKinds`, under `review.<field>` (`review.content`, `review.title`, …). Before, a review field written as code lowered to a plain string with no entry, so a runtime could not tell it from a literal and showed the source text. A review field with no entry is the value as written. Entries for `config` fields are unchanged.
+  - `buildConfigValueKindsFromNodeDecl` takes the lowered `reviewConfig` and the parser's `reviewConfigKinds`; both are optional.
+  - The definition fingerprint of a workflow that reviews with code changes, because the kinds are part of it.
+  - The content envelope (`Content`) gains `{ kind: 'email', to, subject, from?, cc?, bcc?, replyTo?, text?, html? }` and `{ kind: 'file', file, alt? }`, where `file` is a `swirls.file` handle.
+  - A file blob, `{ kind: 'swirls.blob', mediaType, name }` with exactly one of `base64` or `text`, is defined beside the file handle: what a node returns to have bytes stored as a file.
+
 ## 0.4.0
 
 ### Minor Changes
