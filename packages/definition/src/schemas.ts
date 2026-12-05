@@ -227,17 +227,84 @@ export function isContentEnvelope(value: unknown): value is Content {
   return parsed.success
 }
 
-/** AI node kind: text (plain), object (structured output), image, video, embed. */
-export const aiKindSchema = z.enum(['text', 'object', 'image', 'video', 'embed'])
+/**
+ * AI node kind, which fixes what the node outputs:
+ *
+ * - `text`: a string.
+ * - `object`: JSON matching the node's schema.
+ * - `image`: a stored file, as a file handle; a list of handles when `options.n` is above 1.
+ * - `audio`: speech synthesized from the prompt, as one file handle.
+ * - `video`: one file handle.
+ * - `embed`: one vector (`number[]`) when the prompt is a string, a list of
+ *   vectors (`number[][]`), in order, when it is a list of strings.
+ */
+export const aiKindSchema = z.enum(['text', 'object', 'image', 'audio', 'video', 'embed'])
 
 export const aiProviderSchema = z.enum(['openrouter', 'anthropic', 'openai', 'google'])
 
-/** Kind-specific options only (image: n, size, aspectRatio; others: none for now). */
-export const aiImageOptionsSchema = z.object({
-  n: z.number().optional(),
-  size: z.string().optional(),
-  aspectRatio: z.string().optional(),
-})
+/**
+ * `options` of a `kind: image` node.
+ *
+ * An ai node's `options` are specific to its kind, and every one is optional.
+ * `text` and `object` take none. The option schemas of the other four kinds
+ * are strict: a key a schema does not list is unknown for that kind and is
+ * refused.
+ */
+export const aiImageOptionsSchema = z
+  .object({
+    /** How many images to make. Above 1, the node outputs a list of file handles. */
+    n: z.number().int().min(1).max(10).optional(),
+    /** Pixel size (`"1024x1024"`) or a tier (`"2K"`). */
+    size: z.string().optional(),
+    /** For example `"16:9"`. */
+    aspectRatio: z.string().optional(),
+    /** For example `"1K"` or `"2K"`. */
+    resolution: z.string().optional(),
+    /** For example `"low"`, `"medium"` or `"high"`. */
+    quality: z.string().optional(),
+    format: z.enum(['png', 'jpeg', 'webp']).optional(),
+    background: z.enum(['auto', 'transparent', 'opaque']).optional(),
+    seed: z.number().int().optional(),
+  })
+  .strict()
+
+/** `options` of a `kind: audio` node. */
+export const aiAudioOptionsSchema = z
+  .object({
+    /** Voices are specific to the model. Most models require one. */
+    voice: z.string().optional(),
+    /** The default is `mp3`. */
+    format: z.enum(['mp3', 'wav']).optional(),
+    speed: z.number().optional(),
+    /** Tone, pacing, emotion. */
+    instructions: z.string().optional(),
+  })
+  .strict()
+
+/** `options` of a `kind: video` node. */
+export const aiVideoOptionsSchema = z
+  .object({
+    /** Length in seconds. */
+    duration: z.number().int().optional(),
+    /** For example `"720p"`. */
+    resolution: z.string().optional(),
+    /** For example `"16:9"`. */
+    aspectRatio: z.string().optional(),
+    /** `"WIDTHxHEIGHT"`. */
+    size: z.string().optional(),
+    /** Generate a sound track. */
+    audio: z.boolean().optional(),
+    seed: z.number().int().optional(),
+  })
+  .strict()
+
+/** `options` of a `kind: embed` node. */
+export const aiEmbedOptionsSchema = z
+  .object({
+    /** Length of each vector. */
+    dimensions: z.number().int().optional(),
+  })
+  .strict()
 
 export const aiNodeConfigSchema = z.object({
   type: z.literal(nodeTypeMap.ai),
@@ -249,7 +316,7 @@ export const aiNodeConfigSchema = z.object({
   prompt: z.string().optional(),
   temperature: z.number().optional(),
   maxTokens: z.number().optional(),
-  /** Kind-specific options only (e.g. image: n, size, aspectRatio). */
+  /** Kind-specific options only: see the `ai*OptionsSchema` of the node's kind. */
   options: z.record(z.string(), z.unknown()).optional(),
 })
 
@@ -679,6 +746,10 @@ export type {
 
 export type AINodeConfig = z.infer<typeof aiNodeConfigSchema>
 export type AIKind = z.infer<typeof aiKindSchema>
+export type AIImageOptions = z.infer<typeof aiImageOptionsSchema>
+export type AIAudioOptions = z.infer<typeof aiAudioOptionsSchema>
+export type AIVideoOptions = z.infer<typeof aiVideoOptionsSchema>
+export type AIEmbedOptions = z.infer<typeof aiEmbedOptionsSchema>
 export type DiskNodeConfig = z.infer<typeof diskNodeConfigSchema>
 export type ShellNodeConfig = z.infer<typeof shellNodeConfigSchema>
 export type DeviceNodeConfig = z.infer<typeof deviceNodeConfigSchema>

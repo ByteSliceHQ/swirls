@@ -5,6 +5,7 @@ import {
   parseInsertExplicitColumns,
 } from '@swirls/language/postgres/sql-utils'
 
+import { aiOutputTypeString } from './ai-output-types'
 import { jsonSchemaToTsType } from './schema-to-ts'
 import {
   DISK_COPY_FILE_OUTPUT_TS,
@@ -379,6 +380,10 @@ export function inferOutputTypeForNode(
 ): string | undefined {
   if (!node) {
     return undefined
+  }
+
+  if (node.type === 'ai') {
+    return aiOutputTypeString(node)
   }
 
   if (node.type === 'parallel') {

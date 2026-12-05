@@ -71,6 +71,45 @@ node gate {
 
 lowers to a node with `reviewConfig.title` and `reviewConfig.content` both strings and `configValueKinds: { code: 'ts', 'review.content': 'ts' }`. The title is a literal, so it has no entry. `content` written as code may return a string or a content envelope (`Content` in `@swirls/definition/schemas`); what is done with it is the runtime's part.
 
+## AI nodes
+
+An `ai` node lowers to a node whose `config` is `{ type: 'ai', kind, provider?, model?, prompt?, temperature?, maxTokens?, options? }`. `kind` fixes what the node outputs when it runs:
+
+| `kind`   | The node outputs                                                                                                                             |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`   | A string.                                                                                                                                    |
+| `object` | JSON matching the node's schema.                                                                                                             |
+| `image`  | A stored file, as a file handle. A list of file handles when `options.n` is above 1.                                                         |
+| `audio`  | Speech synthesized from the prompt, which is the text to speak. One file handle.                                                             |
+| `video`  | One file handle.                                                                                                                             |
+| `embed`  | One vector (`number[]`) when `prompt` returns a string. A list of vectors (`number[][]`), in order, when `prompt` returns a list of strings. |
+
+A file handle is `{ kind: 'swirls.file', id, mediaType, name, size, sha256? }`.
+
+`options` holds the options specific to the kind, as written. Every option is optional. `text` and `object` take none. A key not listed for a kind is unknown for that kind.
+
+| `kind`  | Options                                                                                                                                                                                                                                                                                                                          |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image` | `n` (integer, 1 to 10), `size` (string: `"1024x1024"`, or a tier such as `"2K"`), `aspectRatio` (string: `"16:9"`), `resolution` (string: `"1K"`, `"2K"`), `quality` (string: `"low"`, `"medium"`, `"high"`), `format` (`"png"`, `"jpeg"` or `"webp"`), `background` (`"auto"`, `"transparent"` or `"opaque"`), `seed` (integer) |
+| `audio` | `voice` (string; voices are specific to the model, and most models require one), `format` (`"mp3"` or `"wav"`; the default is `mp3`), `speed` (number), `instructions` (string: tone, pacing, emotion)                                                                                                                           |
+| `video` | `duration` (integer, in seconds), `resolution` (string: `"720p"`), `aspectRatio` (string), `size` (string: `"WIDTHxHEIGHT"`), `audio` (boolean: generate a sound track), `seed` (integer)                                                                                                                                        |
+| `embed` | `dimensions` (integer)                                                                                                                                                                                                                                                                                                           |
+
+```swirls
+node speak {
+  type: ai
+  label: "Speak"
+  kind: audio
+  model: "hexgrad/kokoro-82m"
+  prompt: @ts { return context.nodes.draft.output }
+  options: { voice: "af_heart" }
+}
+```
+
+lowers to `config: { type: 'ai', kind: 'audio', model: 'hexgrad/kokoro-82m', prompt: ' return context.nodes.draft.output ', options: { voice: 'af_heart' } }` and `configValueKinds: { prompt: 'ts' }`.
+
+Lowering refuses a `kind` that is not one of the six. It does not check `options`: an unknown option reaches the definition as written. The schemas of the options (`aiImageOptionsSchema`, `aiAudioOptionsSchema`, `aiVideoOptionsSchema`, `aiEmbedOptionsSchema`) are in `@swirls/definition/schemas`. This package does not export them.
+
 ## Several directories as one program
 
 `lowerSwirlsMounts(mounts, options?)` lowers several directories, called mounts, into one definition. Each mount is `{ id, files, skillsRoot? }`:

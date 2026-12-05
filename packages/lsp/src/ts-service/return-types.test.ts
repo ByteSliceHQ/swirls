@@ -114,6 +114,90 @@ graph g {
     expect(virtual).toContain('async function __expr(): Promise<__ExpectedReturn> {')
   })
 
+  test('embed prompt block may return a string or a list of strings', () => {
+    const content = `
+form f { label: "F" schema: {} }
+graph g {
+  node n {
+    type: ai
+    kind: embed
+    prompt: @ts {
+      return ["hello", "world"]
+    }
+  }
+  flow { n -> n }
+}
+`
+
+    const result = parse(content)
+    expect(result.errors).toHaveLength(0)
+    const blocks = collectTsBlocks(result.ast)
+    const promptBlock = blocks.find((b) => b.configKey === 'prompt' && b.nodeName === 'n')
+    expect(promptBlock).toBeDefined()
+    const virtual = buildVirtualTsContent(promptBlock!)
+    expect(virtual).toContain('type __ExpectedReturn = string | string[]')
+    expect(virtual).toContain('async function __expr(): Promise<__ExpectedReturn> {')
+  })
+
+  test('audio prompt block gets string return type', () => {
+    const content = `
+form f { label: "F" schema: {} }
+graph g {
+  node n {
+    type: ai
+    kind: audio
+    prompt: @ts {
+      return "hello"
+    }
+    options: { voice: "af_heart" }
+  }
+  flow { n -> n }
+}
+`
+
+    const result = parse(content)
+    expect(result.errors).toHaveLength(0)
+    const blocks = collectTsBlocks(result.ast)
+    const promptBlock = blocks.find((b) => b.configKey === 'prompt' && b.nodeName === 'n')
+    expect(promptBlock).toBeDefined()
+    const virtual = buildVirtualTsContent(promptBlock!)
+    expect(virtual).toContain('type __ExpectedReturn = string\n')
+  })
+
+  test('code block after an audio node reads its output as a file handle', () => {
+    const content = `
+graph g {
+  root {
+    type: ai
+    kind: audio
+    label: "Speak"
+    model: "hexgrad/kokoro-82m"
+    prompt: "Hello."
+    options: { voice: "af_heart" }
+  }
+  node next {
+    type: code
+    label: "Next"
+    code: @ts { return context.nodes.root.output.mediaType }
+  }
+  flow {
+    root -> next
+  }
+}
+`
+
+    const result = parse(content)
+    expect(result.errors).toHaveLength(0)
+    const blocks = collectTsBlocks(result.ast)
+    const codeBlock = blocks.find((b) => b.configKey === 'code' && b.nodeName === 'next')
+    expect(codeBlock).toBeDefined()
+    const virtual = buildVirtualTsContent(codeBlock!)
+
+    expect(virtual).toContain(
+      "root: { output: { kind: 'swirls.file'; id: string; mediaType: string; name: string; size: number; sha256?: string } }",
+    )
+  })
+
   test('switch router block gets union of case labels', () => {
     const content = `
 form f { label: "F" schema: {} }

@@ -1,7 +1,7 @@
 {
   "title": "The Swirls Cookbook",
   "description": "Copy-paste recipes for real workflows. Each .swirls file is a complete, runnable workflow you can drop into your project, tweak to taste, and deploy.",
-  "updated_at": "2026-07-23T00:00:00Z",
+  "updated_at": "2026-12-05T00:00:00Z",
   "categories": [
     {
       "slug": "client-operations",
@@ -475,6 +475,19 @@
           "tags": [
             "ai-image"
           ]
+        },
+        {
+          "slug": "text-to-speech",
+          "title": "Text to Speech",
+          "file": "content-and-media/text-to-speech.swirls",
+          "description": "Rewrites text as a script to be read aloud, then narrates it as audio.",
+          "nodes": [
+            "ai"
+          ],
+          "trigger": "form",
+          "tags": [
+            "ai-audio"
+          ]
         }
       ]
     },
@@ -875,7 +888,7 @@
     },
     {
       "type": "ai",
-      "description": "Call an LLM (text, object, embed, image, or video)"
+      "description": "Call an AI model (text, object, image, audio, video, or embed)"
     },
     {
       "type": "http",

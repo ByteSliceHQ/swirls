@@ -396,12 +396,14 @@ function validateToolWorkflowShape(
 
   for (const leaf of leaves) {
     // AI nodes have a kind-determined output shape: text -> string,
-    // embed -> number[], image/video -> media. Only `kind: object` carries a
-    // free-form output, and the AI-node validator already requires `schema`
-    // there. Requiring an explicit output schema on a text leaf is a catch-22:
-    // the AI-node validator warns the moment you add one to a text node. The
-    // runtime tool spec (packages/agent/src/hosted-tools.ts) never reads the
-    // leaf output schema anyway, so skip the requirement for inferred kinds.
+    // embed -> a vector (number[]) or a list of vectors, image -> a file
+    // handle or a list of them, audio/video -> a file handle. Only
+    // `kind: object` carries a free-form output, and the AI-node validator
+    // already requires `schema` there. Requiring an explicit output schema on a
+    // text leaf is a catch-22: the AI-node validator warns the moment you add
+    // one to a text node. The runtime tool spec
+    // (packages/agent/src/hosted-tools.ts) never reads the leaf output schema
+    // anyway, so skip the requirement for inferred kinds.
     if (leaf.type === 'decision') {
       continue
     }

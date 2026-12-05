@@ -66,6 +66,7 @@ Recipes for content creation, translation, moderation, and distribution.
 | [daily-news-digest](content-and-media/daily-news-digest.swirls) | Fetches top Hacker News stories daily, summarizes with AI, and emails a digest | http, map, ai, email |
 | [ai-embeddings](content-and-media/ai-embeddings.swirls) | Generates text embeddings for semantic search | ai (embed) |
 | [image-generation](content-and-media/image-generation.swirls) | Generates product images from text descriptions with prompt refinement | ai (image) |
+| [text-to-speech](content-and-media/text-to-speech.swirls) | Rewrites text as a script to be read aloud, then narrates it as audio | ai (audio) |
 
 ---
 
@@ -181,7 +182,7 @@ swirls secret set FIRECRAWL_API_KEY=fc-...
 | Node type | What it does |
 |-----------|-------------|
 | `code` | Run TypeScript logic in a sandboxed @ts block |
-| `ai` | Call an LLM (text, object, embed, image, or video) |
+| `ai` | Call an AI model (text, object, image, audio, video, or embed) |
 | `http` | Make HTTP requests to external APIs |
 | `email` | Send transactional email (via Resend) |
 | `scrape` | Scrape and extract web page content (via Firecrawl) |

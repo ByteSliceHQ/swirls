@@ -1,0 +1,170 @@
+{
+  "ok": true,
+  "definition": {
+    "forms": [
+      {
+        "id": "id-1",
+        "name": "narration_request",
+        "label": "Narrate Text",
+        "schema": {
+          "type": "object",
+          "required": ["text"],
+          "properties": {
+            "text": {
+              "type": "string",
+              "title": "Text to Narrate"
+            },
+            "audience": {
+              "type": "string",
+              "title": "Audience",
+              "enum": ["general", "technical", "children"]
+            }
+          }
+        },
+        "visibility": "internal"
+      }
+    ],
+    "webhooks": [],
+    "schedules": [],
+    "workflows": [
+      {
+        "id": "id-2",
+        "name": "narrate_text",
+        "label": "Narrate Text",
+        "nodes": [
+          {
+            "id": "id-3",
+            "name": "root",
+            "type": "code",
+            "label": "Extract request",
+            "isRoot": true,
+            "config": {
+              "type": "code",
+              "code": " return context.nodes.root.input "
+            },
+            "reviewConfig": null,
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "audience": {
+                  "type": "string"
+                }
+              }
+            },
+            "configValueKinds": {
+              "code": "ts"
+            }
+          },
+          {
+            "id": "id-4",
+            "name": "write_script",
+            "type": "ai",
+            "label": "Write script",
+            "config": {
+              "type": "ai",
+              "kind": "text",
+              "model": "google/gemini-2.5-flash",
+              "prompt": "\n      const req = context.nodes.root.output\n      return \"Rewrite this text as a script to be read aloud to a \" + (req.audience || \"general\") + \" audience. Use short sentences. Spell out numbers and abbreviations. Leave out headings, lists, and links.\\n\\nText: \" + req.text + \"\\n\\nReturn only the script, nothing else.\"\n    ",
+              "temperature": 0.4
+            },
+            "reviewConfig": null,
+            "configValueKinds": {
+              "prompt": "ts"
+            }
+          },
+          {
+            "id": "id-5",
+            "name": "speak",
+            "type": "ai",
+            "label": "Generate speech",
+            "config": {
+              "type": "ai",
+              "kind": "audio",
+              "model": "hexgrad/kokoro-82m",
+              "prompt": " return context.nodes.write_script.output ",
+              "options": {
+                "voice": "af_heart"
+              }
+            },
+            "reviewConfig": null,
+            "configValueKinds": {
+              "prompt": "ts"
+            }
+          },
+          {
+            "id": "id-6",
+            "name": "result",
+            "type": "code",
+            "label": "Format result",
+            "config": {
+              "type": "code",
+              "code": "\n      return {\n        script: context.nodes.write_script.output,\n        audio: context.nodes.speak.output\n      }\n    "
+            },
+            "reviewConfig": null,
+            "configValueKinds": {
+              "code": "ts"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "id-7",
+            "sourceNodeId": "id-3",
+            "targetNodeId": "id-4"
+          },
+          {
+            "id": "id-8",
+            "sourceNodeId": "id-4",
+            "targetNodeId": "id-5"
+          },
+          {
+            "id": "id-9",
+            "sourceNodeId": "id-5",
+            "targetNodeId": "id-6"
+          }
+        ]
+      }
+    ],
+    "schemas": [],
+    "triggers": [
+      {
+        "id": "id-10",
+        "name": "on_narration_request",
+        "resourceType": "form",
+        "resourceId": "id-1",
+        "workflowId": "id-2",
+        "enabled": true
+      }
+    ],
+    "secretBlocks": [],
+    "authBlocks": [],
+    "postgresBlocks": [],
+    "databaseBlocks": [],
+    "databaseMigrations": [],
+    "diskBlocks": [],
+    "computerBlocks": [],
+    "operationBlocks": [],
+    "skillBlocks": [],
+    "agentBlocks": [],
+    "decisionBlocks": [],
+    "queryBlocks": [],
+    "channelBlocks": [],
+    "connectionBlocks": [],
+    "mcpBlocks": [],
+    "networkBlocks": [],
+    "connectorBlocks": [],
+    "actionBlocks": [],
+    "streams": [],
+    "views": [],
+    "apps": [],
+    "roles": [],
+    "policies": [],
+    "mockBlocks": [],
+    "playbookBlocks": []
+  },
+  "definitionFingerprint": "c4f5a64f30272050dc8366132a02230ae7d7d4e8815eb67ef59fccaa2d183f13",
+  "sourceFingerprint": "d0fab8268455200e025462faffddcd3638889ae75d33d267cb72a31082f720ca"
+}

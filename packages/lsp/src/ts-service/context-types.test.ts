@@ -6,11 +6,109 @@ import type { NodeDecl, SourceRange, StreamDecl, SwirlsFile, WorkflowDecl } from
 import { parse } from '@swirls/language'
 
 import { generateContextTypePreamble, generateStreamBlockContextPreamble } from './context-types'
+import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
 
 const LOOP_INLINE_SUBGRAPH_FIXTURE = path.join(
   import.meta.dir,
   '../../../language/src/__fixtures__/loop-inline-subgraph.swirls',
 )
+
+/** One ai node of every kind in a line, then a code node that can read them all. */
+const AI_KINDS_WORKFLOW = `
+workflow media {
+  label: "Media"
+  root {
+    type: code
+    label: "Entry"
+    code: @ts { return {} }
+  }
+  node write {
+    type: ai
+    label: "Write"
+    kind: text
+    model: "x"
+    prompt: "Write a line."
+  }
+  node extract {
+    type: ai
+    label: "Extract"
+    kind: object
+    model: "x"
+    prompt: "Find the title."
+    schema: @json {
+      { "type": "object", "required": ["title"], "properties": { "title": { "type": "string" } } }
+    }
+  }
+  node picture {
+    type: ai
+    label: "Picture"
+    kind: image
+    model: "x"
+    prompt: "A cat."
+  }
+  node pictures {
+    type: ai
+    label: "Pictures"
+    kind: image
+    model: "x"
+    prompt: "A cat."
+    options: { n: 3 }
+  }
+  node speak {
+    type: ai
+    label: "Speak"
+    kind: audio
+    model: "x"
+    prompt: "Hello."
+    options: { voice: "af_heart" }
+  }
+  node film {
+    type: ai
+    label: "Film"
+    kind: video
+    model: "x"
+    prompt: "A cat walking."
+  }
+  node embed_one {
+    type: ai
+    label: "Embed one"
+    kind: embed
+    model: "x"
+    prompt: "A cat."
+  }
+  node embed_many {
+    type: ai
+    label: "Embed many"
+    kind: embed
+    model: "x"
+    prompt: @ts { return ["A cat.", "A dog."] }
+  }
+  node embed_either {
+    type: ai
+    label: "Embed either"
+    kind: embed
+    model: "x"
+    prompt: @ts { return context.nodes.write.output }
+  }
+  node after {
+    type: code
+    label: "After"
+    code: @ts { return {} }
+  }
+  flow {
+    root -> write
+    write -> extract
+    extract -> picture
+    picture -> pictures
+    pictures -> speak
+    speak -> film
+    film -> embed_one
+    embed_one -> embed_many
+    embed_many -> embed_either
+    embed_either -> after
+  }
+}
+`
 
 const range: SourceRange = {
   start: { line: 1, column: 1, offset: 0 },
@@ -366,6 +464,46 @@ workflow g {
 
     expect(preamble).toContain("formatted?: Extract<Content, { kind: 'markdown' }>")
   })
+
+  test('an ai node with no schema is typed by its kind', () => {
+    const { ast, errors } = parse(AI_KINDS_WORKFLOW)
+
+    expect(errors).toEqual([])
+
+    const graph = ast.workflows[0]
+
+    if (!graph) {
+      throw new Error('expected graph')
+    }
+
+    const preamble = generateContextTypePreamble(graph, 'after', ast.workflows)
+
+    expect(preamble).toContain('write: { output: string }')
+    expect(preamble).toContain(`picture: { output: ${SWIRLS_FILE_HANDLE_TS} }`)
+    expect(preamble).toContain(`pictures: { output: ${SWIRLS_FILE_HANDLE_TS}[] }`)
+    expect(preamble).toContain(`speak: { output: ${SWIRLS_FILE_HANDLE_TS} }`)
+    expect(preamble).toContain(`film: { output: ${SWIRLS_FILE_HANDLE_TS} }`)
+    expect(preamble).toContain('embed_one: { output: number[] }')
+    expect(preamble).toContain('embed_many: { output: number[][] }')
+    expect(preamble).toContain('embed_either: { output: number[] | number[][] }')
+  })
+
+  test('an ai node with a schema is typed by the schema', () => {
+    const { ast, errors } = parse(AI_KINDS_WORKFLOW)
+
+    expect(errors).toEqual([])
+
+    const graph = ast.workflows[0]
+
+    if (!graph) {
+      throw new Error('expected graph')
+    }
+
+    const preamble = generateContextTypePreamble(graph, 'after', ast.workflows)
+
+    expect(preamble).toContain('type ExtractOutput = { title: string }')
+    expect(preamble).toContain('extract: { output: ExtractOutput }')
+  })
 })
 
 describe('generateStreamBlockContextPreamble', () => {
@@ -482,5 +620,24 @@ describe('generateStreamBlockContextPreamble', () => {
     expect(preamble).toContain('leaf_a?: { output: Leaf_aOutput }')
     expect(preamble).toContain('leaf_b?: { output: Leaf_bOutput }')
     expect(preamble).toContain('route: { output: unknown }')
+  })
+
+  test('an ai node with no schema is typed by its kind', () => {
+    const { ast, errors } = parse(AI_KINDS_WORKFLOW)
+
+    expect(errors).toEqual([])
+
+    const graph = ast.workflows[0]
+
+    if (!graph) {
+      throw new Error('expected graph')
+    }
+
+    const preamble = generateStreamBlockContextPreamble(graph, ast.workflows)
+
+    expect(preamble).toContain('write: { output: string }')
+    expect(preamble).toContain(`speak: { output: ${SWIRLS_FILE_HANDLE_TS} }`)
+    expect(preamble).toContain(`pictures: { output: ${SWIRLS_FILE_HANDLE_TS}[] }`)
+    expect(preamble).toContain('embed_many: { output: number[][] }')
   })
 })

@@ -83,11 +83,10 @@
             "config": {
               "type": "ai",
               "kind": "image",
-              "model": "openai/dall-e-3",
+              "model": "google/gemini-2.5-flash-image",
               "prompt": " return context.nodes.create_prompt.output ",
               "options": {
-                "n": 1,
-                "size": "1024x1024"
+                "aspectRatio": "1:1"
               }
             },
             "reviewConfig": null,
@@ -166,6 +165,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "0ad8036292e05bf7d8b448303159973c3839e27420643da003b26e8056327c6b",
-  "sourceFingerprint": "3be47898ccd1c7fc9ba22324a50362913d05859cbea979610ad22e9c7c044030"
+  "definitionFingerprint": "0e7b9f555be2e2c9e44b93d8c6cacb119575244b0bf7c195c38afe2f55e80474",
+  "sourceFingerprint": "fe3a812ba175df92de2c5efe61375254adcfee16e75d9c05b5d114cd94196e25"
 }
