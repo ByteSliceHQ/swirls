@@ -737,3 +737,48 @@ export function getHarnessHover(
   const range = wordRangeOnLine(document, position, word)
   return range ? { value: keyHover, range } : null
 }
+
+/** Markdown for hover on the run-time keys of a computer block. */
+export const COMPUTER_KEY_HOVERS = {
+  repos:
+    '**repos**: working copies of repositories each step on this computer starts with, fresh for every run. ' +
+    'An entry is `self` (the repository this file is in), a quoted repository name, or ' +
+    '`{ repo, path, ref, access, title, depth, submodules, lfs }`. ' +
+    '`path` defaults to `repos/<name>`; `ref` is `deployed`, `head`, a quoted branch or a full commit id; ' +
+    '`access: change` turns what a step changes into a change for a person to ship; `depth` is `shallow` (default) or `full`.',
+  egress:
+    '**egress**: the hosts a machine on this computer may reach, as exact names (`"api.example.com"`) or ' +
+    '`"*."` and a domain for its subdomains. With no `egress:` the machine reaches no outside host.',
+  idle: '**idle**: how long a machine may sit with no step running before it stops, as a quoted duration such as `"15m"`.',
+  keep:
+    '**keep**: keep one machine for the business, stopped between steps, and delete it after this long unused, ' +
+    'as a quoted duration such as `"7d"`. Without `keep:` each run gets its own machine.',
+} as const
+
+/** Hover for `repos`, `egress`, `idle` and `keep` on the line where a computer writes them. */
+export function getComputerKeyHover(
+  document: TextDocument,
+  position: Position,
+  ast: SwirlsFile,
+): HarnessHover | null {
+  const word = getWordAtPosition(document, position)
+
+  if (word !== 'repos' && word !== 'egress' && word !== 'idle' && word !== 'keep') {
+    return null
+  }
+
+  for (const computer of ast.computer ?? []) {
+    const keyRange = {
+      repos: computer.reposKeyRange,
+      egress: computer.egressKeyRange,
+      idle: computer.idleKeyRange,
+      keep: computer.keepKeyRange,
+    }[word]
+
+    if (keyRange && positionInRange(position.line, position.character, keyRange)) {
+      return { value: COMPUTER_KEY_HOVERS[word], range: sourceToLspRange(keyRange) }
+    }
+  }
+
+  return null
+}

@@ -110,6 +110,27 @@ lowers to `config: { type: 'ai', kind: 'audio', model: 'hexgrad/kokoro-82m', pro
 
 Lowering refuses a `kind` that is not one of the six. It does not check `options`: an unknown option reaches the definition as written. The schemas of the options (`aiImageOptionsSchema`, `aiAudioOptionsSchema`, `aiVideoOptionsSchema`, `aiEmbedOptionsSchema`) are in `@swirls/definition/schemas`. This package does not export them.
 
+## Computers and streams
+
+A computer lowers to its recipe (`compileComputerRecipe`) plus `lowerComputerRuntime`: `repos` with the language's defaults applied (`access: 'read'`, `depth: 'shallow'`, `submodules` and `lfs` false; `path` and `ref` only when written), `egress` as written, and `idle:` and `keep:` as `idleSeconds` and `keepSeconds`. `lowerComputerRepo` lowers one entry. A disk adds no packages to the recipe, and there is no `needsMountTooling`: the machine mounts its disks itself.
+
+A stream's `retention:` lowers to `retentionSeconds`. A `type: stream` node lowers literal keys to their typed forms and leaves code as code, recorded in `configValueKinds`:
+
+```swirls
+node charges_per_day {
+  type: stream
+  label: "Charges per day"
+  stream: guest_charges
+  since: "90d"
+  group_by: day
+  measure: { charges: count, cents: { sum: amount_cents } }
+}
+```
+
+lowers to `config: { type: 'stream', stream: 'guest_charges', since: { agoSeconds: 7776000 }, groupBy: { period: 'day' }, measure: { charges: { op: 'count' }, cents: { op: 'sum', field: 'amount_cents' } } }`. A date such as `"2026-01-31"` lowers to `{ at: '2026-01-31T00:00:00Z' }`.
+
+A stream trigger, `stream:guest_charges -> notify_owner`, lowers to `resourceType: 'stream'` with the stream's id as `resourceId`, and its `filter:` to the filter object or the code of its `@ts` block.
+
 ## Several directories as one program
 
 `lowerSwirlsMounts(mounts, options?)` lowers several directories, called mounts, into one definition. Each mount is `{ id, files, skillsRoot? }`:

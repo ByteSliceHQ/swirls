@@ -88,6 +88,88 @@ Every option is optional. `text` and `object` take none. A key not listed for a 
 
 The kinds are `aiKindSchema` in `@swirls/definition/schemas`, and the option schemas are beside it. The validator reports a `kind` or a `provider` that is not on its list, and names the list. It does not check `options`; the language server reports an option the kind does not take. [`examples/ai-tasks.swirls`](examples/ai-tasks.swirls) has one node of every kind.
 
+## Computers
+
+A `computer` block describes a machine that `shell` steps and agents run on. Beside `label`, `description`, `software`, `disks`, `resources` and `harness`, it takes four keys that shape the machine at run time and not its software, so none of them rebuilds the computer:
+
+```swirls
+computer site_desk {
+  label: "Website desk"
+  resources: { cpus: 1, memoryMiB: 2048 }
+  repos: [
+    self,
+    { repo: "granby-site", access: change, title: "Seasonal rate update" }
+  ]
+  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  idle: "15m"
+  keep: "7d"
+}
+```
+
+| Key      | Value                                                                                     | Absent                      |
+| -------- | ----------------------------------------------------------------------------------------- | --------------------------- |
+| `repos`  | Working copies each step starts with, fresh for every run. Entries are described below.   | No working copies           |
+| `egress` | Hosts the machine may reach: exact lowercase names, or `"*."` and a domain                | The machine reaches no host |
+| `idle`   | A quoted duration: how long a machine may sit with no step running before it stops        | The runtime's default       |
+| `keep`   | A quoted duration: keep one machine for the business and delete it after this long unused | One machine per run         |
+
+A `repos:` entry is `self` (the repository this file is in), a quoted repository name, or an object:
+
+| Key          | Values                                                                                       | Default                                                           |
+| ------------ | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `repo`       | A quoted repository name, or `self`. Required                                                |                                                                   |
+| `path`       | A relative path in the machine's working folder                                              | `repos/<name>`                                                    |
+| `ref`        | `deployed`, `head`, a quoted branch, or a quoted full commit id                              | `deployed` for a repository the deployment pins, `head` otherwise |
+| `access`     | `read` or `change`. With `change`, what a step changes becomes a change for a person to ship | `read`                                                            |
+| `title`      | The title of that change. Only with `access: change`                                         |                                                                   |
+| `depth`      | `shallow` or `full`                                                                          | `shallow`                                                         |
+| `submodules` | `true` or `false`                                                                            | `false`                                                           |
+| `lfs`        | `true` or `false`                                                                            | `false`                                                           |
+
+The validator checks what it can without knowing the business's repositories: a path that is absolute, holds `..` or characters other than letters, digits, `.`, `_`, `-` and `/`; a repository or a path listed twice, and working copies that nest; a `ref` that is neither `deployed`, `head`, a branch name git accepts nor a 40- or 64-character commit id (a quoted `"head"` gets a warning, since it names a branch); an `access` or `depth` it does not know; a `title` without `access: change`. Whether a named repository exists, and whether this file may attach it, is the host's to decide. `egress` refuses a URL, a port, a path, an IP address, upper case, `*` alone and a `*` anywhere but the first label, and warns when a wildcard already covers a host. Durations are written as for every other duration key (`"30m"`, `"12h"`, `"7d"`); `keep` shorter than `idle` gets a warning.
+
+### Agents and computers
+
+| The agent writes         | It gets                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| neither                  | No machine. It uses workflows as tools                                                                     |
+| `disks:` alone           | File tools over those disks, with no machine                                                               |
+| `computer:`              | One machine for its run, with shell and file tools, and the computer's disks and repositories              |
+| `computer:` and `disks:` | The same machine, with the agent's disks mounted beside the computer's own (a disk on both gets a warning) |
+| `sandbox:`               | Deprecated: still lowered as before, with a warning. `computer:` and `sandbox:` together are refused       |
+
+`sandbox:`, on an agent or a profile, warns and says where each field goes: `cpus`, `memoryMiB` and `diskGiB` to the computer's `resources`, `autoStopMinutes` to `idle`, `autoDeleteMinutes` to `keep`; `autoArchiveMinutes` and `ephemeral` are dropped. A later release refuses it. A computer with `repos:` cannot be combined with a sandbox, since only a computer checks out repositories.
+
+## Streams
+
+A `stream` block may set `retention:`, a quoted duration of at most 400 days (`"90d"`); without it the runtime keeps records for 90 days. [`src/stream/SPEC.md`](src/stream/SPEC.md) is the full specification.
+
+A `type: stream` node needs only `stream:`. `version` defaults to the stream's current version, and these keys narrow and shape the read:
+
+| Key                   | Value                                                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `filter`              | A filter object, or an `@ts` block that returns one. Without it, every record                                                                                        |
+| `since`, `until`      | An ISO 8601 time (`"2026-01-31T09:00:00Z"`), a date (`"2026-01-31"`), or a duration back from now (`"90d"`), or `@ts`                                                |
+| `order`               | `newest` (the default), `oldest`, or `{ field: <path>, direction: asc \| desc }`                                                                                     |
+| `limit`               | 1 to 10,000; the runtime's default is 1,000                                                                                                                          |
+| `after`               | A cursor from an earlier read's `next`, or `@ts` returning one                                                                                                       |
+| `group_by`, `measure` | A summary instead of records: `group_by` is `hour`, `day`, `week`, `month` or a field; `measure` names columns of `count` or `{ sum \| min \| max \| avg: <field> }` |
+
+A filter maps field paths to conditions and combines filters with `and`, `or` and `not`. A path is names joined by dots; one with a dot is quoted:
+
+```swirls
+filter: {
+  "guest.email": { exists: true },
+  status: { in: ["paid", "held"] },
+  or: [{ amount_cents: { gte: 10000 } }, { vip: { eq: true } }],
+  not: { note: { contains: "test" } }
+}
+```
+
+The operators are `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in` (a list), `contains` and `exists` (a boolean). Keys at one level must all hold. The node's output is `{ records, next, total, through }`, or `{ rows, through }` for a summary; the language server types it from the stream's schema.
+
+A trigger can start from a stream: `stream:<name> -> <workflow>` runs the workflow for each new record, and an optional `filter:` in the same model picks which. A trigger that runs the workflow whose runs the stream records is refused, since each run would trigger the next. Each key in a trigger is read on its own, so an unknown key is reported and the key after it still counts.
+
 ## The runtime's part: `LanguageHost`
 
 Some rules belong to the runtime that will run the file, not to the language: which integration providers exist, how the body of an `@openui { }` block is checked, and which coding harnesses a `computer` may declare. Pass them in:

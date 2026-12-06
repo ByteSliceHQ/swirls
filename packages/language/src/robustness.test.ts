@@ -59,24 +59,26 @@ describe('nothing is dropped silently', () => {
 })
 
 describe('serialize output parses back', () => {
-  test.each(['decisions.swirls', 'decisions-release.swirls', 'disk.swirls'])(
-    'examples/%s',
-    (file) => {
-      const source = fs.readFileSync(path.join(import.meta.dir, '../examples', file), 'utf8')
-      const first = parse(source)
-      expect(first.errors).toEqual([])
-      const second = parse(serialize(first.ast))
-      expect(second.errors).toEqual([])
+  test.each([
+    'decisions.swirls',
+    'decisions-release.swirls',
+    'disk.swirls',
+    'repos-egress-and-stream-queries.swirls',
+  ])('examples/%s', (file) => {
+    const source = fs.readFileSync(path.join(import.meta.dir, '../examples', file), 'utf8')
+    const first = parse(source)
+    expect(first.errors).toEqual([])
+    const second = parse(serialize(first.ast))
+    expect(second.errors).toEqual([])
 
-      const count = (ast: typeof first.ast) => ({
-        workflows: ast.workflows.length,
-        decisions: (ast.decisions ?? []).length,
-        disks: (ast.disk ?? []).length,
-      })
+    const count = (ast: typeof first.ast) => ({
+      workflows: ast.workflows.length,
+      decisions: (ast.decisions ?? []).length,
+      disks: (ast.disk ?? []).length,
+    })
 
-      expect(count(second.ast)).toEqual(count(first.ast))
-    },
-  )
+    expect(count(second.ast)).toEqual(count(first.ast))
+  })
 })
 
 describe('shipped .swirls files parse cleanly', () => {

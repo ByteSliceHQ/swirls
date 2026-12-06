@@ -1207,7 +1207,7 @@ export function buildDefinitionPayloadWithSites(
     }
 
     return {
-      id: blockId('stream', merged.streams, s.name),
+      id: streamIdByName.get(s.name) ?? blockId('stream', merged.streams, s.name),
       name: s.name,
       label: s.label,
       description: s.description,

@@ -77,3 +77,31 @@ A file handle is the `swirls.file` value described under [File values](#file-val
 The four option schemas are strict: each refuses a key it does not list. `aiNodeConfigSchema` does not apply them. It keeps `options` as an open record, so a definition is not refused for a node's options.
 
 `audio` adds no tier to `AIModelTier` and no entry to `NODE_CREDIT_POLICIES`. An audio node is priced at the `mid` tier.
+
+## Computers
+
+A computer block (`deploymentDefinitionComputerBlockSchema`) carries, beside its recipe, the fields that shape a machine at run time. None of them is part of `recipeHash`.
+
+| Field         | Type                                 | Meaning                                                                                          |
+| ------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `repos`       | `DeploymentDefinitionComputerRepo[]` | Working copies each step starts with, in the order written. Empty: none                          |
+| `egress`      | `string[]`                           | Hosts the machine may reach: exact lowercase names, or `*.` and a domain. Empty: no outside host |
+| `idleSeconds` | `number?`                            | How long a machine may sit with no step running before it stops                                  |
+| `keepSeconds` | `number?`                            | Keep one machine for the business and delete it after this long unused. Absent: one per run      |
+
+A repository entry has `repo` (`{ kind: 'self' }` or `{ kind: 'named', name }`), `path?` (absent: `repos/<repository name>`), `ref?` (`{ kind: 'deployed' }`, `{ kind: 'head' }`, `{ kind: 'branch', name }` or `{ kind: 'commit', sha }`; absent: `deployed` for a repository the deployment pins, `head` otherwise), `access` (`read` or `change`), `title?`, `depth` (`shallow` or `full`), `submodules` and `lfs`. The host resolves a named repository.
+
+An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with neither a computer nor a sandbox the agent reaches them with no machine. `sandbox` is deprecated.
+
+## Streams
+
+`@swirls/definition/stream-query` holds the query model of a stream read.
+
+- `streamFilterSchema` (`StreamFilter`) is a filter: each key other than `and`, `or` and `not` is a field path (`STREAM_FIELD_PATH_PATTERN`) with a `StreamFieldCondition` of `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `in`, `contains` and `exists`. `and` and `or` take non-empty lists of filters and `not` one filter. `streamFilterProblems` lists what is wrong with a value, and `isStreamFilter` narrows one; a runtime checks a filter an `@ts` block returned with either.
+- `streamOrderSchema`: `'newest' | 'oldest' | { field, direction: 'asc' | 'desc' }`.
+- `streamTimeBoundSchema`: `{ at }` (ISO 8601), `{ agoSeconds }`, or a string of `@ts` code.
+- `streamGroupBySchema`: `{ period: 'hour' | 'day' | 'week' | 'month' }` or `{ field }`.
+- `streamMeasureSchema`: `{ op: 'count' }` or `{ op: 'sum' | 'min' | 'max' | 'avg', field }`.
+- `STREAM_READ_DEFAULT_LIMIT` (1,000), `STREAM_READ_MAX_LIMIT` (10,000), `STREAM_DEFAULT_RETENTION_SECONDS` (90 days), `STREAM_MAX_RETENTION_SECONDS` (400 days).
+
+A stream block has `retentionSeconds?`. A `type: stream` node's config (`streamNodeConfigSchema`) is `{ type: 'stream', stream, version?, filter?, since?, until?, order?, limit?, after?, groupBy?, measure? }`; `filter` is a `StreamFilter` written as a literal or a string of `@ts` code, recorded as `ts` in `configValueKinds` like `since`, `until` and `after` written as code. A trigger's `resourceType` may be `stream`, with `resourceId` the stream's id and an optional `filter` in the same form; any other trigger with a filter is refused.

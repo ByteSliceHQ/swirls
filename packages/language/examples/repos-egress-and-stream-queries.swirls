@@ -1,0 +1,192 @@
+/**
+ * Computers with repositories, egress and a kept machine; stream reads with
+ * filters, ranges and summaries; and a trigger that starts from a stream.
+ */
+
+secret model_keys {
+  label: "Model keys"
+  vars: [OPENROUTER_API_KEY]
+}
+
+disk notes {
+  label: "Notes"
+}
+
+/* Runs the report scripts kept in this repository, at the commit that is deployed. */
+computer report_box {
+  label: "Report box"
+  software: { python3: "3.12.7" }
+  resources: { cpus: 1, memoryMiB: 1024 }
+  repos: [self]
+}
+
+/* A working copy of the cabin's website; what it changes becomes a change the owner ships. */
+computer site_desk {
+  label: "Website desk"
+  resources: { cpus: 1, memoryMiB: 2048 }
+  repos: [
+    { repo: "granby-site", access: change, title: "Seasonal rate update" },
+    { repo: "booking-scripts", path: "tools/booking", ref: "main", depth: full }
+  ]
+  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  idle: "15m"
+  keep: "7d"
+}
+
+/* Edits the site on its own computer, and keeps notes on a disk beside it. */
+agent rates_keeper {
+  label: "Rates keeper"
+  model: "anthropic/claude-sonnet-4.5"
+  secrets: model_keys
+  computer: site_desk
+  disks: [notes]
+}
+
+/* Reads and writes notes with file tools and no machine. */
+agent note_taker {
+  label: "Note taker"
+  model: "anthropic/claude-sonnet-4.5"
+  secrets: model_keys
+  disks: [notes]
+}
+
+workflow record_charge {
+  label: "Record a charge"
+
+  root {
+    type: code
+    label: "Charge"
+    inputSchema: @json {
+      {
+        "type": "object",
+        "properties": {
+          "booking_ref": { "type": "string" },
+          "amount_cents": { "type": "number" },
+          "status": { "type": "string" }
+        },
+        "required": ["booking_ref", "amount_cents", "status"]
+      }
+    }
+    code: @ts {
+      return context.nodes.root.input
+    }
+  }
+
+  node nightly_report {
+    type: shell
+    label: "Nightly report"
+    computer: report_box
+    command: "python3 repos/self/scripts/occupancy.py"
+  }
+
+  flow {
+    root -> nightly_report
+  }
+}
+
+/* One record per charge, kept for 120 days. */
+stream guest_charges {
+  label: "Guest charges"
+  workflow: record_charge
+  version: v1
+  retention: "120d"
+
+  versions: {
+    v1 {
+      schema: @json {
+        {
+          "type": "object",
+          "properties": {
+            "booking_ref": { "type": "string" },
+            "amount_cents": { "type": "number" },
+            "status": { "type": "string" }
+          },
+          "required": ["booking_ref", "amount_cents", "status"]
+        }
+      }
+      prepare: @ts {
+        return context.nodes.root.output
+      }
+    }
+  }
+}
+
+workflow review_charges {
+  label: "Review charges"
+
+  root {
+    type: code
+    label: "Booking"
+    code: @ts {
+      return { booking_ref: "b-1042" }
+    }
+  }
+
+  /* The newest 20 charges. */
+  node recent_charges {
+    type: stream
+    label: "Newest charges"
+    stream: guest_charges
+    limit: 20
+  }
+
+  /* Paid or held charges for one booking, largest first. */
+  node booking_charges {
+    type: stream
+    label: "Charges for this booking"
+    stream: guest_charges
+    filter: @ts {
+      return { booking_ref: { eq: context.nodes.root.output.booking_ref } }
+    }
+    order: { field: amount_cents, direction: desc }
+  }
+
+  /* Large charges in the last 30 days that are not refunds. */
+  node large_charges {
+    type: stream
+    label: "Large charges"
+    stream: guest_charges
+    filter: {
+      amount_cents: { gte: 10000 },
+      status: { in: ["paid", "held"] },
+      not: { status: { eq: "refunded" } }
+    }
+    since: "30d"
+  }
+
+  /* Charges per day for the last 90 days. */
+  node charges_per_day {
+    type: stream
+    label: "Charges per day"
+    stream: guest_charges
+    since: "90d"
+    group_by: day
+    measure: { charges: count, cents: { sum: amount_cents } }
+  }
+
+  flow {
+    root -> recent_charges
+    root -> booking_charges
+    root -> large_charges
+    root -> charges_per_day
+  }
+}
+
+workflow notify_owner {
+  label: "Notify the owner"
+
+  root {
+    type: code
+    label: "Notify"
+    code: @ts {
+      return {}
+    }
+  }
+}
+
+/* Each large charge tells the owner. */
+trigger large_charge_alert {
+  stream:guest_charges -> notify_owner
+  filter: { amount_cents: { gte: 50000 } }
+  enabled: true
+}

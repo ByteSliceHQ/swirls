@@ -9,6 +9,8 @@ import { parse } from '@swirls/language'
 import {
   buildHoverContent,
   getDeclarationAtPosition,
+  COMPUTER_KEY_HOVERS,
+  getComputerKeyHover,
   getHarnessHover,
   getWordAtPosition,
   HARNESS_BLOCK_HOVER,
@@ -299,5 +301,32 @@ describe('getHarnessHover', () => {
   test('positions outside the harness block return null', () => {
     expect(getHarnessHover(doc, { line: 5, character: 4 }, ast)).toBeNull()
     expect(getHarnessHover(doc, { line: 0, character: 2 }, ast)).toBeNull()
+  })
+})
+
+describe('getComputerKeyHover', () => {
+  test('hovers repos, egress, idle and keep where a computer writes them', () => {
+    const text =
+      'computer box {\n  repos: [self]\n  egress: ["api.example.com"]\n  idle: "15m"\n  keep: "7d"\n}\n'
+
+    const doc = TextDocument.create('file:///c.swirls', 'swirls', 1, text)
+    const { ast } = parse(text)
+
+    for (const [line, word] of [
+      [1, 'repos'],
+      [2, 'egress'],
+      [3, 'idle'],
+      [4, 'keep'],
+    ] as const) {
+      const hover = getComputerKeyHover(doc, { line, character: 3 }, ast)
+      expect(hover?.value).toBe(COMPUTER_KEY_HOVERS[word])
+      expect(hover?.range.start).toEqual({ line, character: 2 })
+    }
+  })
+
+  test('the same word elsewhere has no computer hover', () => {
+    const text = 'stream keep {\n  label: "Keep"\n}\n'
+    const doc = TextDocument.create('file:///c.swirls', 'swirls', 1, text)
+    expect(getComputerKeyHover(doc, { line: 0, character: 8 }, parse(text).ast)).toBeNull()
   })
 })

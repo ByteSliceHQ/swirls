@@ -151,6 +151,51 @@ trigger on_hook {
         workflow: (identifier)))))
 
 ================================================================================
+stream trigger with a filter
+================================================================================
+
+trigger paid_orders {
+  stream:orders -> ship_order
+  filter: { "guest.email": { exists: true }, status: { in: ["paid", "held"] } }
+  enabled: true
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (block
+    kind: (identifier)
+    name: (identifier)
+    body: (body
+      (trigger_binding
+        kind: (identifier)
+        resource: (identifier)
+        workflow: (identifier))
+      (field
+        key: (identifier)
+        value: (object
+          (field
+            key: (string
+              (string_content))
+            value: (object
+              (field
+                key: (identifier)
+                value: (boolean))))
+          (field
+            key: (identifier)
+            value: (object
+              (field
+                key: (identifier)
+                value: (array
+                  (string
+                    (string_content))
+                  (string
+                    (string_content))))))))
+      (field
+        key: (identifier)
+        value: (boolean)))))
+
+================================================================================
 schema
 ================================================================================
 
