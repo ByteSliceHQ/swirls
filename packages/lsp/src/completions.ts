@@ -1082,7 +1082,8 @@ const COMPUTER_BLOCK_PROPERTIES: CompletionItem[] = [
   {
     label: 'egress',
     kind: CompletionItemKind.Property,
-    detail: 'Hosts the machine may reach, exact or "*.example.com"; none when absent',
+    detail:
+      'Hosts the machine may reach, exact or "*.example.com", or { host, secrets } for a host that may receive secrets; none when absent',
     insertText: 'egress: ["api.example.com"]',
   },
   {

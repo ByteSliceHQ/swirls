@@ -542,6 +542,42 @@ export const deploymentDefinitionComputerRepoRefSchema = z.discriminatedUnion('k
   z.object({ kind: z.literal('commit'), sha: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/) }),
 ])
 
+/**
+ * A secret an egress host may receive. The machine sees only a placeholder in
+ * the variable's place; the platform's gateway writes the real value into
+ * `header` on requests to the host.
+ */
+export const deploymentDefinitionComputerEgressSecretSchema = z.object({
+  /** The `secret` block's name. */
+  block: z.string().min(1),
+  /** The variable in that block. */
+  variable: z.string().min(1),
+  /** The request header the value goes in, in lower case. */
+  header: z.string().min(1),
+  /** `bearer`: the header is `Bearer <value>`. `plain`: the value alone. */
+  format: z.enum(['bearer', 'plain']),
+})
+
+const deploymentDefinitionComputerEgressObjectSchema = z.object({
+  /** An exact lowercase host name, or `*.` and a domain for any subdomain of it. */
+  host: z.string(),
+  /** The secrets requests to this host may carry. Empty: none. */
+  secrets: z.array(deploymentDefinitionComputerEgressSecretSchema),
+})
+
+/**
+ * One host a computer's machine may reach, and the secrets it may receive. A
+ * plain string, as definitions stored before secrets existed hold, reads as
+ * the host with no secrets.
+ */
+export const deploymentDefinitionComputerEgressSchema = z.union([
+  z.string().transform((host): z.infer<typeof deploymentDefinitionComputerEgressObjectSchema> => ({
+    host,
+    secrets: [],
+  })),
+  deploymentDefinitionComputerEgressObjectSchema,
+])
+
 /** One `repos:` entry: a working copy of a repository the computer starts each step with. */
 export const deploymentDefinitionComputerRepoSchema = z.object({
   /**
@@ -588,10 +624,11 @@ export const deploymentDefinitionComputerBlockSchema = z.object({
   repos: z.array(deploymentDefinitionComputerRepoSchema).default([]),
   /**
    * Hosts the machine may reach: exact lowercase domain names, or `*.` and a
-   * domain for any subdomain of it. Empty: no outside host. A definition
-   * stored before the key existed reads as empty.
+   * domain for any subdomain of it, each with the secrets requests to it may
+   * carry. Empty: no outside host. A definition stored before the key existed
+   * reads as empty.
    */
-  egress: z.array(z.string()).default([]),
+  egress: z.array(deploymentDefinitionComputerEgressSchema).default([]),
   /** From `idle:`: how long a machine may sit with no step running before it stops. */
   idleSeconds: z.number().int().positive().optional(),
   /**
@@ -1291,6 +1328,12 @@ export type DeploymentDefinitionComputerBlock = z.infer<
 >
 export type DeploymentDefinitionComputerRepo = z.infer<
   typeof deploymentDefinitionComputerRepoSchema
+>
+export type DeploymentDefinitionComputerEgress = z.infer<
+  typeof deploymentDefinitionComputerEgressSchema
+>
+export type DeploymentDefinitionComputerEgressSecret = z.infer<
+  typeof deploymentDefinitionComputerEgressSecretSchema
 >
 export type DeploymentDefinitionComputerRepoRef = z.infer<
   typeof deploymentDefinitionComputerRepoRefSchema

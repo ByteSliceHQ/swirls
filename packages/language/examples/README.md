@@ -63,7 +63,7 @@
 | File | What it shows |
 |------|----------------|
 | **stream.swirls** | Top-level `stream { workflow: , condition:, prepare: }`, `type: stream` + `filter: @ts`, `context.output` for leaves. |
-| **repos-egress-and-stream-queries.swirls** | `computer` with `repos:` (`self`, a change to a named repository), `egress:`, `idle:` and `keep:`; an agent with `computer:` and `disks:`, and one with `disks:` alone; a stream with `retention:`; stream nodes with `limit`, an `@ts` and a literal `filter`, `order`, `since`, and a `group_by` / `measure` summary; a `stream:` trigger with a filter. |
+| **repos-egress-and-stream-queries.swirls** | `computer` with `repos:` (`self`, a change to a named repository), `egress:` with one host that may receive a secret, `idle:` and `keep:`; an agent with `computer:` and `disks:`, and one with `disks:` alone; a stream with `retention:`; stream nodes with `limit`, an `@ts` and a literal `filter`, `order`, `since`, and a `group_by` / `measure` summary; a `stream:` trigger with a filter. |
 | **stream-switch.swirls** | Switch workflow + stream `condition` / `prepare` with optional `context.output` leaves. |
 
 ## Integrations

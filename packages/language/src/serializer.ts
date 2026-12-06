@@ -21,6 +21,7 @@ import type {
   AuthDecl,
   ClaimCondition,
   ComputerDecl,
+  ComputerEgressHost,
   ComputerRepoDecl,
   ConfigValue,
   ConnectionDecl,
@@ -1529,6 +1530,32 @@ function serializeComputerRepos(repos: ComputerRepoDecl[]): string {
   return `  repos: [\n${repos.map((entry) => `    ${serializeComputerRepo(entry)}`).join(',\n')}\n  ]`
 }
 
+function serializeComputerEgressEntry(entry: ComputerEgressHost): string {
+  if (entry.secrets === undefined) {
+    return escapeString(entry.host)
+  }
+
+  const secrets = entry.secrets.map((secret) => {
+    const parts = [
+      `secret: ${secret.block}.${secret.variable}`,
+      ...(secret.header !== undefined ? [`header: ${escapeString(secret.header)}`] : []),
+      ...(secret.format !== undefined ? [`format: ${secret.format}`] : []),
+    ]
+
+    return `{ ${parts.join(', ')} }`
+  })
+
+  return `{ host: ${escapeString(entry.host)}, secrets: [${secrets.join(', ')}] }`
+}
+
+function serializeComputerEgress(egress: ComputerEgressHost[]): string {
+  if (egress.every((entry) => entry.secrets === undefined)) {
+    return `  egress: [${egress.map(serializeComputerEgressEntry).join(', ')}]`
+  }
+
+  return `  egress: [\n${egress.map((entry) => `    ${serializeComputerEgressEntry(entry)}`).join(',\n')}\n  ]`
+}
+
 function serializeComputer(computer: ComputerDecl): string {
   const lines: string[] = []
 
@@ -1591,7 +1618,7 @@ function serializeComputer(computer: ComputerDecl): string {
   }
 
   if (computer.egress) {
-    lines.push(`  egress: [${computer.egress.map((entry) => escapeString(entry.host)).join(', ')}]`)
+    lines.push(serializeComputerEgress(computer.egress))
   }
 
   if (computer.idle) {

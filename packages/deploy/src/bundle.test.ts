@@ -1602,6 +1602,11 @@ agent first {
 
   test('lowers repos, egress, idle and keep with their defaults', () => {
     const source = `
+secret model_keys {
+  label: "Model keys"
+  vars: [OPENAI_API_KEY]
+}
+
 computer site_desk {
   label: "Website desk"
   resources: { cpus: 1, memoryMiB: 2048 }
@@ -1612,7 +1617,11 @@ computer site_desk {
     { repo: "pinned", ref: "0123456789abcdef0123456789abcdef01234567" },
     { repo: "tracked", ref: head }
   ]
-  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  egress: [
+    "registry.npmjs.org",
+    "*.githubusercontent.com",
+    { host: "api.openai.com", secrets: [{ secret: model_keys.OPENAI_API_KEY, header: "Authorization", format: bearer }] }
+  ]
   idle: "15m"
   keep: "7d"
 }
@@ -1659,7 +1668,21 @@ computer bare {}
         },
         { repo: { kind: 'named', name: 'tracked' }, ref: { kind: 'head' } },
       ],
-      egress: ['registry.npmjs.org', '*.githubusercontent.com'],
+      egress: [
+        { host: 'registry.npmjs.org', secrets: [] },
+        { host: '*.githubusercontent.com', secrets: [] },
+        {
+          host: 'api.openai.com',
+          secrets: [
+            {
+              block: 'model_keys',
+              variable: 'OPENAI_API_KEY',
+              header: 'authorization',
+              format: 'bearer',
+            },
+          ],
+        },
+      ],
       idleSeconds: 900,
       keepSeconds: 604_800,
     })

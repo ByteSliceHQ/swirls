@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   deploymentDefinitionComputerBlockSchema,
   parseDeploymentDefinition,
+  type DeploymentDefinitionComputerEgressSecret,
 } from './deployment-definition'
 
 const workflowId = '11111111-1111-4111-8111-111111111111'
@@ -836,5 +837,56 @@ describe('computer blocks stored before repos and egress', () => {
     expect(parsed.repos).toEqual([])
     expect(parsed.egress).toEqual([])
     expect(parsed).not.toHaveProperty('needsMountTooling')
+  })
+})
+
+describe('computer egress with secrets', () => {
+  const block = {
+    id: '01a24c5f-733d-7c1f-994e-0e5c0e9f73ab',
+    name: 'box',
+    label: 'box',
+    software: {},
+    disks: [],
+    resources: { cpus: 1, memoryMiB: 1024 },
+    recipeHash: 'a'.repeat(64),
+  }
+
+  test('reads a plain host stored before secrets existed as a host with none', () => {
+    const parsed = deploymentDefinitionComputerBlockSchema.parse({
+      ...block,
+      egress: ['pypi.org'],
+    })
+
+    expect(parsed.egress).toEqual([{ host: 'pypi.org', secrets: [] }])
+  })
+
+  test('keeps each secret with its header and format', () => {
+    const secret: DeploymentDefinitionComputerEgressSecret = {
+      block: 'model_keys',
+      variable: 'OPENAI_API_KEY',
+      header: 'authorization',
+      format: 'bearer',
+    }
+
+    const parsed = deploymentDefinitionComputerBlockSchema.parse({
+      ...block,
+      egress: [{ host: 'api.openai.com', secrets: [secret] }],
+    })
+
+    expect(parsed.egress).toEqual([{ host: 'api.openai.com', secrets: [secret] }])
+  })
+
+  test('refuses a format it does not know', () => {
+    const result = deploymentDefinitionComputerBlockSchema.safeParse({
+      ...block,
+      egress: [
+        {
+          host: 'api.openai.com',
+          secrets: [{ block: 'k', variable: 'V', header: 'authorization', format: 'basic' }],
+        },
+      ],
+    })
+
+    expect(result.success).toBe(false)
   })
 })

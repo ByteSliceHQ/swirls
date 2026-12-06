@@ -112,7 +112,7 @@ Lowering refuses a `kind` that is not one of the six. It does not check `options
 
 ## Computers and streams
 
-A computer lowers to its recipe (`compileComputerRecipe`) plus `lowerComputerRuntime`: `repos` with the language's defaults applied (`access: 'read'`, `depth: 'shallow'`, `submodules` and `lfs` false; `path` and `ref` only when written), `egress` as written, and `idle:` and `keep:` as `idleSeconds` and `keepSeconds`. `lowerComputerRepo` lowers one entry. A disk adds no packages to the recipe, and there is no `needsMountTooling`: the machine mounts its disks itself.
+A computer lowers to its recipe (`compileComputerRecipe`) plus `lowerComputerRuntime`: `repos` with the language's defaults applied (`access: 'read'`, `depth: 'shallow'`, `submodules` and `lfs` false; `path` and `ref` only when written), `egress` as `{ host, secrets }` entries (`lowerComputerEgress`; a plain host has no secrets, a header is lower-cased and `format` defaults to `plain`), and `idle:` and `keep:` as `idleSeconds` and `keepSeconds`. `lowerComputerRepo` lowers one entry. A disk adds no packages to the recipe, and there is no `needsMountTooling`: the machine mounts its disks itself.
 
 A stream's `retention:` lowers to `retentionSeconds`. A `type: stream` node lowers literal keys to their typed forms and leaves code as code, recorded in `configValueKinds`:
 

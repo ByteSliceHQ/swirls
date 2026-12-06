@@ -65,7 +65,7 @@ export {
   platformComputerSnapshotName,
   recipePackages,
 } from './computer/recipe'
-export { lowerComputerRepo, lowerComputerRuntime } from './computer/runtime'
+export { lowerComputerEgress, lowerComputerRepo, lowerComputerRuntime } from './computer/runtime'
 export { computeDefinitionHash } from './definition-hash'
 export { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint'
 export type { DeployBundleDirent, DeployBundleFs } from './fs'

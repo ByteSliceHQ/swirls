@@ -748,7 +748,11 @@ export const COMPUTER_KEY_HOVERS = {
     '`access: change` turns what a step changes into a change for a person to ship; `depth` is `shallow` (default) or `full`.',
   egress:
     '**egress**: the hosts a machine on this computer may reach, as exact names (`"api.example.com"`) or ' +
-    '`"*."` and a domain for its subdomains. With no `egress:` the machine reaches no outside host.',
+    '`"*."` and a domain for its subdomains. With no `egress:` the machine reaches no outside host. ' +
+    'An entry `{ host: "...", secrets: [{ secret: block.VAR, header: "authorization", format: bearer }] }` ' +
+    'lets requests to that host carry a secret: the machine sees only a placeholder, and the platform’s gateway ' +
+    'puts the real value in the header (`bearer` writes `Bearer <value>`, `plain` the value alone). ' +
+    'A secret a step uses that no host lists is not passed to the machine at all.',
   idle: '**idle**: how long a machine may sit with no step running before it stops, as a quoted duration such as `"15m"`.',
   keep:
     '**keep**: keep one machine for the business, stopped between steps, and delete it after this long unused, ' +

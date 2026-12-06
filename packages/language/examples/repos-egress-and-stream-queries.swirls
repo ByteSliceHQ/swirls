@@ -28,7 +28,12 @@ computer site_desk {
     { repo: "granby-site", access: change, title: "Seasonal rate update" },
     { repo: "booking-scripts", path: "tools/booking", ref: "main", depth: full }
   ]
-  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  /* The model key reaches the machine only as a placeholder; the gateway writes the real one. */
+  egress: [
+    "registry.npmjs.org",
+    "*.githubusercontent.com",
+    { host: "openrouter.ai", secrets: [{ secret: model_keys.OPENROUTER_API_KEY, header: "authorization", format: bearer }] }
+  ]
   idle: "15m"
   keep: "7d"
 }

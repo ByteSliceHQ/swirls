@@ -17,7 +17,12 @@ import type {
 import { DURATION_SYNTAX_HINT } from '../duration'
 import type { HarnessCatalog, LanguageHost } from '../host'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
-import type { ComputerDecl, ComputerDurationDecl, ComputerRepoDecl } from './ast'
+import type {
+  ComputerDecl,
+  ComputerDurationDecl,
+  ComputerEgressHost,
+  ComputerRepoDecl,
+} from './ast'
 
 /** Flox catalog attribute names. */
 const SOFTWARE_PACKAGE_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/
@@ -76,6 +81,7 @@ export function validateComputerBlocks(
   const blocks = ast.computer ?? []
   const names = new Set<string>()
   const diskByName = diskBlockMap(ast, options?.workspace)
+  const secretVars = secretVarMap(ast, options?.workspace)
 
   for (const computer of blocks) {
     out.push(...validateResourceName(computer.name, computer.range, 'Computer block'))
@@ -140,7 +146,7 @@ export function validateComputerBlocks(
 
     out.push(...validateHarness(computer, options?.host?.harnesses))
     out.push(...validateRepos(computer))
-    out.push(...validateEgress(computer))
+    out.push(...validateEgress(computer, secretVars))
     out.push(...validateLifecycle(computer))
   }
 
@@ -468,9 +474,54 @@ export function validateShellNodes(
     out.push(...validateShellSecretVarsUnique(node))
   }
 
+  /**
+   * A node on a computer hands its secrets to the machine only as placeholders the gateway swaps
+   * for one of the computer's egress hosts. A secret no host may receive never reaches the machine.
+   */
+  function checkSecretsReachMachine(node: NodeDecl) {
+    const computerCv = node.configFields.computer
+
+    if (!computerCv || computerCv.kind !== 'string') {
+      return
+    }
+
+    const computer = computers.get(computerCv.value.trim())
+
+    if (!computer) {
+      return
+    }
+
+    const allowed = new Set(
+      (computer.egress ?? []).flatMap((entry) =>
+        (entry.secrets ?? []).map((secret) => `${secret.block}.${secret.variable}`),
+      ),
+    )
+
+    for (const [blockName, vars] of Object.entries(node.secretsMap ?? {})) {
+      const range =
+        node.secretsMapBlockRanges?.find((entry) => entry.blockName === blockName)?.range ??
+        node.range
+
+      for (const variable of vars) {
+        const ref = `${blockName}.${variable}`
+
+        if (!allowed.has(ref)) {
+          out.push(
+            diag(
+              `Secret "${ref}" is not allowed for any egress host of computer "${computer.name}", so the machine will not receive it`,
+              range,
+              'warning',
+            ),
+          )
+        }
+      }
+    }
+  }
+
   for (const workflow of ast.workflows ?? []) {
     for (const node of workflow.nodes) {
       checkNode(node)
+      checkSecretsReachMachine(node)
     }
   }
 
@@ -756,12 +807,152 @@ export function egressHostProblem(host: string): string | null {
   return null
 }
 
-function validateEgress(computer: ComputerDecl): Diagnostic[] {
+/** An HTTP header name: an RFC 9110 token. */
+const HEADER_TOKEN = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/
+
+/** Headers the gateway or the HTTP framing owns; a secret may not be written into them. */
+const RESERVED_HEADERS = new Set([
+  'host',
+  'content-length',
+  'transfer-encoding',
+  'connection',
+  'upgrade',
+  'te',
+  'trailer',
+  'keep-alive',
+  'proxy-authorization',
+  'proxy-connection',
+])
+
+/** Header prefixes kept for the gateway that forwards a machine's requests. */
+const RESERVED_HEADER_PREFIXES = ['archil-', 'x-swirls-']
+
+/** The formats a secret's header value may take. */
+export const EGRESS_SECRET_FORMATS = ['bearer', 'plain'] as const
+
+/** Why a header name cannot carry a secret, or null when it can. */
+export function egressHeaderProblem(header: string): string | null {
+  if (!HEADER_TOKEN.test(header)) {
+    return 'is not a header name; use letters, digits and hyphens, such as "authorization"'
+  }
+
+  const lower = header.toLowerCase()
+
+  if (RESERVED_HEADERS.has(lower)) {
+    return 'is set by the connection itself and cannot carry a secret'
+  }
+
+  if (RESERVED_HEADER_PREFIXES.some((prefix) => lower.startsWith(prefix))) {
+    return 'is kept for the gateway that forwards the machine’s requests'
+  }
+
+  return null
+}
+
+/** The variables of each declared `secret` block, from this file and the workspace. */
+function secretVarMap(ast: SwirlsFile, workspace?: WorkspaceResourceIndex): Map<string, string[]> {
+  const m = new Map<string, string[]>()
+
+  if (workspace?.secrets) {
+    for (const [name, entry] of workspace.secrets) {
+      m.set(name, entry.vars)
+    }
+  }
+
+  for (const block of ast.secrets ?? []) {
+    m.set(block.name, block.vars)
+  }
+
+  return m
+}
+
+/** The secrets one egress entry may receive: each must be declared, once, into a header that can carry it. */
+function validateEgressSecrets(
+  computer: ComputerDecl,
+  entry: ComputerEgressHost,
+  secretVars: Map<string, string[]>,
+): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const label = `Computer "${computer.name}" egress "${entry.host}"`
+
+  if (entry.secrets === undefined) {
+    return out
+  }
+
+  if (entry.secrets.length === 0) {
+    out.push(
+      diag(
+        `${label} lists no secrets; write the host as a plain string, "${entry.host}"`,
+        entry.range,
+        'warning',
+      ),
+    )
+
+    return out
+  }
+
+  const seen = new Set<string>()
+
+  for (const secret of entry.secrets) {
+    const ref = `${secret.block}.${secret.variable}`
+    const vars = secretVars.get(secret.block)
+
+    if (vars === undefined) {
+      out.push(
+        diag(
+          `${label} names secret "${ref}", but no secret block "${secret.block}" is declared`,
+          secret.secretRange,
+        ),
+      )
+    } else if (!vars.includes(secret.variable)) {
+      out.push(
+        diag(
+          `${label} names secret "${ref}", but secret block "${secret.block}" has no variable "${secret.variable}"`,
+          secret.secretRange,
+        ),
+      )
+    }
+
+    if (seen.has(ref)) {
+      out.push(diag(`${label} lists secret "${ref}" twice`, secret.secretRange))
+    }
+
+    seen.add(ref)
+
+    if (secret.header !== undefined) {
+      const problem = egressHeaderProblem(secret.header)
+
+      if (problem) {
+        out.push(
+          diag(`${label} header "${secret.header}" ${problem}`, secret.headerRange ?? secret.range),
+        )
+      }
+    }
+
+    if (
+      secret.format !== undefined &&
+      !EGRESS_SECRET_FORMATS.some((format) => format === secret.format)
+    ) {
+      out.push(
+        diag(
+          `${label} format "${secret.format}" is not one of ${EGRESS_SECRET_FORMATS.join(', ')}`,
+          secret.formatRange ?? secret.range,
+        ),
+      )
+    }
+  }
+
+  return out
+}
+
+function validateEgress(computer: ComputerDecl, secretVars: Map<string, string[]>): Diagnostic[] {
   const out: Diagnostic[] = []
   const seen = new Set<string>()
   const valid: string[] = []
 
   for (const entry of computer.egress ?? []) {
+    out.push(...validateEgressSecrets(computer, entry, secretVars))
+
     const problem = egressHostProblem(entry.host)
 
     if (problem) {
