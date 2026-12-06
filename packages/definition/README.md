@@ -91,7 +91,7 @@ A computer block (`deploymentDefinitionComputerBlockSchema`) carries, beside its
 
 A repository entry has `repo` (`{ kind: 'self' }` or `{ kind: 'named', name }`), `path?` (absent: `repos/<repository name>`), `ref?` (`{ kind: 'deployed' }`, `{ kind: 'head' }`, `{ kind: 'branch', name }` or `{ kind: 'commit', sha }`; absent: `deployed` for a repository the deployment pins, `head` otherwise), `access` (`read` or `change`), `title?`, `depth` (`shallow` or `full`), `submodules` and `lfs`. The host resolves a named repository.
 
-An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with neither a computer nor a sandbox the agent reaches them with no machine. `sandbox` is deprecated.
+An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with no computer the agent reaches them with no machine. The language refuses an agent's `sandbox`.
 
 ## Streams
 

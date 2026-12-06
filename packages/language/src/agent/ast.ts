@@ -142,8 +142,8 @@ export interface AgentDecl {
   teamRanges?: SourceRange[]
   /**
    * Top-level shared `disk` block names the agent's file tools reach: mounted
-   * on its computer with `computer:`, mounted into its sandbox with the
-   * deprecated `sandbox:`, and read and written with no machine otherwise.
+   * on its computer with `computer:`, and read and written with no machine
+   * otherwise.
    */
   disks?: string[]
   disksRanges?: SourceRange[]

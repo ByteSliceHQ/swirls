@@ -42,48 +42,6 @@ function diag(
   return { message, range, severity }
 }
 
-function validateSandboxDecl(decl: AgentSandboxDecl, label: string): Diagnostic[] {
-  const out: Diagnostic[] = []
-
-  if (decl.cpus !== undefined && decl.cpus < 1) {
-    out.push(diag(`${label}: sandbox.cpus must be at least 1`, decl.cpusRange ?? decl.range))
-  }
-
-  if (decl.memoryMiB !== undefined && decl.memoryMiB < 128) {
-    out.push(
-      diag(`${label}: sandbox.memoryMiB must be at least 128`, decl.memoryMiBRange ?? decl.range),
-    )
-  }
-
-  if (decl.diskGiB !== undefined && decl.diskGiB < 1) {
-    out.push(diag(`${label}: sandbox.diskGiB must be at least 1`, decl.diskGiBRange ?? decl.range))
-  }
-
-  for (const [field, value, range] of [
-    ['autoStopMinutes', decl.autoStopMinutes, decl.autoStopMinutesRange],
-    ['autoArchiveMinutes', decl.autoArchiveMinutes, decl.autoArchiveMinutesRange],
-    ['autoDeleteMinutes', decl.autoDeleteMinutes, decl.autoDeleteMinutesRange],
-  ] as const) {
-    if (value === undefined) {
-      continue
-    }
-
-    if (field === 'autoArchiveMinutes' || field === 'autoDeleteMinutes') {
-      if (value < -1) {
-        out.push(diag(`${label}: sandbox.${field} must be >= -1`, range ?? decl.range))
-      }
-
-      continue
-    }
-
-    if (value < 0) {
-      out.push(diag(`${label}: sandbox.${field} must be >= 0`, range ?? decl.range))
-    }
-  }
-
-  return out
-}
-
 const WALLET_CADENCES = ['daily', 'weekly', 'monthly'] as const
 
 function validateWalletDecl(decl: AgentWalletDecl, label: string): Diagnostic[] {
@@ -628,8 +586,7 @@ export function validateAgentBlocks(
     }
 
     if (a.sandbox) {
-      out.push(...validateSandboxDecl(a.sandbox, `Agent "${a.name}"`))
-      out.push(sandboxDeprecation(a.sandbox, `Agent "${a.name}"`))
+      out.push(sandboxRefusal(a.sandbox, `Agent "${a.name}"`))
     }
 
     if (a.wallet) {
@@ -663,10 +620,7 @@ export function validateAgentBlocks(
       }
 
       if (profile.sandbox) {
-        out.push(
-          ...validateSandboxDecl(profile.sandbox, `Agent "${a.name}" profile "${profile.name}"`),
-          sandboxDeprecation(profile.sandbox, `Agent "${a.name}" profile "${profile.name}"`),
-        )
+        out.push(sandboxRefusal(profile.sandbox, `Agent "${a.name}" profile "${profile.name}"`))
       }
     }
 
@@ -813,20 +767,6 @@ export function validateAgentBlocks(
 
       const bound = computers.get(computerName)
 
-      const reposNote =
-        bound?.repos && bound.repos.length > 0
-          ? `; computer "${computerName}" lists repos:, which only a computer checks out`
-          : ''
-
-      if (a.sandbox !== undefined) {
-        out.push(
-          diag(
-            `Agent "${a.name}" cannot set sandbox together with computer:${reposNote}`,
-            a.sandbox.range,
-          ),
-        )
-      }
-
       const computerDisks = new Set(bound?.disks ?? [])
 
       for (let di = 0; di < agentDisks.length; di++) {
@@ -838,17 +778,6 @@ export function validateAgentBlocks(
               `Agent "${a.name}" lists disk "${diskName}", which computer "${computerName}" already mounts; remove it from the agent's disks:`,
               a.disksRanges?.[di] ?? a.range,
               'warning',
-            ),
-          )
-        }
-      }
-
-      for (const profile of a.profiles ?? []) {
-        if (profile.sandbox !== undefined) {
-          out.push(
-            diag(
-              `Profile "${profile.name}" of agent "${a.name}" cannot set sandbox: when the agent sets computer:${reposNote}`,
-              profile.sandbox.range,
             ),
           )
         }
@@ -905,10 +834,10 @@ function sandboxFieldAdvice(decl: AgentSandboxDecl): string[] {
 }
 
 /**
- * `sandbox` is deprecated in favour of `computer`. Still lowered as before in
- * this release; the next release refuses it.
+ * `sandbox` is refused: an agent's machine is the `computer` it names. The
+ * error says where each field went, so the file can be moved over in one go.
  */
-function sandboxDeprecation(decl: AgentSandboxDecl, label: string): Diagnostic {
+function sandboxRefusal(decl: AgentSandboxDecl, label: string): Diagnostic {
   const advice = sandboxFieldAdvice(decl)
 
   const where =
@@ -917,9 +846,8 @@ function sandboxDeprecation(decl: AgentSandboxDecl, label: string): Diagnostic {
       : ' Its fields go to the computer: cpus, memoryMiB and diskGiB to resources, autoStopMinutes to idle, autoDeleteMinutes to keep; autoArchiveMinutes and ephemeral are dropped.'
 
   return diag(
-    `${label}: sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead.${where}`,
+    `${label}: sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead.${where}`,
     decl.range,
-    'warning',
   )
 }
 
