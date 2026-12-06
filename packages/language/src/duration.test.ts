@@ -13,6 +13,7 @@ describe('parseDurationSeconds', () => {
   test('accepts zero and surrounding whitespace', () => {
     expect(parseDurationSeconds('0s')).toBe(0)
     expect(parseDurationSeconds('  45m  ')).toBe(2700)
+    expect(parseDurationSeconds('90d')).toBe(7_776_000)
   })
 
   test('refuses anything outside the grammar', () => {
@@ -21,7 +22,7 @@ describe('parseDurationSeconds', () => {
       '30 m',
       '30 minutes',
       'thirty',
-      '30d',
+      '30w',
       '1.5h',
       '-5m',
       '+5m',

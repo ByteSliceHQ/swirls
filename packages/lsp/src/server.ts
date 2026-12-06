@@ -49,6 +49,7 @@ import {
   buildHoverContent,
   type DeclWithDoc,
   getDeclarationAtPosition,
+  getComputerKeyHover,
   getHarnessHover,
   getWordAtPosition,
   markdownTsQuickInfo,
@@ -1402,7 +1403,9 @@ connection.onHover((params) => {
         }
       }
 
-      const harnessHover = getHarnessHover(doc, params.position, result.ast)
+      const harnessHover =
+        getHarnessHover(doc, params.position, result.ast) ??
+        getComputerKeyHover(doc, params.position, result.ast)
 
       if (harnessHover) {
         return {

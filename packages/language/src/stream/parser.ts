@@ -3,9 +3,10 @@
  */
 
 import type { ConfigValue, JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
+import { readDurationValue } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
-import type { StreamDecl, StreamVersionDecl } from './ast'
+import type { StreamDecl, StreamRetentionDecl, StreamVersionDecl } from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
   return {
@@ -229,6 +230,7 @@ export function parseStreamBlock(
   let version = ''
   let versionRange: SourceRange | undefined
   let versions: StreamVersionDecl[] = []
+  let retention: StreamRetentionDecl | undefined
 
   while (!d.eof()) {
     const t = d.peek()
@@ -283,6 +285,11 @@ export function parseStreamBlock(
 
     if (key === 'versions') {
       versions = parseVersionsBlock(d)
+      continue
+    }
+
+    if (key === 'retention') {
+      retention = readDurationValue(d, `Stream "${String(nameTok.value)}" retention`) ?? undefined
       continue
     }
 
@@ -345,6 +352,7 @@ export function parseStreamBlock(
     description,
     docComment,
     enabled,
+    ...(retention ? { retention } : {}),
     version,
     versionRange,
     versions,

@@ -192,17 +192,51 @@ function streamGraphWithPullRef(streamName: string): {
 }
 
 describe('generateContextTypePreamble', () => {
-  test('types type:stream node output from referenced stream schema as SchemaType[]', () => {
+  test('types type:stream node output as a page of records of the stream schema', () => {
     const { graph, streams } = streamGraphWithPullRef('scores')
     const preamble = generateContextTypePreamble(graph, 'format', [graph], [], streams)
 
-    expect(preamble).toContain('type PullOutput =')
-    expect(preamble).toContain('email')
-    expect(preamble).toContain('score')
-    expect(preamble).toContain('pull: { output: PullOutput[] }')
+    expect(preamble).toContain(
+      'type PullOutput = { records: Array<{ email: string; score: number }>; next: string | null; total: number; through: { cursor: string; at: string } }',
+    )
+
+    expect(preamble).toContain('pull: { output: PullOutput }')
   })
 
-  test('stream block without schema yields unknown[] for stream node output', () => {
+  test('a stream node without version reads the current version', () => {
+    const { graph, streams } = streamGraphWithPullRef('scores')
+    const node = graph.nodes.find((entry) => entry.name === 'pull')
+
+    if (node) {
+      delete node.configFields.version
+    }
+
+    const preamble = generateContextTypePreamble(graph, 'format', [graph], [], streams)
+    expect(preamble).toContain('records: Array<{ email: string; score: number }>')
+  })
+
+  test('a stream node with group_by and measure is typed as summary rows', () => {
+    const { graph, streams } = streamGraphWithPullRef('scores')
+    const node = graph.nodes.find((entry) => entry.name === 'pull')
+
+    if (node) {
+      node.configFields.group_by = { kind: 'string', value: 'day', range }
+
+      node.configFields.measure = {
+        kind: 'object',
+        value: { scored: { kind: 'string', value: 'count', range } },
+        range,
+      }
+    }
+
+    const preamble = generateContextTypePreamble(graph, 'format', [graph], [], streams)
+
+    expect(preamble).toContain(
+      'type PullOutput = { rows: Array<{ group: string | number | boolean | null; "scored": number | null }>; through: { cursor: string; at: string } }',
+    )
+  })
+
+  test('stream block without schema yields records of unknown', () => {
     const { graph } = streamGraphWithPullRef('scores')
 
     const streamsNoSchema: StreamDecl[] = [
@@ -218,15 +252,14 @@ describe('generateContextTypePreamble', () => {
 
     const preamble = generateContextTypePreamble(graph, 'format', [graph], [], streamsNoSchema)
 
-    expect(preamble).toContain('pull: { output: unknown[] }')
-    expect(preamble).not.toContain('PullOutput')
+    expect(preamble).toContain('records: Array<unknown>')
   })
 
-  test('missing stream block for reference yields unknown[]', () => {
+  test('missing stream block for reference yields records of unknown', () => {
     const { graph } = streamGraphWithPullRef('wrong_name')
     const preamble = generateContextTypePreamble(graph, 'format', [graph], [], [])
 
-    expect(preamble).toContain('pull: { output: unknown[] }')
+    expect(preamble).toContain('records: Array<unknown>')
   })
 
   test('downstream of map sees map output as leaf array type', () => {

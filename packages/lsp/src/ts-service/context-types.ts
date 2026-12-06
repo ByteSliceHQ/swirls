@@ -110,7 +110,7 @@ function streamPinnedRowLit(
     typeof versionCv.value === 'string' &&
     versionCv.value.trim() !== ''
       ? versionCv.value.trim()
-      : undefined
+      : streamDecl?.version
 
   if (!streamDecl || !pin) {
     return undefined
@@ -123,6 +123,32 @@ function streamPinnedRowLit(
   }
 
   return resolveLit(sv.schema as Record<string, unknown> | undefined, sv.schemaRef, refMap)
+}
+
+/** How far a stream read reached, as a stream node's output reports it. */
+const STREAM_THROUGH_TS = '{ cursor: string; at: string }'
+
+/**
+ * The output of a `type: stream` node: a page of records, or a summary's rows
+ * when the node writes `group_by` or `measure`.
+ */
+function streamNodeOutputTs(node: NodeDecl, recordType: string): string {
+  const measure = node.configFields.measure
+
+  if (node.configFields.group_by || measure) {
+    const columns =
+      measure?.kind === 'object'
+        ? Object.keys(measure.value)
+            .map((name) => `${JSON.stringify(name)}: number | null`)
+            .join('; ')
+        : ''
+
+    const row = `{ group: string | number | boolean | null${columns ? `; ${columns}` : ''} }`
+
+    return `{ rows: Array<${row}>; through: ${STREAM_THROUGH_TS} }`
+  }
+
+  return `{ records: Array<${recordType}>; next: string | null; total: number; through: ${STREAM_THROUGH_TS} }`
 }
 
 /** Inline mirror of {@link Content} from `@swirls/definition/schemas` for `Extract<>` in `formatted` fields. */
@@ -615,19 +641,17 @@ export function generateContextTypePreamble(
       const streamSchemaLit =
         streamDecl !== undefined ? streamPinnedRowLit(streamDecl, versionCv, refMap) : undefined
 
-      if (streamSchemaLit && typeof streamSchemaLit === 'object') {
-        const itemType = jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
-        const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
-        typeLines.push(`type ${typeName} = ${itemType}`)
+      const itemType =
+        streamSchemaLit && typeof streamSchemaLit === 'object'
+          ? jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
+          : 'unknown'
 
-        nodeEntries.push(
-          `    ${name}: ${nodeShapeWithFormatted(`output: ${typeName}[]`, node.outputFormat)}`,
-        )
-      } else {
-        nodeEntries.push(
-          `    ${name}: ${nodeShapeWithFormatted('output: unknown[]', node.outputFormat)}`,
-        )
-      }
+      const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
+      typeLines.push(`type ${typeName} = ${streamNodeOutputTs(node, itemType)}`)
+
+      nodeEntries.push(
+        `    ${name}: ${nodeShapeWithFormatted(`output: ${typeName}`, node.outputFormat)}`,
+      )
     } else {
       const outLit =
         nodeDecisionOutput(node, fileAst, workspace) ??
@@ -967,19 +991,17 @@ export function generateStreamBlockContextPreamble(
       const streamSchemaLit =
         streamDecl !== undefined ? streamPinnedRowLit(streamDecl, versionCv, refMap) : undefined
 
-      if (streamSchemaLit && typeof streamSchemaLit === 'object') {
-        const itemType = jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
-        const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
-        typeLines.push(`type ${typeName} = ${itemType}`)
+      const itemType =
+        streamSchemaLit && typeof streamSchemaLit === 'object'
+          ? jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
+          : 'unknown'
 
-        nodeEntries.push(
-          `    ${safeName}${opt}: ${nodeShapeWithFormatted(`output: ${typeName}[]`, node.outputFormat)}`,
-        )
-      } else {
-        nodeEntries.push(
-          `    ${safeName}${opt}: ${nodeShapeWithFormatted('output: unknown[]', node.outputFormat)}`,
-        )
-      }
+      const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
+      typeLines.push(`type ${typeName} = ${streamNodeOutputTs(node, itemType)}`)
+
+      nodeEntries.push(
+        `    ${safeName}${opt}: ${nodeShapeWithFormatted(`output: ${typeName}`, node.outputFormat)}`,
+      )
     } else {
       const outLit =
         nodeDecisionOutput(node, fileAst, workspace) ??

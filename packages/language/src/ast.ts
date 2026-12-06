@@ -22,7 +22,7 @@ import type { PostgresDecl } from './postgres/ast'
 import type { QueryDecl } from './query/ast'
 import type { PolicyDecl, RoleDecl } from './rbac/ast'
 import type { SkillDecl } from './skill/ast'
-import type { StreamDecl, StreamVersionDecl } from './stream/ast'
+import type { StreamDecl, StreamRetentionDecl, StreamVersionDecl } from './stream/ast'
 import type { ViewComputedColumnDecl, ViewDecl, ViewStreamRef } from './view/ast'
 
 export type {
@@ -32,7 +32,14 @@ export type {
   AgentSandboxDecl,
   AgentWalletDecl,
 } from './agent/ast'
-export type { ComputerDecl, ComputerHarnessDecl } from './computer/ast'
+export type {
+  ComputerDecl,
+  ComputerDurationDecl,
+  ComputerEgressHost,
+  ComputerHarnessDecl,
+  ComputerRepoDecl,
+  ComputerRepoValue,
+} from './computer/ast'
 export type { ConnectorDecl } from './connector/ast'
 export type { DatabaseDecl, MigrationDecl, PrismaBlockInfo } from './database/ast'
 export type { DiskDecl } from './disk/ast'
@@ -59,7 +66,7 @@ export type { PostgresDecl, PostgresTableDecl, SqlBlock, TsBlock } from './postg
 export type { ClaimCondition, PolicyDecl, PolicyGrant, RoleDecl } from './rbac/ast'
 export type { SkillDecl } from './skill/ast'
 
-export type { StreamDecl, StreamVersionDecl }
+export type { StreamDecl, StreamRetentionDecl, StreamVersionDecl }
 export type { ViewComputedColumnDecl, ViewDecl, ViewStreamRef }
 
 export interface SourcePosition {
@@ -352,14 +359,23 @@ export interface WorkflowDecl {
   range: SourceRange
 }
 
-export type TriggerType = 'form' | 'webhook' | 'schedule'
+export type TriggerType = 'form' | 'webhook' | 'schedule' | 'stream'
 
 export interface TriggerDecl {
   id?: string
   name: string
   resourceType: TriggerType
   resourceName: string
+  /** Range of the source's name (`orders` in `stream:orders -> w`). */
+  resourceNameRange?: SourceRange
   workflowName: string
+  /** Range of the workflow name, when the target is a workflow. */
+  workflowNameRange?: SourceRange
+  /**
+   * Stream triggers only: which records fire the trigger, as a literal filter
+   * object or an `@ts` block that returns one for each record.
+   */
+  filter?: ConfigValue
   /** Explicit or resolved goal target (`form: req -> goal generate_quote` or bare goal name). */
   goalName?: string
   goalNameRange?: SourceRange

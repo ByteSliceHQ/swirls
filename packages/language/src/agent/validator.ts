@@ -629,6 +629,7 @@ export function validateAgentBlocks(
 
     if (a.sandbox) {
       out.push(...validateSandboxDecl(a.sandbox, `Agent "${a.name}"`))
+      out.push(sandboxDeprecation(a.sandbox, `Agent "${a.name}"`))
     }
 
     if (a.wallet) {
@@ -664,6 +665,7 @@ export function validateAgentBlocks(
       if (profile.sandbox) {
         out.push(
           ...validateSandboxDecl(profile.sandbox, `Agent "${a.name}" profile "${profile.name}"`),
+          sandboxDeprecation(profile.sandbox, `Agent "${a.name}" profile "${profile.name}"`),
         )
       }
     }
@@ -809,26 +811,43 @@ export function validateAgentBlocks(
         )
       }
 
+      const bound = computers.get(computerName)
+
+      const reposNote =
+        bound?.repos && bound.repos.length > 0
+          ? `; computer "${computerName}" lists repos:, which only a computer checks out`
+          : ''
+
       if (a.sandbox !== undefined) {
         out.push(
-          diag(`Agent "${a.name}" cannot set sandbox together with computer:`, a.sandbox.range),
+          diag(
+            `Agent "${a.name}" cannot set sandbox together with computer:${reposNote}`,
+            a.sandbox.range,
+          ),
         )
       }
 
-      if (a.disks !== undefined) {
-        out.push(
-          diag(
-            `Agent "${a.name}" cannot set disks together with computer:`,
-            a.disksRange ?? a.disksRanges?.[0] ?? a.range,
-          ),
-        )
+      const computerDisks = new Set(bound?.disks ?? [])
+
+      for (let di = 0; di < agentDisks.length; di++) {
+        const diskName = agentDisks[di] ?? ''
+
+        if (computerDisks.has(diskName)) {
+          out.push(
+            diag(
+              `Agent "${a.name}" lists disk "${diskName}", which computer "${computerName}" already mounts; remove it from the agent's disks:`,
+              a.disksRanges?.[di] ?? a.range,
+              'warning',
+            ),
+          )
+        }
       }
 
       for (const profile of a.profiles ?? []) {
         if (profile.sandbox !== undefined) {
           out.push(
             diag(
-              `Profile "${profile.name}" of agent "${a.name}" cannot set sandbox: when the agent sets computer:`,
+              `Profile "${profile.name}" of agent "${a.name}" cannot set sandbox: when the agent sets computer:${reposNote}`,
               profile.sandbox.range,
             ),
           )
@@ -840,6 +859,68 @@ export function validateAgentBlocks(
   out.push(...validateTeamCycles(agentByName))
 
   return out
+}
+
+/** Where each `sandbox` field goes on a computer, as the deprecation warning says it. */
+function sandboxFieldAdvice(decl: AgentSandboxDecl): string[] {
+  const advice: string[] = []
+  const sized = (['cpus', 'memoryMiB', 'diskGiB'] as const).filter((field) => decl[field] != null)
+
+  if (sized.length > 0) {
+    const names =
+      sized.length > 1
+        ? `${sized.slice(0, -1).join(', ')} and ${sized.at(-1) ?? ''}`
+        : sized.join('')
+
+    advice.push(
+      `move ${names} to resources: { ${sized.map((field) => `${field}: ${String(decl[field])}`).join(', ')} }`,
+    )
+  }
+
+  if (decl.autoStopMinutes != null) {
+    advice.push(
+      decl.autoStopMinutes > 0
+        ? `autoStopMinutes becomes idle: "${decl.autoStopMinutes}m"`
+        : 'drop autoStopMinutes: 0 (leave idle: unset)',
+    )
+  }
+
+  if (decl.autoDeleteMinutes != null) {
+    advice.push(
+      decl.autoDeleteMinutes > 0
+        ? `autoDeleteMinutes becomes keep: "${decl.autoDeleteMinutes}m"`
+        : 'drop autoDeleteMinutes (leave keep: unset for one machine per run)',
+    )
+  }
+
+  if (decl.autoArchiveMinutes != null) {
+    advice.push('drop autoArchiveMinutes, which has no replacement')
+  }
+
+  if (decl.ephemeral != null) {
+    advice.push('drop ephemeral: one machine per run is the default, and keep: keeps one')
+  }
+
+  return advice
+}
+
+/**
+ * `sandbox` is deprecated in favour of `computer`. Still lowered as before in
+ * this release; the next release refuses it.
+ */
+function sandboxDeprecation(decl: AgentSandboxDecl, label: string): Diagnostic {
+  const advice = sandboxFieldAdvice(decl)
+
+  const where =
+    advice.length > 0
+      ? ` On the computer, ${advice.join('; ')}.`
+      : ' Its fields go to the computer: cpus, memoryMiB and diskGiB to resources, autoStopMinutes to idle, autoDeleteMinutes to keep; autoArchiveMinutes and ephemeral are dropped.'
+
+  return diag(
+    `${label}: sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead.${where}`,
+    decl.range,
+    'warning',
+  )
 }
 
 function validateTeamCycles(agents: Map<string, AgentDecl>): Diagnostic[] {

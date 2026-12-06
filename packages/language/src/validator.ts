@@ -62,6 +62,7 @@ import {
   validateManagedSecretBlock,
 } from './secrets/validate-secrets'
 import { validateAgentSkillRefs, validateSkillBlocks } from './skill/validator'
+import { validateStreamFilterValue, validateStreamNodeQuery } from './stream/query'
 import { validateStreamBlocks } from './stream/validator'
 import { isValidStreamVersionId } from './stream/version-id'
 import { validateViewBlocks } from './view/validator'
@@ -198,7 +199,7 @@ const NODE_TYPE_REQUIRED_FIELDS: Record<string, string[]> = {
   map: ['items', 'maxItems'],
   fanout: ['items', 'maxItems', 'concurrency'],
   while: ['input', 'condition', 'update', 'maxIterations'],
-  stream: ['stream', 'version', 'filter'],
+  stream: ['stream'],
   postgres: ['postgres'],
   database: ['database', 'operation', 'run'],
   disk: ['disk'],
@@ -1228,7 +1229,6 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         }
 
         const streamCv = node.configFields.stream
-        const filterCv = node.configFields.filter
         const versionCv = node.configFields.version
         const streamName = configStringValue(streamCv)
         const versionPinRaw = configStringValue(versionCv)
@@ -1243,7 +1243,9 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
               ),
             )
           } else {
-            streamDecl = (ast.streams ?? []).find((s) => s.name === streamName)
+            streamDecl =
+              (ast.streams ?? []).find((s) => s.name === streamName) ??
+              workspace?.streamBlocks?.get(streamName)
           }
         }
 
@@ -1269,20 +1271,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           }
         }
 
-        if (filterCv) {
-          if (filterCv.kind === 'ts_block') {
-            if (!filterCv.code.trim()) {
-              out.push(diag('Stream node filter must be a non-empty @ts block', filterCv.range))
-            }
-          } else if (filterCv.kind !== 'ts_file_ref') {
-            out.push(
-              diag(
-                'Stream node "filter" must be an @ts block or @ts "file.ts.swirls" reference',
-                filterCv.range ?? node.range,
-              ),
-            )
-          }
-        }
+        out.push(...validateStreamNodeQuery(node.configFields, `Stream node "${node.name}"`))
       }
 
       if (node.type === 'parallel') {
@@ -1556,15 +1545,43 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           ? webhookNameLookup
           : t.resourceType === 'schedule'
             ? scheduleNameLookup
-            : new Set<string>()
+            : streamNameLookup
 
     if (!resourceSet.has(t.resourceName)) {
       out.push(
         diag(
           `Trigger references ${t.resourceType} "${t.resourceName}" which is not defined`,
-          t.range,
+          t.resourceNameRange ?? t.range,
         ),
       )
+    }
+
+    if (t.filter) {
+      if (t.resourceType === 'stream') {
+        out.push(...validateStreamFilterValue(t.filter, `Trigger "${t.name}"`))
+      } else {
+        out.push(
+          diag(
+            `Trigger "${t.name}" filter applies only to a stream trigger (stream:<name> -> <workflow>)`,
+            t.filter.range,
+          ),
+        )
+      }
+    }
+
+    if (t.resourceType === 'stream' && t.targetKind !== 'goal' && t.workflowName) {
+      const source =
+        (ast.streams ?? []).find((stream) => stream.name === t.resourceName) ??
+        workspace?.streamBlocks?.get(t.resourceName)
+
+      if (source && source.workflowName === t.workflowName) {
+        out.push(
+          diag(
+            `Trigger "${t.name}" runs workflow "${t.workflowName}" for each record of stream "${t.resourceName}", which records that workflow's own runs; each run would trigger the next`,
+            t.workflowNameRange ?? t.range,
+          ),
+        )
+      }
     }
 
     if (t.targetKind === 'goal') {

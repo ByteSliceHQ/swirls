@@ -1398,7 +1398,8 @@ agent sre_assistant {
         software: {},
         disks: [],
         resources: { cpus: 2, memoryMiB: 1024 },
-        needsMountTooling: false,
+        repos: [],
+        egress: [],
       },
     ])
 
@@ -1574,36 +1575,49 @@ agent sre_assistant {
     ])
   })
 
-  test('an agent binding adds mount tooling only when the computer has no disks', () => {
+  test('an agent binding does not change the recipe of its computer', () => {
     const source = `
-disk kb {}
-
-computer spare {}
-
 computer box {}
-
-computer mounted {
-  disks: [kb]
-}
 
 agent first {
   provider: openrouter
   model: "gpt-4o"
   computer: box
 }
+`
 
-agent second {
-  label: "Second"
-  provider: openrouter
-  model: "gpt-4o"
-  computer: box
+    const { definition, parseError } = buildDeploymentDefinitionPayload(parse(source).ast)
+    expect(parseError).toBeNull()
+    const parsed = parseDeploymentDefinition(definition)
+    expect(parsed.success).toBe(true)
+
+    if (!parsed.success) {
+      return
+    }
+
+    const box = parsed.data.computerBlocks?.[0]
+    expect(box?.recipeHash).toBe(compileComputerRecipe({ name: 'box' }).recipeHash)
+    expect(box && 'needsMountTooling' in box).toBe(false)
+  })
+
+  test('lowers repos, egress, idle and keep with their defaults', () => {
+    const source = `
+computer site_desk {
+  label: "Website desk"
+  resources: { cpus: 1, memoryMiB: 2048 }
+  repos: [
+    self,
+    { repo: "granby-site", access: change, title: "Seasonal rate update" },
+    { repo: "report-scripts", path: "tools/reports", ref: "main", depth: full, submodules: true, lfs: true },
+    { repo: "pinned", ref: "0123456789abcdef0123456789abcdef01234567" },
+    { repo: "tracked", ref: head }
+  ]
+  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  idle: "15m"
+  keep: "7d"
 }
 
-agent mounter {
-  provider: openrouter
-  model: "gpt-4o"
-  computer: mounted
-}
+computer bare {}
 `
 
     const { definition, parseError } = buildDeploymentDefinitionPayload(parse(source).ast)
@@ -1619,42 +1633,49 @@ agent mounter {
       (parsed.data.computerBlocks ?? []).map((computer) => [computer.name, computer]),
     )
 
-    const spare = byName.get('spare')
-    const box = byName.get('box')
-    const mounted = byName.get('mounted')
-    expect(spare?.needsMountTooling).toBe(false)
-    expect(box?.needsMountTooling).toBe(true)
-    expect(box?.disks).toEqual([])
-    expect(mounted?.needsMountTooling).toBe(true)
+    expect(byName.get('site_desk')).toMatchObject({
+      repos: [
+        { repo: { kind: 'self' }, access: 'read', depth: 'shallow', submodules: false, lfs: false },
+        {
+          repo: { kind: 'named', name: 'granby-site' },
+          access: 'change',
+          title: 'Seasonal rate update',
+          depth: 'shallow',
+          submodules: false,
+          lfs: false,
+        },
+        {
+          repo: { kind: 'named', name: 'report-scripts' },
+          path: 'tools/reports',
+          ref: { kind: 'branch', name: 'main' },
+          access: 'read',
+          depth: 'full',
+          submodules: true,
+          lfs: true,
+        },
+        {
+          repo: { kind: 'named', name: 'pinned' },
+          ref: { kind: 'commit', sha: '0123456789abcdef0123456789abcdef01234567' },
+        },
+        { repo: { kind: 'named', name: 'tracked' }, ref: { kind: 'head' } },
+      ],
+      egress: ['registry.npmjs.org', '*.githubusercontent.com'],
+      idleSeconds: 900,
+      keepSeconds: 604_800,
+    })
 
-    const oneAgent = buildDeploymentDefinitionPayload(
-      parse(`
-computer box {}
-agent first {
-  provider: openrouter
-  model: "gpt-4o"
-  computer: box
-}
-`).ast,
-    )
+    expect(byName.get('site_desk')?.repos[0]).not.toHaveProperty('ref')
+    expect(byName.get('site_desk')?.repos[0]).not.toHaveProperty('path')
+    expect(byName.get('bare')).toMatchObject({ repos: [], egress: [] })
+    expect(byName.get('bare')).not.toHaveProperty('idleSeconds')
+    expect(byName.get('bare')).not.toHaveProperty('keepSeconds')
 
-    const oneParsed = parseDeploymentDefinition(oneAgent.definition)
-    expect(oneParsed.success).toBe(true)
-
-    if (!oneParsed.success) {
-      return
-    }
-
-    expect(oneParsed.data.computerBlocks?.[0]?.recipeHash).toBe(box?.recipeHash)
-
-    expect(mounted?.recipeHash).toBe(
+    expect(byName.get('site_desk')?.recipeHash).toBe(
       compileComputerRecipe({
-        name: 'mounted',
-        disks: ['kb'],
+        name: 'site_desk',
+        resources: { cpus: 1, memoryMiB: 2048 },
       }).recipeHash,
     )
-
-    expect(box?.recipeHash).not.toBe(compileComputerRecipe({ name: 'box' }).recipeHash)
   })
 
   test('rejects duplicate mcp block names across files', () => {

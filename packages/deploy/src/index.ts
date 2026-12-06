@@ -53,8 +53,6 @@ export {
   COMPUTER_BASELINE_PACKAGES,
   COMPUTER_HARNESS_RESOURCE_DEFAULTS,
   COMPUTER_HARNESS_RUNTIME,
-  COMPUTER_MOUNT_KIT,
-  COMPUTER_MOUNT_PACKAGES,
   COMPUTER_RESOURCE_DEFAULTS,
   type CompiledComputer,
   type CompiledComputerHarness,
@@ -67,6 +65,7 @@ export {
   platformComputerSnapshotName,
   recipePackages,
 } from './computer/recipe'
+export { lowerComputerRepo, lowerComputerRuntime } from './computer/runtime'
 export { computeDefinitionHash } from './definition-hash'
 export { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint'
 export type { DeployBundleDirent, DeployBundleFs } from './fs'

@@ -3,11 +3,14 @@
  */
 
 import type { SourceRange } from '../ast'
+import { readDurationValue } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type {
   ComputerDecl,
+  ComputerEgressHost,
   ComputerHarnessDecl,
+  ComputerRepoDecl,
   ComputerResourcesDecl,
   ComputerSoftwarePin,
 } from './ast'
@@ -380,6 +383,371 @@ function parseHarness(d: ResourceParserDelegate, harnessKey: Token): ComputerHar
   }
 }
 
+/** Keys of a `repos:` entry written as an object. */
+export const COMPUTER_REPO_KEYS = [
+  'repo',
+  'path',
+  'ref',
+  'access',
+  'title',
+  'depth',
+  'submodules',
+  'lfs',
+] as const
+
+type ComputerRepoKey = (typeof COMPUTER_REPO_KEYS)[number]
+
+function isComputerRepoKey(value: string): value is ComputerRepoKey {
+  return COMPUTER_REPO_KEYS.some((key) => key === value)
+}
+
+/** Skip one value, leaving a closing bracket or brace for the caller. */
+function skipEntryValue(d: ResourceParserDelegate): void {
+  const t = d.peek()
+
+  if (!t || t.kind === 'rbrace' || t.kind === 'rbracket' || t.kind === 'comma') {
+    return
+  }
+
+  if (bareName(t) !== null) {
+    d.advance()
+    return
+  }
+
+  d.parseValue()
+}
+
+/** `self` or a quoted repository name, as an entry or as the value of `repo:`. */
+function parseRepoName(d: ResourceParserDelegate, at: Token): ComputerRepoDecl['repo'] | null {
+  const tok = d.peek()
+
+  if (tok?.kind === 'string' && typeof tok.value === 'string') {
+    d.advance()
+    return { value: { kind: 'named', name: tok.value }, range: tok.range }
+  }
+
+  const bare = bareName(tok)
+
+  if (bare === 'self' && tok) {
+    d.advance()
+    return { value: { kind: 'self' }, range: tok.range }
+  }
+
+  if (bare !== null && tok) {
+    d.advance()
+
+    d.error(
+      `repos: write the repository name in quotes ("${bare}"), or self for the repository this file is in`,
+      tok,
+    )
+
+    return null
+  }
+
+  d.error('repos: expected a quoted repository name or self', tok ?? at)
+  skipEntryValue(d)
+  return null
+}
+
+/** A quoted string value inside a `repos:` entry. */
+function parseRepoString(
+  d: ResourceParserDelegate,
+  key: string,
+): { value: string; range: SourceRange } | null {
+  const tok = d.peek()
+
+  if (tok?.kind === 'string' && typeof tok.value === 'string') {
+    d.advance()
+    return { value: tok.value, range: tok.range }
+  }
+
+  d.error(`repos: ${key} must be a quoted string`, tok)
+  skipEntryValue(d)
+  return null
+}
+
+/** A bare word value inside a `repos:` entry (`access: change`). */
+function parseRepoWord(
+  d: ResourceParserDelegate,
+  key: string,
+): { value: string; range: SourceRange } | null {
+  const tok = d.peek()
+  const bare = bareName(tok)
+
+  if (bare !== null && tok) {
+    d.advance()
+    return { value: bare, range: tok.range }
+  }
+
+  if (tok?.kind === 'string' && typeof tok.value === 'string') {
+    d.advance()
+    d.error(`repos: ${key} takes a bare word, not a quoted string; write ${key}: ${tok.value}`, tok)
+    return null
+  }
+
+  d.error(`repos: ${key} must be a bare word`, tok)
+  skipEntryValue(d)
+  return null
+}
+
+function parseRepoBoolean(
+  d: ResourceParserDelegate,
+  key: string,
+): { value: boolean; range: SourceRange } | null {
+  const tok = d.peek()
+
+  if (tok?.kind === 'boolean' && typeof tok.value === 'boolean') {
+    d.advance()
+    return { value: tok.value, range: tok.range }
+  }
+
+  d.error(`repos: ${key} must be true or false`, tok)
+  skipEntryValue(d)
+  return null
+}
+
+/** `ref: deployed`, `ref: head`, or a quoted branch or commit. */
+function parseRepoRef(d: ResourceParserDelegate): ComputerRepoDecl['ref'] | null {
+  const tok = d.peek()
+
+  if (tok?.kind === 'string' && typeof tok.value === 'string') {
+    d.advance()
+    return { value: { text: tok.value, bare: false }, range: tok.range }
+  }
+
+  const bare = bareName(tok)
+
+  if (bare !== null && tok) {
+    d.advance()
+    return { value: { text: bare, bare: true }, range: tok.range }
+  }
+
+  d.error('repos: ref must be deployed, head, or a quoted branch or commit', tok)
+  skipEntryValue(d)
+  return null
+}
+
+function parseRepoObject(d: ResourceParserDelegate, open: Token): ComputerRepoDecl | null {
+  d.advance()
+
+  const seen = new Set<ComputerRepoKey>()
+  let repo: ComputerRepoDecl['repo'] | null = null
+  const entry: Omit<ComputerRepoDecl, 'repo' | 'short' | 'range'> = {}
+  let valid = true
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace' || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const key = d.parsePropertyKey()
+
+    if (!key) {
+      d.error('repos: expected a key such as repo, path or access', t)
+      d.advance()
+      valid = false
+      continue
+    }
+
+    if (!d.expect('colon')) {
+      d.error(`repos: expected : after ${key}`, d.peek())
+      valid = false
+      continue
+    }
+
+    if (!isComputerRepoKey(key)) {
+      d.error(
+        `Unknown repos property "${key}"; expected one of ${COMPUTER_REPO_KEYS.join(', ')}`,
+        t,
+      )
+
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    if (seen.has(key)) {
+      d.error(`repos: "${key}" is written twice in one entry`, t)
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    seen.add(key)
+
+    switch (key) {
+      case 'repo': {
+        repo = parseRepoName(d, t)
+        break
+      }
+
+      case 'path':
+
+      case 'title': {
+        const value = parseRepoString(d, key)
+
+        if (value) {
+          entry[key] = value
+        }
+
+        break
+      }
+
+      case 'access':
+
+      case 'depth': {
+        const value = parseRepoWord(d, key)
+
+        if (value) {
+          entry[key] = value
+        }
+
+        break
+      }
+
+      case 'submodules':
+
+      case 'lfs': {
+        const value = parseRepoBoolean(d, key)
+
+        if (value) {
+          entry[key] = value
+        }
+
+        break
+      }
+
+      case 'ref': {
+        const value = parseRepoRef(d)
+
+        if (value) {
+          entry.ref = value
+        }
+
+        break
+      }
+    }
+  }
+
+  const close = d.expect('rbrace')
+
+  if (!close) {
+    d.error('repos: expected } to close the entry', d.peek())
+    return null
+  }
+
+  if (!seen.has('repo')) {
+    d.error('repos: an entry needs repo, a quoted repository name or self', open)
+    return null
+  }
+
+  if (!repo || !valid) {
+    return null
+  }
+
+  return { repo, short: false, ...entry, range: rangeFromTokens(open, close) }
+}
+
+function parseRepoList(d: ResourceParserDelegate, key: Token): ComputerRepoDecl[] | null {
+  if (!d.expect('lbracket')) {
+    d.error('repos: expected [', d.peek() ?? key)
+    skipEntryValue(d)
+    return null
+  }
+
+  const repos: ComputerRepoDecl[] = []
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (t.kind === 'lbrace') {
+      const entry = parseRepoObject(d, t)
+
+      if (entry) {
+        repos.push(entry)
+      }
+
+      continue
+    }
+
+    const before = t
+    const repo = parseRepoName(d, t)
+
+    if (repo) {
+      repos.push({ repo, short: true, range: repo.range })
+    } else if (d.peek() === before) {
+      d.advance()
+    }
+  }
+
+  if (!d.expect('rbracket')) {
+    d.error('Expected ] after repos list', d.peek())
+    return null
+  }
+
+  return repos
+}
+
+function parseEgressList(d: ResourceParserDelegate, key: Token): ComputerEgressHost[] | null {
+  if (!d.expect('lbracket')) {
+    d.error('egress: expected [ "host", ... ]', d.peek() ?? key)
+    skipEntryValue(d)
+    return null
+  }
+
+  const hosts: ComputerEgressHost[] = []
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (t.kind === 'string' && typeof t.value === 'string') {
+      d.advance()
+      hosts.push({ host: t.value, range: t.range })
+      continue
+    }
+
+    d.error('egress: each host must be a quoted string, such as "api.example.com"', t)
+    const before = d.peek()
+    skipEntryValue(d)
+
+    if (d.peek() === before) {
+      d.advance()
+    }
+  }
+
+  if (!d.expect('rbracket')) {
+    d.error('Expected ] after egress list', d.peek())
+    return null
+  }
+
+  return hosts
+}
+
 export function parseComputerBlock(
   d: ResourceParserDelegate,
   docComment: string | undefined,
@@ -412,6 +780,18 @@ export function parseComputerBlock(
   let resources: ComputerResourcesDecl | undefined
   let harness: ComputerHarnessDecl | undefined
   let harnessSeen = false
+
+  const lifecycle: Pick<
+    ComputerDecl,
+    | 'repos'
+    | 'reposKeyRange'
+    | 'egress'
+    | 'egressKeyRange'
+    | 'idle'
+    | 'idleKeyRange'
+    | 'keep'
+    | 'keepKeyRange'
+  > = {}
 
   while (!d.eof()) {
     const t = d.peek()
@@ -510,6 +890,56 @@ export function parseComputerBlock(
       continue
     }
 
+    if (key === 'repos') {
+      if (lifecycle.reposKeyRange) {
+        d.error(`Computer "${String(nameTok.value)}" writes repos: twice`, t)
+      }
+
+      lifecycle.reposKeyRange = t.range
+      const parsed = parseRepoList(d, t)
+
+      if (parsed) {
+        lifecycle.repos = parsed
+      }
+
+      continue
+    }
+
+    if (key === 'egress') {
+      if (lifecycle.egressKeyRange) {
+        d.error(`Computer "${String(nameTok.value)}" writes egress: twice`, t)
+      }
+
+      lifecycle.egressKeyRange = t.range
+      const parsed = parseEgressList(d, t)
+
+      if (parsed) {
+        lifecycle.egress = parsed
+      }
+
+      continue
+    }
+
+    if (key === 'idle' || key === 'keep') {
+      const parsed = readDurationValue(d, `Computer "${String(nameTok.value)}" ${key}`)
+
+      if (key === 'idle') {
+        lifecycle.idleKeyRange = t.range
+
+        if (parsed) {
+          lifecycle.idle = parsed
+        }
+      } else {
+        lifecycle.keepKeyRange = t.range
+
+        if (parsed) {
+          lifecycle.keep = parsed
+        }
+      }
+
+      continue
+    }
+
     d.error(`Unknown computer property "${key}"`, t)
     d.parseValue()
   }
@@ -525,6 +955,7 @@ export function parseComputerBlock(
     disksRanges,
     resources,
     harness,
+    ...lifecycle,
     docComment,
     range: rangeFromTokens(start, end ?? nameTok),
   }

@@ -17,6 +17,7 @@ import {
   triggerTypeSchema,
   workflowNodeConfigSchema,
 } from './schemas'
+import { STREAM_MAX_RETENTION_SECONDS, streamFilterSchema } from './stream-query'
 
 const uuidLike = z.uuid()
 
@@ -159,10 +160,19 @@ export const deploymentDefinitionAgentBlockSchema = z.object({
   skills: z.array(deploymentDefinitionSkillRefOrBlockNameSchema).optional(),
   /** MCP block handles bound to server URLs and credentials in Cloud. */
   mcp: z.array(z.string()).optional(),
-  /** Top-level `computer` block whose guest runs this agent's workspace tools. Exclusive with `disks` and `sandbox`. */
+  /**
+   * Top-level `computer` block the agent runs on: one machine for its run,
+   * with shell and file tools. Exclusive with `sandbox`.
+   */
   computer: z.string().optional(),
-  /** Top-level shared `disk` block names mounted into this agent's sandbox. */
+  /**
+   * Shared `disk` block names the agent's file tools reach. With `computer`,
+   * they are mounted on that machine beside the computer's own disks; with
+   * neither `computer` nor `sandbox`, the agent reads and writes them with no
+   * machine; with `sandbox`, they are mounted into the sandbox.
+   */
   disks: z.array(z.string()).optional(),
+  /** Deprecated: the language warns on `sandbox:` and points at `computer`. */
   sandbox: deploymentDefinitionAgentSandboxSchema.optional(),
   wallet: deploymentDefinitionAgentWalletSchema.optional(),
   /** Context-engine overrides; absent means the managed defaults apply. */
@@ -516,6 +526,48 @@ export const deploymentDefinitionComputerHarnessSchema = z.object({
   runtime: z.string(),
 })
 
+/**
+ * Which commit of a repository a computer checks out. Absent on an entry: the
+ * host's default, `deployed` for a repository the deployment pins and `head`
+ * otherwise.
+ */
+export const deploymentDefinitionComputerRepoRefSchema = z.discriminatedUnion('kind', [
+  /** The commit this deployment runs. */
+  z.object({ kind: z.literal('deployed') }),
+  /** The tip of the repository's deploying branch when the step starts. */
+  z.object({ kind: z.literal('head') }),
+  /** The tip of a named branch when the step starts. */
+  z.object({ kind: z.literal('branch'), name: z.string().min(1) }),
+  /** A full commit id: 40 or 64 lowercase hex characters. */
+  z.object({ kind: z.literal('commit'), sha: z.string().regex(/^([0-9a-f]{40}|[0-9a-f]{64})$/) }),
+])
+
+/** One `repos:` entry: a working copy of a repository the computer starts each step with. */
+export const deploymentDefinitionComputerRepoSchema = z.object({
+  /**
+   * The repository: `self` for the one this file is in, or a repository the
+   * business has, by name. The host resolves the name.
+   */
+  repo: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('self') }),
+    z.object({ kind: z.literal('named'), name: z.string().min(1) }),
+  ]),
+  /**
+   * Where the working copy sits, relative to the computer's working folder.
+   * Absent: `repos/<repository name>`.
+   */
+  path: z.string().min(1).optional(),
+  ref: deploymentDefinitionComputerRepoRefSchema.optional(),
+  /** `change`: what a step changes becomes a change for a person to ship. */
+  access: z.enum(['read', 'change']),
+  /** Title of the change a step proposes. Only with `access: change`. */
+  title: z.string().min(1).optional(),
+  /** `full` fetches the whole history; `shallow` only the commit checked out. */
+  depth: z.enum(['shallow', 'full']),
+  submodules: z.boolean(),
+  lfs: z.boolean(),
+})
+
 export const deploymentDefinitionComputerBlockSchema = z.object({
   id: uuidLike,
   name: z.string(),
@@ -529,7 +581,25 @@ export const deploymentDefinitionComputerBlockSchema = z.object({
     memoryMiB: z.number(),
     diskGiB: z.number().optional(),
   }),
-  needsMountTooling: z.boolean(),
+  /**
+   * Working copies each step starts with, in the order written. Empty: none.
+   * A definition stored before the key existed reads as empty.
+   */
+  repos: z.array(deploymentDefinitionComputerRepoSchema).default([]),
+  /**
+   * Hosts the machine may reach: exact lowercase domain names, or `*.` and a
+   * domain for any subdomain of it. Empty: no outside host. A definition
+   * stored before the key existed reads as empty.
+   */
+  egress: z.array(z.string()).default([]),
+  /** From `idle:`: how long a machine may sit with no step running before it stops. */
+  idleSeconds: z.number().int().positive().optional(),
+  /**
+   * From `keep:`: the computer keeps one machine for the business, stopped
+   * between steps, and deletes it after this long unused. Absent: one machine
+   * per run.
+   */
+  keepSeconds: z.number().int().positive().optional(),
   /**
    * The `harness: { type, provider }` block plus the base-image runtime the
    * recipe was compiled for. Absent on computers without a harness. Names are
@@ -586,6 +656,12 @@ export const deploymentDefinitionStreamSchema = z.object({
   label: z.string(),
   description: z.string().optional(),
   enabled: z.boolean().optional(),
+  /**
+   * How long each record is kept, from `retention:`. Absent: the runtime's
+   * default, `STREAM_DEFAULT_RETENTION_SECONDS`. At most
+   * `STREAM_MAX_RETENTION_SECONDS`.
+   */
+  retentionSeconds: z.number().int().positive().max(STREAM_MAX_RETENTION_SECONDS).optional(),
   workflowName: z.string(),
   /** Active writer version (must exist as key in versions). */
   version: z.string(),
@@ -771,16 +847,31 @@ export const deploymentDefinitionTriggerSchema = z
     id: uuidLike,
     name: z.string(),
     resourceType: triggerTypeSchema,
+    /** The form, webhook, schedule or stream block that fires the trigger. */
     resourceId: uuidLike,
     workflowId: uuidLike.optional(),
     goalId: uuidLike.optional(),
     enabled: z.boolean().optional(),
+    /**
+     * Stream triggers only: which records fire it. An object is a filter
+     * written as a literal; a string is `@ts` code that returns one for each
+     * record. Absent: every record fires it.
+     */
+    filter: z.union([z.string(), streamFilterSchema]).optional(),
   })
   .superRefine((trigger, ctx) => {
     if ((trigger.workflowId === undefined) === (trigger.goalId === undefined)) {
       ctx.addIssue({
         code: 'custom',
         message: 'Trigger must set exactly one of workflowId or goalId',
+      })
+    }
+
+    if (trigger.filter !== undefined && trigger.resourceType !== 'stream') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filter'],
+        message: 'Only a stream trigger takes a filter',
       })
     }
   })
@@ -1197,6 +1288,12 @@ export type DeploymentDefinitionPolicy = z.infer<typeof deploymentDefinitionPoli
 export type DeploymentDefinitionPolicyGrant = z.infer<typeof deploymentDefinitionPolicyGrantSchema>
 export type DeploymentDefinitionComputerBlock = z.infer<
   typeof deploymentDefinitionComputerBlockSchema
+>
+export type DeploymentDefinitionComputerRepo = z.infer<
+  typeof deploymentDefinitionComputerRepoSchema
+>
+export type DeploymentDefinitionComputerRepoRef = z.infer<
+  typeof deploymentDefinitionComputerRepoRefSchema
 >
 export type DeploymentDefinitionOperationBlock = z.infer<
   typeof deploymentDefinitionOperationBlockSchema

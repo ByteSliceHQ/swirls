@@ -10,7 +10,6 @@ import {
   COMPUTER_GUEST_IMAGE,
   COMPUTER_HARNESS_RESOURCE_DEFAULTS,
   COMPUTER_HARNESS_RUNTIME,
-  COMPUTER_MOUNT_KIT,
   COMPUTER_RESOURCE_DEFAULTS,
   COMPUTER_SYSTEMS,
   compileComputerRecipe,
@@ -31,7 +30,6 @@ describe('compileComputerRecipe', () => {
       memoryMiB: COMPUTER_RESOURCE_DEFAULTS.memoryMiB,
     })
 
-    expect(compiled.needsMountTooling).toBe(false)
     expect(compiled.software).toEqual({})
     expect(floxManifestToml(compiled)).toContain('"bash".pkg-path = "bash"')
     expect(floxManifestToml(compiled)).not.toContain('"fuse".pkg-path')
@@ -49,13 +47,12 @@ describe('compileComputerRecipe', () => {
       resources: { cpus: 4, memoryMiB: 2048, diskGiB: 8 },
     })
 
-    expect(compiled.needsMountTooling).toBe(true)
     expect(compiled.resources.diskGiB).toBe(8)
     const manifest = floxManifestToml(compiled)
     expect(manifest).toContain('"gh".version = "2.63.2"')
     expect(manifest).toContain('"gh".pkg-group = "gh"')
     expect(manifest).toContain('"bash".version = "5.2.37"')
-    expect(manifest).toContain('"fuse".pkg-group = "fuse"')
+    expect(manifest).not.toContain('"fuse".pkg-path')
     expect(manifest.match(/"bash"\.pkg-path/g)).toHaveLength(1)
   })
 
@@ -98,7 +95,7 @@ describe('compileComputerRecipe', () => {
     expect(a.recipeHash).not.toBe(c.recipeHash)
   })
 
-  test('disks and omitted diskGiB change the recipe', () => {
+  test('omitted diskGiB changes the recipe; disks do not', () => {
     const plain = compileComputerRecipe({ name: 'box' })
     const mounted = compileComputerRecipe({ name: 'box', disks: ['kb'] })
 
@@ -107,112 +104,18 @@ describe('compileComputerRecipe', () => {
       resources: { diskGiB: 10 },
     })
 
-    expect(plain.recipeHash).not.toBe(mounted.recipeHash)
+    expect(plain.recipeHash).toBe(mounted.recipeHash)
+    expect(mounted.disks).toEqual(['kb'])
     expect(plain.recipeHash).not.toBe(sized.recipeHash)
   })
 
-  test('an agent binding adds mount packages only when disks are empty', () => {
-    const plain = compileComputerRecipe({ name: 'box' })
-    const bound = compileComputerRecipe({ name: 'box', boundByAgent: true })
-
-    const boundAgain = compileComputerRecipe({
-      name: 'box',
-      boundByAgent: true,
-    })
-
+  test('disks add no mount packages: the machine mounts them itself', () => {
     const mounted = compileComputerRecipe({ name: 'box', disks: ['kb'] })
+    const manifest = floxManifestToml(mounted)
 
-    const mountedBound = compileComputerRecipe({
-      name: 'box',
-      disks: ['kb'],
-      boundByAgent: true,
-    })
-
-    expect(plain.needsMountTooling).toBe(false)
-    expect(bound.needsMountTooling).toBe(true)
-    expect(bound.recipeHash).not.toBe(plain.recipeHash)
-    expect(bound.recipeHash).toBe(boundAgain.recipeHash)
-    expect(mounted.needsMountTooling).toBe(true)
-    expect(mounted.recipeHash).toBe(mountedBound.recipeHash)
-
-    expect(compileComputerRecipe({ name: 'box', boundByAgent: false }).recipeHash).toBe(
-      plain.recipeHash,
-    )
-
-    const hashOf = (compiled: ReturnType<typeof compileComputerRecipe>) =>
-      sha256Hex(
-        JSON.stringify({
-          kit: COMPUTER_BASELINE_KIT,
-          guest: COMPUTER_GUEST_IMAGE,
-          ...(compiled.needsMountTooling ? { mountKit: COMPUTER_MOUNT_KIT } : {}),
-          systems: COMPUTER_SYSTEMS,
-          packages: recipePackages(compiled.software, compiled.needsMountTooling),
-          resources: {
-            cpus: compiled.resources.cpus,
-            memoryMiB: compiled.resources.memoryMiB,
-            diskGiB: compiled.resources.diskGiB ?? null,
-          },
-        }),
-      )
-
-    expect(bound.recipeHash).toBe(hashOf(bound))
-
-    expect(bound.recipeHash).not.toBe(
-      sha256Hex(
-        JSON.stringify({
-          kit: COMPUTER_BASELINE_KIT,
-          guest: COMPUTER_GUEST_IMAGE,
-          systems: COMPUTER_SYSTEMS,
-          packages: recipePackages(bound.software, bound.needsMountTooling),
-          boundByAgent: true,
-          resources: {
-            cpus: bound.resources.cpus,
-            memoryMiB: bound.resources.memoryMiB,
-            diskGiB: null,
-          },
-        }),
-      ),
-    )
-
-    expect(floxManifestToml(bound)).toContain('"fuse".pkg-path = "fuse"')
-    expect(floxManifestToml(bound)).toContain('"sudo".pkg-path = "sudo"')
-    expect(floxManifestToml(plain)).not.toContain('"fuse".pkg-path')
-    expect(floxManifestToml(mounted)).toBe(floxManifestToml(mountedBound))
-  })
-
-  test('mount kit re-bakes only computers that vendor mount tooling', () => {
-    const plain = compileComputerRecipe({ name: 'box' })
-    const bound = compileComputerRecipe({ name: 'box', boundByAgent: true })
-
-    const payload = (compiled: ReturnType<typeof compileComputerRecipe>) => ({
-      kit: COMPUTER_BASELINE_KIT,
-      guest: COMPUTER_GUEST_IMAGE,
-      systems: COMPUTER_SYSTEMS,
-      packages: recipePackages(compiled.software, compiled.needsMountTooling),
-      resources: {
-        cpus: compiled.resources.cpus,
-        memoryMiB: compiled.resources.memoryMiB,
-        diskGiB: compiled.resources.diskGiB ?? null,
-      },
-    })
-
-    expect(plain.recipeHash).toBe(sha256Hex(JSON.stringify(payload(plain))))
-    expect(plain.needsMountTooling).toBe(false)
-
-    expect(bound.recipeHash).toBe(
-      sha256Hex(
-        JSON.stringify({
-          kit: COMPUTER_BASELINE_KIT,
-          guest: COMPUTER_GUEST_IMAGE,
-          mountKit: COMPUTER_MOUNT_KIT,
-          systems: COMPUTER_SYSTEMS,
-          packages: recipePackages(bound.software, true),
-          resources: payload(bound).resources,
-        }),
-      ),
-    )
-
-    expect(bound.recipeHash).not.toBe(sha256Hex(JSON.stringify(payload(bound))))
+    expect(manifest).not.toContain('"fuse".pkg-path')
+    expect(manifest).not.toContain('"sudo".pkg-path')
+    expect(Object.keys(mounted)).not.toContain('needsMountTooling')
   })
 
   test('target systems are part of the recipe hash', () => {
@@ -222,7 +125,7 @@ describe('compileComputerRecipe', () => {
       kit: COMPUTER_BASELINE_KIT,
       guest: COMPUTER_GUEST_IMAGE,
       systems: COMPUTER_SYSTEMS,
-      packages: recipePackages(compiled.software, compiled.needsMountTooling),
+      packages: recipePackages(compiled.software),
       resources: {
         cpus: compiled.resources.cpus,
         memoryMiB: compiled.resources.memoryMiB,
@@ -273,9 +176,8 @@ describe('compileComputerRecipe', () => {
 
 describe('compileComputerRecipe with a harness', () => {
   // Pinned so a baseline change re-bakes every computer only on purpose.
-  // Baseline kit v2 and `cacert` are that change. The disk computer's pin
-  // includes the mount-tooling kit version, which hashes only when mount
-  // tooling is baked. Mount kit v3 vendors Archil client 0.10.6.
+  // Baseline kit v2 and `cacert` are that change. A disk adds nothing to the
+  // recipe, since the machine mounts disks itself.
   test('a computer without a harness hashes exactly as before', () => {
     expect(compileComputerRecipe({ name: 'pr_bot' }).recipeHash).toBe(
       '04898e09eb6da7f4fbfcec1817c067ef78ad01b63ee25e432cba60b00728e8ef',
@@ -293,7 +195,7 @@ describe('compileComputerRecipe with a harness', () => {
     })
 
     expect(representative.recipeHash).toBe(
-      '1ee99130a1d5e61ad90efef9e16b60b1733971e79c5a4ef2691fed5ece4d353b',
+      'd7281f186b4001b7541b691d66f90a0603aa6ddb5161a3c933226ead1e82be30',
     )
 
     expect(representative.harness).toBeUndefined()
@@ -319,7 +221,6 @@ describe('compileComputerRecipe with a harness', () => {
 
     expect(compiled.resources.memoryMiB).toBe(4096)
     expect(compiled.resources.cpus).toBe(2)
-    expect(compiled.needsMountTooling).toBe(false)
   })
 
   test('author resources win over the harness default', () => {
@@ -355,7 +256,7 @@ describe('compileComputerRecipe with a harness', () => {
       kit: COMPUTER_BASELINE_KIT,
       guest: COMPUTER_GUEST_IMAGE,
       systems: COMPUTER_SYSTEMS,
-      packages: recipePackages(codex.software, codex.needsMountTooling),
+      packages: recipePackages(codex.software),
       resources: { cpus: 2, memoryMiB: 4096, diskGiB: null },
       harness: {
         type: 'coding',
@@ -383,7 +284,6 @@ describe('compileComputerRecipe with a harness', () => {
     })
 
     const manifest = floxManifestToml(compiled)
-    expect(compiled.needsMountTooling).toBe(false)
     expect(manifest).not.toContain('"sudo".pkg-path')
     expect(manifest).not.toContain('"fuse".pkg-path')
   })
@@ -464,7 +364,7 @@ describe('baseline CA certificates', () => {
     expect(manifest).not.toContain('CURL_CA_BUNDLE')
     expect(COMPUTER_CA_BUNDLE_PATH).toBe('/etc/ssl/certs/ca-bundle.crt')
 
-    const packages = recipePackages(compiled.software, false)
+    const packages = recipePackages(compiled.software)
     expect(packages).toContainEqual({ name: 'cacert', version: null })
 
     const hashInput = {
@@ -505,9 +405,9 @@ describe('baseline CA certificates', () => {
 
     expect(parsed.install.cacert?.version).toBe('3.114')
 
-    expect(recipePackages(compiled.software, false).filter((pkg) => pkg.name === 'cacert')).toEqual(
-      [{ name: 'cacert', version: '3.114' }],
-    )
+    expect(recipePackages(compiled.software).filter((pkg) => pkg.name === 'cacert')).toEqual([
+      { name: 'cacert', version: '3.114' },
+    ])
   })
 })
 
@@ -533,7 +433,7 @@ describe('floxManifestToml with a harness', () => {
     const representativeManifest = floxManifestToml(representative)
 
     expect(sha(representativeManifest)).toBe(
-      '337425f53cd1514f249b5012562b6c64c06aadb2fa52becaa12e15c7294d10b4',
+      '4c3a7c4ad6d45f74fee4e2af620c81f422475abcd2db2d0ab73a6b0e31567e6a',
     )
 
     expect(representativeManifest).not.toContain('priority')
@@ -631,12 +531,12 @@ describe('floxManifestToml with a harness', () => {
       harness: { type: 'coding', provider: 'pi' },
     })
 
-    expect(recipePackages(compiled.software, false)).toEqual(
+    expect(recipePackages(compiled.software)).toEqual(
       BASELINE_IDS.map((name) => ({ name, version: null })),
     )
 
-    expect(
-      recipePackages(compiled.software, false, compiled.harness).map((pkg) => pkg.name),
-    ).toContain('nodejs')
+    expect(recipePackages(compiled.software, compiled.harness).map((pkg) => pkg.name)).toContain(
+      'nodejs',
+    )
   })
 })

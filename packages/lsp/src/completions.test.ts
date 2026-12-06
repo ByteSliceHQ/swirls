@@ -238,7 +238,7 @@ describe('getCompletions', () => {
     const computer = agentItems.find((item) => item.label === 'computer')
 
     expect(computer?.detail).toBe(
-      "Named computer whose guest runs this agent's workspace tools. Cannot be combined with sandbox or disks.",
+      'Named computer the agent runs on, with shell and file tools. Cannot be combined with sandbox.',
     )
 
     const profileDoc = createDoc('agent worker {\n  profile oncall {\n    \n  }\n}\n')
@@ -311,5 +311,55 @@ describe('computer harness completions', () => {
     const labels = getCompletions(doc, { line: 2, character: 10 }).map((item) => item.label)
     expect(labels).toContain('shell')
     expect(labels).not.toContain('coding')
+  })
+})
+
+describe('completions for the primitives keys', () => {
+  function createDoc(content: string) {
+    return TextDocument.create('file:///test.swirls', 'swirls', 1, content)
+  }
+
+  test('computer body offers repos, egress, idle and keep', () => {
+    const doc = createDoc('computer box {\n  \n}\n')
+    const items = getCompletions(doc, { line: 1, character: 2 })
+    const labels = items.map((item) => item.label)
+
+    expect(labels).toEqual(expect.arrayContaining(['repos', 'egress', 'idle', 'keep']))
+    expect(items.find((item) => item.label === 'keep')?.insertText).toBe('keep: "7d"')
+  })
+
+  test('stream block offers retention', () => {
+    const doc = createDoc('stream orders {\n  \n}\n')
+    const labels = getCompletions(doc, { line: 1, character: 2 }).map((item) => item.label)
+    expect(labels).toContain('retention')
+  })
+
+  test('stream node offers every query key', () => {
+    const doc = createDoc(
+      'workflow g {\n  label: "G"\n  node q {\n    type: stream\n    \n  }\n}\n',
+    )
+
+    const labels = getCompletions(doc, { line: 4, character: 4 }).map((item) => item.label)
+
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        'stream',
+        'version',
+        'filter',
+        'since',
+        'until',
+        'order',
+        'limit',
+        'after',
+        'group_by',
+        'measure',
+      ]),
+    )
+  })
+
+  test('trigger body offers stream: and filter', () => {
+    const doc = createDoc('trigger t {\n  \n}\n')
+    const labels = getCompletions(doc, { line: 1, character: 2 }).map((item) => item.label)
+    expect(labels).toEqual(expect.arrayContaining(['stream:', 'filter', 'enabled']))
   })
 })

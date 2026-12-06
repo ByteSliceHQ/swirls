@@ -380,6 +380,59 @@ const PROPERTY_KEYS: CompletionItem[] = [
   { label: 'schema', kind: CompletionItemKind.Property, detail: 'JSON Schema' },
   { label: 'type', kind: CompletionItemKind.Property, detail: 'Node type' },
   {
+    label: 'stream',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node: name of the stream block to read',
+  },
+  {
+    label: 'version',
+    kind: CompletionItemKind.Property,
+    detail: "Stream node: version of the records to read (default: the stream's current version)",
+  },
+  {
+    label: 'filter',
+    kind: CompletionItemKind.Property,
+    detail:
+      'Stream node: which records, as { field: { eq | ne | gt | gte | lt | lte | in | contains | exists: value } } with and, or, not; or @ts returning one',
+  },
+  {
+    label: 'since',
+    kind: CompletionItemKind.Property,
+    detail:
+      'Stream node: records written at or after an ISO time, or a duration back from now ("90d")',
+  },
+  {
+    label: 'until',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node: records written before an ISO time, or a duration back from now',
+  },
+  {
+    label: 'order',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node: newest (default), oldest, or { field: <path>, direction: asc | desc }',
+  },
+  {
+    label: 'limit',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node: records to return, 1,000 by default and 10,000 at most',
+  },
+  {
+    label: 'after',
+    kind: CompletionItemKind.Property,
+    detail: "Stream node: cursor from an earlier read's next",
+  },
+  {
+    label: 'group_by',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node summary: hour, day, week, month, or a field',
+  },
+  {
+    label: 'measure',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream node summary columns: { name: count | { sum | min | max | avg: <field> } }',
+    insertText: 'measure: { records: count }',
+  },
+  {
     label: 'operation',
     kind: CompletionItemKind.Property,
     detail: 'Node operation (e.g. bucket: download | upload; parallel: search | extract)',
@@ -581,7 +634,8 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'disks',
     kind: CompletionItemKind.Property,
-    detail: 'Shared disk block names [ a, b ] mounted into the agent sandbox',
+    detail:
+      "Shared disk block names [ a, b ] the agent's file tools reach: on its computer, or with no machine when it has none",
   },
   {
     label: 'mcp',
@@ -646,6 +700,11 @@ const TRIGGER_RESOURCE_PREFIXES: CompletionItem[] = [
     label: 'schedule:',
     kind: CompletionItemKind.Keyword,
     detail: 'Schedule trigger',
+  },
+  {
+    label: 'stream:',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Stream trigger: runs for each new record of a stream',
   },
 ]
 
@@ -730,10 +789,21 @@ const SCHEDULE_PROPERTIES: CompletionItem[] = pickProperties([
 const TRIGGER_PROPERTIES: CompletionItem[] = [
   ...pickProperties(['enabled']),
   ...TRIGGER_RESOURCE_PREFIXES,
+  {
+    label: 'filter',
+    kind: CompletionItemKind.Property,
+    detail: 'Stream triggers: which records fire it, as a filter object or @ts returning one',
+  },
 ]
 
 const STREAM_PROPERTIES: CompletionItem[] = [
   ...pickProperties(['label', 'description', 'enabled']),
+  {
+    label: 'retention',
+    kind: CompletionItemKind.Property,
+    detail: 'How long each record is kept, such as "90d" (default 90 days, at most 400)',
+    insertText: 'retention: "90d"',
+  },
   {
     label: 'version',
     kind: CompletionItemKind.Property,
@@ -1002,6 +1072,31 @@ const COMPUTER_BLOCK_PROPERTIES: CompletionItem[] = [
     detail: `Coding harness on the guest (${harnessProviders.map((entry) => entry.name).join(' | ')}); at most one`,
     insertText: 'harness: { type: coding, provider: codex }',
   },
+  {
+    label: 'repos',
+    kind: CompletionItemKind.Property,
+    detail:
+      'Working copies of repositories each step starts with: self, a quoted name, or { repo, path, ref, access, title, depth, submodules, lfs }',
+    insertText: 'repos: [self]',
+  },
+  {
+    label: 'egress',
+    kind: CompletionItemKind.Property,
+    detail: 'Hosts the machine may reach, exact or "*.example.com"; none when absent',
+    insertText: 'egress: ["api.example.com"]',
+  },
+  {
+    label: 'idle',
+    kind: CompletionItemKind.Property,
+    detail: 'How long a machine may sit with no step running before it stops, such as "15m"',
+    insertText: 'idle: "15m"',
+  },
+  {
+    label: 'keep',
+    kind: CompletionItemKind.Property,
+    detail: 'Keep one machine for the business, deleted after this long unused, such as "7d"',
+    insertText: 'keep: "7d"',
+  },
 ]
 
 const HARNESS_BLOCK_PROPERTIES: CompletionItem[] = [
@@ -1080,7 +1175,7 @@ const AGENT_BLOCK_PROPERTIES: CompletionItem[] = [
     label: 'computer',
     kind: CompletionItemKind.Property,
     detail:
-      "Named computer whose guest runs this agent's workspace tools. Cannot be combined with sandbox or disks.",
+      'Named computer the agent runs on, with shell and file tools. Cannot be combined with sandbox.',
   },
 ]
 
@@ -1187,7 +1282,18 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
   map: ['items', 'maxItems', 'subgraph', 'workflow', 'graph'],
   fanout: ['items', 'maxItems', 'concurrency', 'subgraph', 'workflow', 'graph'],
   while: ['input', 'condition', 'update', 'maxIterations', 'subgraph', 'workflow', 'graph'],
-  stream: ['stream', 'version', 'filter'],
+  stream: [
+    'stream',
+    'version',
+    'filter',
+    'since',
+    'until',
+    'order',
+    'limit',
+    'after',
+    'group_by',
+    'measure',
+  ],
   email: ['from', 'to', 'subject'],
   postgres: ['postgres', 'select', 'insert', 'update', 'delete', 'params', 'condition'],
   disk: ['disk', 'command', 'operation', 'path', 'file', 'overwrite'],

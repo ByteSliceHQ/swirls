@@ -24,7 +24,8 @@
     "./file-values": "./src/file-values.ts",
     "./goal": "./src/goal.ts",
     "./managed-database": "./src/managed-database.ts",
-    "./secrets/vendor-keys": "./src/secrets/vendor-keys.ts"
+    "./secrets/vendor-keys": "./src/secrets/vendor-keys.ts",
+    "./stream-query": "./src/stream-query.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -905,7 +905,7 @@ agent worker {
     expect(resolved.some((message) => message.includes('undefined computer'))).toBe(false)
   })
 
-  test('rejects sandbox and disks, including empty, when computer: is set', () => {
+  test('rejects sandbox, but not disks, when computer: is set', () => {
     const source = `
 ${secret}
 computer pr_bot {}
@@ -934,18 +934,13 @@ agent worker {
       diagnostic.message.includes('cannot set sandbox together'),
     )
 
-    const disks = found.find((diagnostic) =>
-      diagnostic.message.includes('cannot set disks together'),
-    )
-
     const profiles = found.filter((diagnostic) =>
       diagnostic.message.includes('cannot set sandbox: when the agent'),
     )
 
     expect(sandbox?.message).toBe('Agent "worker" cannot set sandbox together with computer:')
     expect(sandbox?.range).toEqual(agent?.sandbox?.range)
-    expect(disks?.message).toBe('Agent "worker" cannot set disks together with computer:')
-    expect(disks?.range).toEqual(agent?.disksRange)
+    expect(found.some((diagnostic) => diagnostic.message.includes('disks'))).toBe(false)
 
     expect(profiles.map((diagnostic) => diagnostic.message).sort()).toEqual([
       'Profile "oncall" of agent "worker" cannot set sandbox: when the agent sets computer:',
@@ -1014,7 +1009,7 @@ agent worker {
     expect(found[0]?.range).toEqual(ast.agent?.[0]?.profiles?.[0]?.computerRange)
   })
 
-  test('a legacy agent with sandbox, disks, and a profile sandbox stays clean', () => {
+  test('a legacy agent with sandbox, disks, and a profile sandbox only warns that sandbox is deprecated', () => {
     const found = diagnostics(`
 ${secret}
 disk kb {}
@@ -1039,7 +1034,16 @@ workflow g {
 }
 `)
 
-    expect(found).toEqual([])
+    expect(found.map((diagnostic) => [diagnostic.severity, diagnostic.message])).toEqual([
+      [
+        'warning',
+        'Agent "worker": sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead. On the computer, move cpus and memoryMiB to resources: { cpus: 1, memoryMiB: 512 }.',
+      ],
+      [
+        'warning',
+        'Agent "worker" profile "oncall": sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead. On the computer, autoStopMinutes becomes idle: "5m".',
+      ],
+    ])
   })
 
   test('computer: on a type: agent node is stored and not diagnosed', () => {

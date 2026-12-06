@@ -20,6 +20,7 @@ import type {
   SourceRange,
   SwirlsFile,
   TriggerDecl,
+  TriggerType,
   WebhookDecl,
   WorkflowDecl,
 } from './ast'
@@ -3159,9 +3160,17 @@ class Parser {
         break
       }
 
-      const key = this.parsePropertyKey()
+      // A quoted key holds what a bare name cannot, such as the dotted field
+      // path of a stream filter ("guest.email").
+      const quoted = t.kind === 'string' && typeof t.value === 'string' ? t.value : null
 
-      if (!key) {
+      if (quoted !== null) {
+        this.advance()
+      }
+
+      const key = quoted ?? this.parsePropertyKey()
+
+      if (key === null) {
         break
       }
 
@@ -3255,11 +3264,15 @@ class Parser {
 
     let resourceType: TriggerDecl['resourceType'] = 'form'
     let resourceName = ''
+    let resourceNameRange: SourceRange | undefined
     let workflowName = ''
+    let workflowNameRange: SourceRange | undefined
     let goalName: string | undefined
     let goalNameRange: SourceRange | undefined
     let targetKind: 'workflow' | 'goal' | undefined
     let enabled: boolean | undefined
+    let filter: ConfigValue | undefined
+    let bindingSeen = false
 
     while (!this.eof()) {
       const t = this.peek()
@@ -3268,82 +3281,95 @@ class Parser {
         break
       }
 
-      if (t.kind === 'block_comment') {
+      if (t.kind === 'block_comment' || t.kind === 'comma') {
         this.advance()
         continue
       }
 
-      if (t.kind === 'keyword' && t.value === 'enabled') {
+      const colon = this.tokens[this.index + 1]
+      const key = t.kind === 'identifier' || t.kind === 'keyword' ? String(t.value) : null
+
+      if (key === null || colon?.kind !== 'colon') {
+        this.error(
+          'Expected a trigger binding such as form:<name> -> <workflow>, or enabled: or filter:',
+          t,
+        )
+
         this.advance()
-        this.expect('colon')
+        continue
+      }
+
+      this.advance()
+      this.advance()
+
+      if (isTriggerType(key)) {
+        const binding = this.parseTriggerBinding(key)
+
+        if (bindingSeen) {
+          this.error(
+            `Trigger "${String(nameTok.value)}" has more than one source; write one per trigger`,
+            t,
+          )
+
+          continue
+        }
+
+        bindingSeen = true
+
+        if (binding) {
+          resourceType = key
+          resourceName = binding.resourceName
+          resourceNameRange = binding.resourceNameRange
+          workflowName = binding.workflowName
+          workflowNameRange = binding.workflowNameRange
+          goalName = binding.goalName
+          goalNameRange = binding.goalNameRange
+          targetKind = binding.targetKind
+        }
+
+        continue
+      }
+
+      if (key === 'enabled') {
+        const valueTok = this.peek()
         const v = this.parseValue()
 
         if (typeof v === 'boolean') {
           enabled = v
+        } else {
+          this.error('Trigger enabled must be true or false', valueTok)
         }
 
         continue
       }
 
-      if (
-        t.kind === 'identifier' ||
-        (t.kind === 'keyword' && ['form', 'webhook', 'schedule'].includes(t.value as string))
-      ) {
-        const first = t.value as string
-        const colon = this.tokens[this.index + 1]
+      if (key === 'filter') {
+        const valueTok = this.peek()
+        const value = valueTok ? this.parseConfigValue(valueTok) : undefined
 
-        if (colon?.kind === 'colon') {
-          this.advance()
-          this.advance()
+        if (value) {
+          filter = value
+        } else {
+          this.error('Trigger filter must be a filter object or an @ts block', valueTok)
 
-          const resNameTok = this.advance()
-          const arrow = this.expect('arrow')
-          const nextTok = this.advance()
-
-          if (
-            ['form', 'webhook', 'schedule'].includes(first) &&
-            resNameTok?.kind === 'identifier' &&
-            arrow
-          ) {
-            if (
-              nextTok?.kind === 'keyword' &&
-              (nextTok.value === 'goal' ||
-                nextTok.value === 'workflow' ||
-                nextTok.value === 'graph')
-            ) {
-              const targetTok = this.advance()
-
-              if (targetTok && (targetTok.kind === 'identifier' || targetTok.kind === 'keyword')) {
-                resourceType = first as TriggerDecl['resourceType']
-                resourceName = resNameTok.value as string
-
-                if (nextTok.value === 'goal') {
-                  targetKind = 'goal'
-                  goalName = String(targetTok.value)
-                  goalNameRange = { ...targetTok.range }
-                  workflowName = ''
-                } else {
-                  targetKind = 'workflow'
-                  workflowName = String(targetTok.value)
-                  goalName = undefined
-                  goalNameRange = undefined
-                }
-              }
-            } else if (nextTok?.kind === 'identifier') {
-              resourceType = first as TriggerDecl['resourceType']
-              resourceName = resNameTok.value as string
-              workflowName = nextTok.value as string
-              goalName = undefined
-              goalNameRange = undefined
-              targetKind = undefined
-            }
+          if (valueTok && valueTok.kind !== 'rbrace') {
+            this.advance()
           }
-
-          continue
         }
+
+        continue
       }
 
-      this.advance()
+      this.error(
+        `Unknown trigger property "${key}"; expected form:, webhook:, schedule: or stream: and a binding, enabled or filter`,
+        t,
+      )
+
+      const valueTok = this.peek()
+
+      if (valueTok && valueTok.kind !== 'rbrace' && !this.parseConfigValue(valueTok)) {
+        this.advance()
+      }
     }
 
     const end = this.expect('rbrace') ?? this.peek()
@@ -3352,15 +3378,99 @@ class Parser {
       name: nameTok.value as string,
       resourceType,
       resourceName,
+      ...(resourceNameRange ? { resourceNameRange } : {}),
       workflowName,
+      ...(workflowNameRange ? { workflowNameRange } : {}),
       goalName,
       goalNameRange,
       targetKind,
       docComment,
       enabled,
+      ...(filter ? { filter } : {}),
       range: rangeFromTokens(start, end ?? nameTok),
     }
   }
+
+  /**
+   * The rest of `<kind>: <name> -> [workflow|goal] <target>` after the colon.
+   * Reports a malformed binding and consumes only the tokens that belong to
+   * it, so the key after it still parses.
+   */
+  private parseTriggerBinding(kind: TriggerType): {
+    resourceName: string
+    resourceNameRange: SourceRange
+    workflowName: string
+    workflowNameRange?: SourceRange
+    goalName?: string
+    goalNameRange?: SourceRange
+    targetKind?: 'workflow' | 'goal'
+  } | null {
+    const resTok = this.peek()
+
+    if (!resTok || (resTok.kind !== 'identifier' && resTok.kind !== 'keyword')) {
+      this.error(`Expected a ${kind} name after "${kind}:"`, resTok)
+      return null
+    }
+
+    this.advance()
+
+    if (!this.expect('arrow')) {
+      this.error(`Expected -> after ${kind}:${String(resTok.value)}`, this.peek())
+      return null
+    }
+
+    const first = this.peek()
+    const second = this.tokens[this.index + 1]
+
+    const qualified =
+      first?.kind === 'keyword' &&
+      (first.value === 'goal' || first.value === 'workflow' || first.value === 'graph') &&
+      (second?.kind === 'identifier' || second?.kind === 'keyword')
+
+    if (qualified && second) {
+      this.advance()
+      this.advance()
+
+      if (first.value === 'goal') {
+        return {
+          resourceName: String(resTok.value),
+          resourceNameRange: { ...resTok.range },
+          workflowName: '',
+          goalName: String(second.value),
+          goalNameRange: { ...second.range },
+          targetKind: 'goal',
+        }
+      }
+
+      return {
+        resourceName: String(resTok.value),
+        resourceNameRange: { ...resTok.range },
+        workflowName: String(second.value),
+        workflowNameRange: { ...second.range },
+        targetKind: 'workflow',
+      }
+    }
+
+    if (first?.kind === 'identifier') {
+      this.advance()
+
+      return {
+        resourceName: String(resTok.value),
+        resourceNameRange: { ...resTok.range },
+        workflowName: String(first.value),
+        workflowNameRange: { ...first.range },
+      }
+    }
+
+    this.error('Expected a workflow or goal name after ->', first)
+    return null
+  }
+}
+
+const TRIGGER_TYPES: readonly TriggerType[] = ['form', 'webhook', 'schedule', 'stream']
+
+function isTriggerType(value: string): value is TriggerType {
+  return TRIGGER_TYPES.some((type) => type === value)
 }
 
 export function parse(source: string): ParseResult {

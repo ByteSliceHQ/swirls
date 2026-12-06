@@ -140,17 +140,25 @@ export interface AgentDecl {
   /** Other agent block names this agent may delegate to as subagents. */
   team?: string[]
   teamRanges?: SourceRange[]
-  /** Top-level shared `disk` block names mounted into this agent's sandbox. */
+  /**
+   * Top-level shared `disk` block names the agent's file tools reach: mounted
+   * on its computer with `computer:`, mounted into its sandbox with the
+   * deprecated `sandbox:`, and read and written with no machine otherwise.
+   */
   disks?: string[]
   disksRanges?: SourceRange[]
   /** Source range of the `disks:` list, including an empty `[]`. */
   disksRange?: SourceRange
-  /** Optional sandbox resource and lifecycle overrides. Cannot be combined with `computer:`. */
+  /**
+   * Deprecated sandbox resource and lifecycle overrides; the validator warns
+   * and names where each field goes on a `computer`. Cannot be combined with
+   * `computer:`.
+   */
   sandbox?: AgentSandboxDecl
   /**
    * Bare name of one top-level `computer` block whose guest runs this agent's
    * workspace tools. Empty string means the key was present without a usable
-   * name. Cannot be combined with `sandbox:` or `disks:`.
+   * name. Cannot be combined with `sandbox:`.
    */
   computer?: string
   /** Source range of the computer name (diagnostics and go-to-definition). */

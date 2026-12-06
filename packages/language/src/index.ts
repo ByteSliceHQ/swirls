@@ -45,7 +45,11 @@ export type {
   ChannelPlatform,
   ClaimCondition,
   ComputerDecl,
+  ComputerDurationDecl,
+  ComputerEgressHost,
   ComputerHarnessDecl,
+  ComputerRepoDecl,
+  ComputerRepoValue,
   ConfigValue,
   ConnectionDecl,
   ConnectionProvider,
@@ -95,6 +99,7 @@ export type {
   SourceRange,
   SqlBlock,
   StreamDecl,
+  StreamRetentionDecl,
   StreamVersionDecl,
   SwirlsFile,
   TriggerDecl,
@@ -109,6 +114,8 @@ export type {
 export { isReviewCodeField, REVIEW_CODE_FIELDS } from './ast'
 export { channelResponsePolicyToDeploymentPayload } from './channel/validator'
 export { SWIRLS_HARNESSES } from './computer/harness'
+export { COMPUTER_REPO_KEYS } from './computer/parser'
+export { classifyRepoRef, egressHostProblem } from './computer/validator'
 export { swirlsHost } from './hosts/swirls'
 export { validateConnectorBlocks } from './connector/validator'
 export { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
@@ -119,6 +126,15 @@ export {
   type DurationUnit,
   parseDurationSeconds,
 } from './duration'
+export {
+  lowerStreamGroupBy,
+  lowerStreamMeasure,
+  lowerStreamOrder,
+  lowerStreamTimeBound,
+  STREAM_NODE_KEYS,
+  streamTimeBoundFromLiteral,
+  validateStreamFilterValue,
+} from './stream/query'
 export { GOAL_BUILTIN_OPTIMIZE_METRICS } from './goal/ast'
 export { parseGoalBlock } from './goal/parser'
 export { validateGoalBlocks } from './goal/validator'
