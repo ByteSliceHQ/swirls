@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 
-import { parseDeploymentDefinition } from './deployment-definition'
+import {
+  deploymentDefinitionComputerBlockSchema,
+  parseDeploymentDefinition,
+} from './deployment-definition'
 
 const workflowId = '11111111-1111-4111-8111-111111111111'
 const agentNodeId = '22222222-2222-4222-8222-222222222222'
@@ -814,5 +817,24 @@ describe('parseDeploymentDefinition computer blocks', () => {
     })
 
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('computer blocks stored before repos and egress', () => {
+  test('read with empty repos and egress', () => {
+    const parsed = deploymentDefinitionComputerBlockSchema.parse({
+      id: '01a24c5f-733d-7c1f-994e-0e5c0e9f73ab',
+      name: 'box',
+      label: 'box',
+      software: {},
+      disks: [],
+      resources: { cpus: 2, memoryMiB: 1024 },
+      needsMountTooling: false,
+      recipeHash: 'a'.repeat(64),
+    })
+
+    expect(parsed.repos).toEqual([])
+    expect(parsed.egress).toEqual([])
+    expect(parsed).not.toHaveProperty('needsMountTooling')
   })
 })

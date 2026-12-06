@@ -581,13 +581,17 @@ export const deploymentDefinitionComputerBlockSchema = z.object({
     memoryMiB: z.number(),
     diskGiB: z.number().optional(),
   }),
-  /** Working copies each step starts with, in the order written. Empty: none. */
-  repos: z.array(deploymentDefinitionComputerRepoSchema),
+  /**
+   * Working copies each step starts with, in the order written. Empty: none.
+   * A definition stored before the key existed reads as empty.
+   */
+  repos: z.array(deploymentDefinitionComputerRepoSchema).default([]),
   /**
    * Hosts the machine may reach: exact lowercase domain names, or `*.` and a
-   * domain for any subdomain of it. Empty: no outside host.
+   * domain for any subdomain of it. Empty: no outside host. A definition
+   * stored before the key existed reads as empty.
    */
-  egress: z.array(z.string()),
+  egress: z.array(z.string()).default([]),
   /** From `idle:`: how long a machine may sit with no step running before it stops. */
   idleSeconds: z.number().int().positive().optional(),
   /**
