@@ -136,9 +136,9 @@ The validator checks what it can without knowing the business's repositories: a 
 | `disks:` alone           | File tools over those disks, with no machine                                                               |
 | `computer:`              | One machine for its run, with shell and file tools, and the computer's disks and repositories              |
 | `computer:` and `disks:` | The same machine, with the agent's disks mounted beside the computer's own (a disk on both gets a warning) |
-| `sandbox:`               | Deprecated: still lowered as before, with a warning. `computer:` and `sandbox:` together are refused       |
+| `sandbox:`               | An error: use `computer:`                                                                                  |
 
-`sandbox:`, on an agent or a profile, warns and says where each field goes: `cpus`, `memoryMiB` and `diskGiB` to the computer's `resources`, `autoStopMinutes` to `idle`, `autoDeleteMinutes` to `keep`; `autoArchiveMinutes` and `ephemeral` are dropped. A later release refuses it. A computer with `repos:` cannot be combined with a sandbox, since only a computer checks out repositories.
+`sandbox:`, on an agent or a profile, is an error that says where each field goes: `cpus`, `memoryMiB` and `diskGiB` to the computer's `resources`, `autoStopMinutes` to `idle`, `autoDeleteMinutes` to `keep`; `autoArchiveMinutes` and `ephemeral` are dropped.
 
 ## Streams
 

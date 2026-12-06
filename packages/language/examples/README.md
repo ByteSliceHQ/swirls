@@ -41,7 +41,7 @@
 |------|----------------|
 | **agent.swirls** | Top-level `agent { }` profiles with `secrets:`, nested `role { … }`, workflow-backed `tools: [ … ]`, and `type: agent` webhook demos sharing tool subgraphs.
 | **workflow-execute-agent-tool.swirls** | E2E target for `swirls workflow execute`: parent workflow → `type: agent` node → agent calls a single workflow-backed tool that performs a basic code transformation (string reversal). |
-| **sandbox-agent-write-poem.swirls** | E2E target for `swirls workflow execute`: parent workflow → `type: agent` node → agent uses the built-in sandbox `write` tool to save a poem as `poem_<unix>.txt` (topic from root input); successful runs persist to `store_poems` stream. |
+| **computer-agent-write-poem.swirls** | E2E target for `swirls workflow execute`: parent workflow → `type: agent` node → agent uses `write_file` on its computer to save a poem as `poem_<unix>.txt` (topic from root input); successful runs persist to `store_poems` stream. |
 | **chat-delegating.swirls** | Chat entry `agent` whose tool workflow wraps an `agent` node delegating to a second agent (multi-agent delegation). |
 
 ## Loops (`map` / `while`)
