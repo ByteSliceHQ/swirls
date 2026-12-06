@@ -46,21 +46,6 @@ export const COMPUTER_CA_ENV = {
 } as const
 
 /**
- * Added to the Flox recipe when `disks:` is non-empty or any agent in the
- * deployment binds this computer. The recipe hash covers the package set, so
- * the binding itself is not hashed.
- */
-export const COMPUTER_MOUNT_PACKAGES = ['fuse', 'sudo'] as const
-
-/**
- * Vendored mount tooling (Archil client and sudoers). Bump to re-bake those
- * snapshots. Hashed only when mount tooling is baked, so a shell-only
- * computer with no disks and no agent binding does not re-bake.
- * `COMPUTER_BASELINE_KIT` and `COMPUTER_GUEST_IMAGE` re-bake every computer.
- */
-export const COMPUTER_MOUNT_KIT = 'v3'
-
-/**
  * Bump when the baseline package set or the guest CA bundle changes so
  * existing snapshots re-bake. `v2` adds `cacert` and the TLS env.
  */
@@ -112,12 +97,6 @@ export type ComputerRecipeInput = {
     diskGiB?: number
   }
   harness?: ComputerHarnessInput
-  /**
-   * True when any agent in this deployment names the computer. A second agent
-   * does not change the baked packages, and neither does this flag when
-   * `disks:` is already non-empty.
-   */
-  boundByAgent?: boolean
 }
 
 export type CompiledComputerResources = {
@@ -134,7 +113,6 @@ export type CompiledComputer = {
   software: Record<string, string>
   disks: string[]
   resources: CompiledComputerResources
-  needsMountTooling: boolean
   /** Present only when the computer declares a `harness` block. */
   harness?: CompiledComputerHarness
   recipeHash: string
@@ -172,17 +150,14 @@ export function compileComputerRecipe(input: ComputerRecipeInput): CompiledCompu
     ...(input.resources?.diskGiB != null ? { diskGiB: input.resources.diskGiB } : {}),
   }
 
-  const needsMountTooling = disks.length > 0 || input.boundByAgent === true
-
   const recipeHash = sha256Hex(
     JSON.stringify({
       kit: COMPUTER_BASELINE_KIT,
       guest: COMPUTER_GUEST_IMAGE,
-      ...(needsMountTooling ? { mountKit: COMPUTER_MOUNT_KIT } : {}),
       systems: COMPUTER_SYSTEMS,
       // Harness runtime packages are left out: the provider and runtime below
       // already name them, and leaving them out keeps this input unchanged.
-      packages: recipePackages(software, needsMountTooling),
+      packages: recipePackages(software),
       resources: {
         cpus: resources.cpus,
         memoryMiB: resources.memoryMiB,
@@ -209,7 +184,6 @@ export function compileComputerRecipe(input: ComputerRecipeInput): CompiledCompu
     software,
     disks,
     resources,
-    needsMountTooling,
     ...(harness ? { harness } : {}),
     recipeHash,
   }
@@ -222,19 +196,12 @@ export function compileComputerRecipe(input: ComputerRecipeInput): CompiledCompu
  */
 export function recipePackages(
   software: Record<string, string>,
-  needsMountTooling: boolean,
   harness?: Pick<CompiledComputerHarness, 'provider'>,
 ): PackagePin[] {
   const packages = new Map<string, PackagePin>()
 
   for (const name of COMPUTER_BASELINE_PACKAGES) {
     packages.set(name, { name, version: null })
-  }
-
-  if (needsMountTooling) {
-    for (const name of COMPUTER_MOUNT_PACKAGES) {
-      packages.set(name, { name, version: null })
-    }
   }
 
   if (harness) {
@@ -309,11 +276,7 @@ export function floxManifestToml(computer: CompiledComputer): string {
     '[install]',
   ]
 
-  for (const pkg of recipePackages(
-    computer.software,
-    computer.needsMountTooling,
-    computer.harness,
-  )) {
+  for (const pkg of recipePackages(computer.software, computer.harness)) {
     const id = tomlString(pkg.name)
     lines.push(`${id}.pkg-path = ${id}`)
 

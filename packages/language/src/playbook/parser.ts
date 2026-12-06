@@ -100,7 +100,7 @@ function parseDurationLiteral(
 
   // Bare `2m` is invalid DSL (lexer splits number + ident); require quotes.
   d.error(
-    'Duration must be a quoted literal like "2m" (whole number followed by s, m, or h)',
+    'Duration must be a quoted literal like "2m" (whole number followed by s, m, h, or d)',
     peeked,
   )
 

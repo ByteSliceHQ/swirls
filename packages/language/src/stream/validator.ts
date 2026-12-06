@@ -4,8 +4,10 @@
  */
 
 import { resourceNameSchema } from '@swirls/definition/schemas'
+import { STREAM_MAX_RETENTION_SECONDS } from '@swirls/definition/stream-query'
 
 import type { ConfigValue, Diagnostic, SourceRange, SwirlsFile } from '../ast'
+import { DURATION_SYNTAX_HINT } from '../duration'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import type { StreamDecl, StreamVersionDecl } from './ast'
@@ -98,6 +100,37 @@ function validateStreamVersionEntry(stream: StreamDecl, decl: StreamVersionDecl)
   return out
 }
 
+const MAX_RETENTION_DAYS = STREAM_MAX_RETENTION_SECONDS / 86_400
+
+function validateRetention(stream: StreamDecl): Diagnostic[] {
+  const retention = stream.retention
+
+  if (!retention) {
+    return []
+  }
+
+  if (retention.seconds === null) {
+    return [
+      diag(`Stream "${stream.name}" retention must be ${DURATION_SYNTAX_HINT}`, retention.range),
+    ]
+  }
+
+  if (retention.seconds <= 0) {
+    return [diag(`Stream "${stream.name}" retention must be longer than zero`, retention.range)]
+  }
+
+  if (retention.seconds > STREAM_MAX_RETENTION_SECONDS) {
+    return [
+      diag(
+        `Stream "${stream.name}" retention "${retention.literal}" is longer than the ${MAX_RETENTION_DAYS} days a stream may keep records; write "${MAX_RETENTION_DAYS}d" or less`,
+        retention.range,
+      ),
+    ]
+  }
+
+  return []
+}
+
 export function validateStreamBlocks(
   ast: SwirlsFile,
   options?: { workspace?: WorkspaceResourceIndex },
@@ -139,6 +172,8 @@ export function validateStreamBlocks(
         ),
       )
     }
+
+    out.push(...validateRetention(stream))
 
     const vers = stream.versions ?? []
 

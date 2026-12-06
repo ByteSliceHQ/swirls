@@ -489,7 +489,7 @@ ${body}
   test('rejects a duration literal that does not match the grammar', () => {
     // The parser already refuses unquoted and non-string values, so the
     // remaining path into this check is a quoted literal with a bad unit.
-    for (const literal of ['30 minutes', '30', 'thirty', '30d', '1.5h', '-5m']) {
+    for (const literal of ['30 minutes', '30', 'thirty', '30w', '1.5h', '-5m']) {
       const ast = portalChannelWith(`  cooldown: "${literal}"`)
 
       expect(

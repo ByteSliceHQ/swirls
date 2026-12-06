@@ -126,6 +126,10 @@ export function validateTsFileRefs(ast: SwirlsFile, opts: ValidateTsFileRefsOpti
     checkTsRef(mock.handler)
   }
 
+  for (const trigger of ast.triggers) {
+    checkTsRef(trigger.filter)
+  }
+
   for (const playbook of ast.playbooks ?? []) {
     for (const c of playbook.cases) {
       checkTsRef(c.judge?.ts)

@@ -1,6 +1,14 @@
 import { decisionNodeConfigSchema } from './decision'
 import { deviceSelectorSchema } from './device'
 import { type FileHandle, fileHandleSchema } from './file-values'
+import {
+  STREAM_READ_MAX_LIMIT,
+  streamFilterSchema,
+  streamGroupBySchema,
+  streamMeasureSchema,
+  streamOrderSchema,
+  streamTimeBoundSchema,
+} from './stream-query'
 
 export { decisionNodeConfigSchema } from './decision'
 
@@ -351,14 +359,37 @@ export const integrationNodeConfigSchema = z.object({
   actionGraphqlDocument: z.string().optional(),
 })
 
+/**
+ * A `type: stream` node reads records from a stream block. With `groupBy` or
+ * `measure` it returns a summary (`{ rows, through }`) instead of records
+ * (`{ records, next, total, through }`).
+ */
 export const streamNodeConfigSchema = z.object({
   type: z.literal(nodeTypeMap.stream),
-  /** Stream block name in the same .swirls file. */
+  /** Stream block name in the deployment. */
   stream: z.string(),
-  /** Persisted-schema version pin (reads versioned stream table). */
-  version: z.string(),
-  /** @ts code (evaluated at runtime) returning a StreamFilter object. */
-  filter: z.string(),
+  /** Version of the stream's records to read. Absent: the stream's current version. */
+  version: z.string().optional(),
+  /**
+   * Which records to read. An object is a filter written as a literal; a
+   * string is `@ts` code (recorded as `ts` in `configValueKinds`) that returns
+   * a filter at run time, which a runtime checks with `streamFilterSchema`.
+   */
+  filter: z.union([z.string(), streamFilterSchema]).optional(),
+  /** Records written at or after this time. */
+  since: streamTimeBoundSchema.optional(),
+  /** Records written before this time. */
+  until: streamTimeBoundSchema.optional(),
+  /** Absent: `newest`. */
+  order: streamOrderSchema.optional(),
+  /** Absent: `STREAM_READ_DEFAULT_LIMIT`. At most `STREAM_READ_MAX_LIMIT`. */
+  limit: z.number().int().min(1).max(STREAM_READ_MAX_LIMIT).optional(),
+  /** A cursor from an earlier read's `next`, literal or `@ts` code (see `configValueKinds`). */
+  after: z.string().optional(),
+  /** Written `group_by:` in source. */
+  groupBy: streamGroupBySchema.optional(),
+  /** Summary columns by name. */
+  measure: z.record(z.string(), streamMeasureSchema).optional(),
 })
 
 export const emailNodeConfigSchema = z.object({
@@ -712,6 +743,7 @@ export const triggerTypeMap = {
   form: 'form',
   webhook: 'webhook',
   schedule: 'schedule',
+  stream: 'stream',
 } as const
 
 export const triggerTypeSchema = z.enum(Object.values(triggerTypeMap))
@@ -731,10 +763,15 @@ export const scheduleTriggerConfigSchema = z.object({
   timezone: z.string().optional(),
 })
 
+export const streamTriggerConfigSchema = z.object({
+  type: z.literal(triggerTypeMap.stream),
+})
+
 export const triggerConfigSchema = z.discriminatedUnion('type', [
   formTriggerConfigSchema,
   webhookTriggerConfigSchema,
   scheduleTriggerConfigSchema,
+  streamTriggerConfigSchema,
 ])
 
 export type {
@@ -776,6 +813,7 @@ export type ReviewConfig = z.infer<typeof reviewConfigSchema>
 export type FormTriggerConfig = z.infer<typeof formTriggerConfigSchema>
 export type WebhookTriggerConfig = z.infer<typeof webhookTriggerConfigSchema>
 export type ScheduleTriggerConfig = z.infer<typeof scheduleTriggerConfigSchema>
+export type StreamTriggerConfig = z.infer<typeof streamTriggerConfigSchema>
 export type TriggerConfig = z.infer<typeof triggerConfigSchema>
 export type Position = z.infer<typeof positionSchema>
 

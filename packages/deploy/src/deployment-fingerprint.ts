@@ -124,6 +124,8 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
       }
     })
 
+  const streamById = new Map((def.streams ?? []).map((s) => [s.id, s.name]))
+
   const triggers = [...(def.triggers ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((t) => {
@@ -141,6 +143,9 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
         case 'schedule':
           resourceName = scheduleById.get(t.resourceId)
           break
+        case 'stream':
+          resourceName = streamById.get(t.resourceId)
+          break
         default:
           resourceName = undefined
       }
@@ -153,6 +158,7 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
           ? { goalName: goalName ?? t.goalId }
           : { workflowName: workflowName ?? t.workflowId }),
         enabled: t.enabled,
+        ...(t.filter !== undefined ? { filter: t.filter } : {}),
       }
     })
 
@@ -256,6 +262,7 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
       label: s.label,
       description: s.description,
       enabled: s.enabled,
+      ...(s.retentionSeconds !== undefined ? { retentionSeconds: s.retentionSeconds } : {}),
       workflowName: s.workflowName,
       version: s.version,
       versions: s.versions,

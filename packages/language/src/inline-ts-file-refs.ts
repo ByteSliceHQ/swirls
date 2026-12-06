@@ -64,6 +64,19 @@ export function inlineTsFileRefs(ast: SwirlsFile, opts: InlineTsFileRefsOptions)
     }
   }
 
+  for (const trigger of ast.triggers) {
+    const cv = trigger.filter
+
+    if (cv?.kind === 'ts_file_ref') {
+      trigger.filter = {
+        kind: 'ts_block',
+        code: read(resolveTsRefFullPath(swirlsFilePath, cv.path), 'utf-8'),
+        range: cv.range,
+        innerRange: cv.pathRange,
+      }
+    }
+  }
+
   for (const migration of ast.migrations ?? []) {
     const cv = migration.operation
 

@@ -22,6 +22,13 @@ export interface StreamVersionDecl {
   prepare?: ConfigValue
 }
 
+/** `retention:` as written, with the seconds it means (`null` when it does not parse). */
+export interface StreamRetentionDecl {
+  literal: string
+  seconds: number | null
+  range: SourceRange
+}
+
 /** Top-level `stream` block: persisted output mapping for a graph (name matches DSL identifier). */
 export interface StreamDecl {
   /** Set by deploy bundle / tooling; not produced by the parser. */
@@ -32,6 +39,8 @@ export interface StreamDecl {
   /** Doc comment (block-comment style) immediately above this declaration; shown on hover. */
   docComment?: string
   enabled?: boolean
+  /** `retention: "90d"`: how long each record is kept. Absent: the runtime's default (90 days). */
+  retention?: StreamRetentionDecl
   /**
    * Active writer version (`v1`, `v2`, …). Rows are written using `versions[this]`.
    * Must match a key in {@link StreamDecl.versions}.

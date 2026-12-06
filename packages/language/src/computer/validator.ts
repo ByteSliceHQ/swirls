@@ -14,9 +14,10 @@ import type {
   SwirlsFile,
   WorkflowDecl,
 } from '../ast'
+import { DURATION_SYNTAX_HINT } from '../duration'
 import type { HarnessCatalog, LanguageHost } from '../host'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
-import type { ComputerDecl } from './ast'
+import type { ComputerDecl, ComputerDurationDecl, ComputerRepoDecl } from './ast'
 
 /** Flox catalog attribute names. */
 const SOFTWARE_PACKAGE_NAME = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/
@@ -138,6 +139,9 @@ export function validateComputerBlocks(
     }
 
     out.push(...validateHarness(computer, options?.host?.harnesses))
+    out.push(...validateRepos(computer))
+    out.push(...validateEgress(computer))
+    out.push(...validateLifecycle(computer))
   }
 
   if (options?.includeUnboundComputerWarnings) {
@@ -468,6 +472,370 @@ export function validateShellNodes(
     for (const node of workflow.nodes) {
       checkNode(node)
     }
+  }
+
+  return out
+}
+
+/** A commit id written in full: 40 hex characters (SHA-1) or 64 (SHA-256). */
+const COMMIT_SHA = /^([0-9a-f]{40}|[0-9a-f]{64})$/
+
+/** A working-copy path: names of letters, digits, `.`, `_` and `-`, joined by `/`. */
+const REPO_PATH = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/
+
+/** The `ref` values written without quotes. */
+const REPO_REF_WORDS = ['deployed', 'head'] as const
+
+const REPO_ACCESS = ['read', 'change'] as const
+
+const REPO_DEPTH = ['shallow', 'full'] as const
+
+/** What a quoted `ref` names: a full commit id, or else a branch. */
+export function classifyRepoRef(text: string): 'commit' | 'branch' {
+  return COMMIT_SHA.test(text) ? 'commit' : 'branch'
+}
+
+/** True when the text holds whitespace or a control character. */
+function hasSpaceOrControl(text: string): boolean {
+  return [...text].some((char) => {
+    const code = char.codePointAt(0) ?? 0
+
+    return /\s/.test(char) || code < 0x20 || code === 0x7f
+  })
+}
+
+/** Why a branch name is not one git accepts, or null when it is. */
+function branchNameProblem(name: string): string | null {
+  if (!name.trim()) {
+    return 'is empty'
+  }
+
+  if (hasSpaceOrControl(name) || /[~^:?*[\\]/.test(name)) {
+    return 'holds a space or one of ~ ^ : ? * [ \\'
+  }
+
+  if (name.includes('..') || name.includes('@{') || name.includes('//')) {
+    return 'holds "..", "@{" or "//"'
+  }
+
+  if (name.startsWith('/') || name.endsWith('/') || name.endsWith('.') || name.endsWith('.lock')) {
+    return 'starts or ends with "/", or ends with "." or ".lock"'
+  }
+
+  if (name === '@' || name.split('/').some((part) => part.startsWith('.'))) {
+    return 'is "@" or has a part that starts with "."'
+  }
+
+  if (name.startsWith('-')) {
+    return 'starts with "-"'
+  }
+
+  return null
+}
+
+/** Why a working-copy path cannot be used, or null when it can. */
+function repoPathProblem(path: string): string | null {
+  if (path.startsWith('/')) {
+    return 'must be relative to the working folder, not start with "/"'
+  }
+
+  if (!REPO_PATH.test(path)) {
+    return 'may only hold letters, digits, ".", "_" and "-" in names joined by "/"'
+  }
+
+  if (path.split('/').some((part) => part === '.' || part === '..')) {
+    return 'may not hold "." or ".." as a name'
+  }
+
+  return null
+}
+
+/** The path an entry's working copy takes, when the language can know it. */
+function repoPath(entry: ComputerRepoDecl): string | null {
+  if (entry.path) {
+    return entry.path.value
+  }
+
+  return entry.repo.value.kind === 'named' ? `repos/${entry.repo.value.name}` : null
+}
+
+function repoLabel(entry: ComputerRepoDecl): string {
+  return entry.repo.value.kind === 'self' ? 'self' : `"${entry.repo.value.name}"`
+}
+
+function isOneOf<T extends string>(value: string, allowed: readonly T[]): value is T {
+  return allowed.some((entry) => entry === value)
+}
+
+function validateRepoEntry(computer: ComputerDecl, entry: ComputerRepoDecl): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const label = `Computer "${computer.name}" repos: ${repoLabel(entry)}`
+
+  if (entry.repo.value.kind === 'named') {
+    const name = entry.repo.value.name
+
+    if (!name.trim() || hasSpaceOrControl(name)) {
+      out.push(
+        diag(`${label}: a repository name may not be empty or hold spaces`, entry.repo.range),
+      )
+    }
+  }
+
+  if (entry.path) {
+    const problem = repoPathProblem(entry.path.value)
+
+    if (problem) {
+      out.push(diag(`${label}: path "${entry.path.value}" ${problem}`, entry.path.range))
+    }
+  }
+
+  if (entry.ref) {
+    const { text, bare } = entry.ref.value
+
+    if (bare) {
+      if (!isOneOf(text, REPO_REF_WORDS)) {
+        out.push(
+          diag(
+            `${label}: ref ${text} is not deployed or head; write a branch or commit in quotes ("${text}")`,
+            entry.ref.range,
+          ),
+        )
+      }
+    } else if (isOneOf(text, REPO_REF_WORDS)) {
+      out.push(
+        diag(
+          `${label}: ref "${text}" in quotes names a branch called ${text}; write ref: ${text} without quotes for ${text === 'head' ? 'the tip of the deploying branch' : 'the commit this deployment runs'}`,
+          entry.ref.range,
+          'warning',
+        ),
+      )
+    } else if (classifyRepoRef(text) === 'branch') {
+      const problem = branchNameProblem(text)
+
+      if (problem) {
+        out.push(
+          diag(
+            `${label}: ref "${text}" is not a branch name git accepts (it ${problem}) or a full 40- or 64-character commit id`,
+            entry.ref.range,
+          ),
+        )
+      }
+    }
+  }
+
+  if (entry.access && !isOneOf(entry.access.value, REPO_ACCESS)) {
+    out.push(
+      diag(
+        `${label}: access must be read or change, got ${entry.access.value}`,
+        entry.access.range,
+      ),
+    )
+  }
+
+  if (entry.depth && !isOneOf(entry.depth.value, REPO_DEPTH)) {
+    out.push(
+      diag(`${label}: depth must be shallow or full, got ${entry.depth.value}`, entry.depth.range),
+    )
+  }
+
+  if (entry.title) {
+    if (!entry.title.value.trim()) {
+      out.push(diag(`${label}: title may not be empty`, entry.title.range))
+    } else if (entry.access?.value !== 'change') {
+      out.push(
+        diag(
+          `${label}: title names the change a step proposes, so it only applies with access: change`,
+          entry.title.range,
+          'warning',
+        ),
+      )
+    }
+  }
+
+  return out
+}
+
+function validateRepos(computer: ComputerDecl): Diagnostic[] {
+  const entries = computer.repos ?? []
+  const out: Diagnostic[] = []
+  const seenRepos = new Set<string>()
+  const paths: Array<{ path: string; entry: ComputerRepoDecl }> = []
+
+  for (const entry of entries) {
+    out.push(...validateRepoEntry(computer, entry))
+
+    const key = entry.repo.value.kind === 'self' ? 'self' : `name:${entry.repo.value.name}`
+
+    if (seenRepos.has(key)) {
+      out.push(
+        diag(
+          `Computer "${computer.name}" lists repository ${repoLabel(entry)} twice in repos:`,
+          entry.repo.range,
+        ),
+      )
+
+      continue
+    }
+
+    seenRepos.add(key)
+
+    const path = repoPath(entry)
+
+    if (path === null || repoPathProblem(path) !== null) {
+      continue
+    }
+
+    const range = entry.path?.range ?? entry.range
+
+    const clash = paths.find(
+      (other) =>
+        other.path === path ||
+        path.startsWith(`${other.path}/`) ||
+        other.path.startsWith(`${path}/`),
+    )
+
+    if (clash) {
+      out.push(
+        diag(
+          clash.path === path
+            ? `Computer "${computer.name}" puts ${repoLabel(entry)} and ${repoLabel(clash.entry)} at the same path "${path}"; give one a different path:`
+            : `Computer "${computer.name}" puts ${repoLabel(entry)} at "${path}", inside or around ${repoLabel(clash.entry)} at "${clash.path}"; working copies may not nest`,
+          range,
+        ),
+      )
+
+      continue
+    }
+
+    paths.push({ path, entry })
+  }
+
+  return out
+}
+
+/** One DNS label: letters, digits and hyphens, not starting or ending with a hyphen. */
+const DNS_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/
+
+/** Why an egress entry is not a host the machine can be allowed, or null when it is. */
+export function egressHostProblem(host: string): string | null {
+  if (host === '*' || host === '*.*') {
+    return 'opens every host; list the hosts the machine needs instead'
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(host)) {
+    return 'is a URL; write the host name alone, without a scheme'
+  }
+
+  if (host.includes('/')) {
+    return 'holds a path; write the host name alone'
+  }
+
+  if (/:\d+$/.test(host)) {
+    return 'holds a port; write the host name alone'
+  }
+
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':')) {
+    return 'is an IP address; egress takes host names'
+  }
+
+  if (host !== host.toLowerCase()) {
+    return 'must be written in lower case'
+  }
+
+  const name = host.startsWith('*.') ? host.slice(2) : host
+  const labels = name.split('.')
+
+  if (name.includes('*')) {
+    return 'may only use * as the whole first label, as in "*.example.com"'
+  }
+
+  if (labels.length < 2 || name.length > 253 || !labels.every((label) => DNS_LABEL.test(label))) {
+    return 'is not a host name such as "api.example.com" or "*.example.com"'
+  }
+
+  return null
+}
+
+function validateEgress(computer: ComputerDecl): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const seen = new Set<string>()
+  const valid: string[] = []
+
+  for (const entry of computer.egress ?? []) {
+    const problem = egressHostProblem(entry.host)
+
+    if (problem) {
+      out.push(diag(`Computer "${computer.name}" egress "${entry.host}" ${problem}`, entry.range))
+      continue
+    }
+
+    if (seen.has(entry.host)) {
+      out.push(diag(`Computer "${computer.name}" lists egress "${entry.host}" twice`, entry.range))
+
+      continue
+    }
+
+    seen.add(entry.host)
+    valid.push(entry.host)
+  }
+
+  for (const entry of computer.egress ?? []) {
+    const covering = valid.find(
+      (other) =>
+        other.startsWith('*.') && other !== entry.host && entry.host.endsWith(other.slice(1)),
+    )
+
+    if (covering && valid.includes(entry.host)) {
+      out.push(
+        diag(
+          `Computer "${computer.name}" egress "${entry.host}" is already allowed by "${covering}"`,
+          entry.range,
+          'warning',
+        ),
+      )
+    }
+  }
+
+  return out
+}
+
+function validateDuration(
+  computer: ComputerDecl,
+  key: 'idle' | 'keep',
+  value: ComputerDurationDecl | undefined,
+): Diagnostic[] {
+  if (!value) {
+    return []
+  }
+
+  if (value.seconds === null) {
+    return [diag(`Computer "${computer.name}" ${key} must be ${DURATION_SYNTAX_HINT}`, value.range)]
+  }
+
+  if (value.seconds <= 0) {
+    return [diag(`Computer "${computer.name}" ${key} must be longer than zero`, value.range)]
+  }
+
+  return []
+}
+
+function validateLifecycle(computer: ComputerDecl): Diagnostic[] {
+  const out = [
+    ...validateDuration(computer, 'idle', computer.idle),
+    ...validateDuration(computer, 'keep', computer.keep),
+  ]
+
+  const idle = computer.idle?.seconds
+  const keep = computer.keep?.seconds
+
+  if (computer.keep && idle != null && keep != null && idle > 0 && keep > 0 && keep < idle) {
+    out.push(
+      diag(
+        `Computer "${computer.name}" keeps its machine for ${computer.keep.literal}, less than idle: ${computer.idle?.literal ?? ''}; the machine would be deleted before it stops`,
+        computer.keep.range,
+        'warning',
+      ),
+    )
   }
 
   return out

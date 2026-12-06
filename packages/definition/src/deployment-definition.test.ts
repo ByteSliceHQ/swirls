@@ -773,7 +773,8 @@ describe('parseDeploymentDefinition computer blocks', () => {
     software: {},
     disks: [],
     resources: { cpus: 2, memoryMiB: 4096 },
-    needsMountTooling: false,
+    repos: [],
+    egress: [],
     recipeHash: 'a'.repeat(64),
   }
 

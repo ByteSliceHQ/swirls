@@ -19,6 +19,7 @@ import type { PostgresDecl } from '../postgres/ast'
 import type { QueryDecl } from '../query/ast'
 import { resolveNamedSchemasFromDecls } from '../schema'
 import type { SkillDecl } from '../skill/ast'
+import type { StreamDecl } from '../stream/ast'
 import { collectSwirlsFiles } from './collect'
 import { nodeWorkspaceFileSystem, type SwirlsWorkspaceFileSystem } from './sandbox'
 
@@ -101,6 +102,8 @@ export type WorkspaceResourceIndex = {
   diskBlocks: Map<string, DiskDecl>
   /** Computer block bodies for cross-file `shell` validation. */
   computerBlocks: Map<string, ComputerDecl>
+  /** Stream block bodies, for stream triggers that would feed themselves. */
+  streamBlocks?: Map<string, StreamDecl>
   /** Operation declarations by name, for `type: device` node references. */
   operationBlocks: Map<string, OperationDecl>
   /** Skill block bodies for cross-file validation. */
@@ -204,6 +207,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     databaseBlocks: new Map(),
     diskBlocks: new Map(),
     computerBlocks: new Map(),
+    streamBlocks: new Map(),
     operationBlocks: new Map(),
     skillBlocks: new Map(),
     agentBlocks: new Map(),
@@ -395,6 +399,7 @@ export function buildWorkspaceResourceIndex(args: {
 
     for (const s of ast.streams ?? []) {
       pushSite(idx.streams, s.name, siteFromRange(relativePath, s.range))
+      idx.streamBlocks?.set(s.name, s)
     }
 
     for (const v of ast.views ?? []) {

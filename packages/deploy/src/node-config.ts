@@ -8,6 +8,10 @@ import {
 } from '@swirls/definition/schemas'
 import {
   type ConfigValue,
+  lowerStreamGroupBy,
+  lowerStreamMeasure,
+  lowerStreamOrder,
+  lowerStreamTimeBound,
   REVIEW_CODE_FIELDS,
   type ReviewCodeField,
   type ReviewConfigKind,
@@ -81,7 +85,7 @@ export function buildConfigValueKindsFromNodeDecl(node: {
   return Object.keys(kinds).length > 0 ? kinds : undefined
 }
 
-function unwrapConfigValue(cv: ConfigValue): unknown {
+export function unwrapConfigValue(cv: ConfigValue): unknown {
   switch (cv.kind) {
     case 'string':
     case 'number':
@@ -120,10 +124,37 @@ export function buildWorkflowNodeConfigFromNodeDecl(node: {
   const raw: Record<string, unknown> = { type: nodeType }
 
   for (const [key, cv] of Object.entries(node.configFields)) {
+    if (nodeType === 'stream') {
+      const [field, value] = streamConfigEntry(key, cv)
+      raw[field] = value
+      continue
+    }
+
     raw[key] = unwrapConfigValue(cv)
   }
 
   return workflowNodeConfigSchema.parse(raw)
+}
+
+/**
+ * A stream node's key as the definition holds it: `group_by` becomes
+ * `groupBy`, and literal time bounds, orders and summaries take their typed
+ * shapes. Code stays code, recorded in `configValueKinds`.
+ */
+function streamConfigEntry(key: string, cv: ConfigValue): [string, unknown] {
+  switch (key) {
+    case 'since':
+    case 'until':
+      return [key, lowerStreamTimeBound(cv)]
+    case 'order':
+      return [key, lowerStreamOrder(cv)]
+    case 'group_by':
+      return ['groupBy', lowerStreamGroupBy(cv)]
+    case 'measure':
+      return [key, lowerStreamMeasure(cv)]
+    default:
+      return [key, unwrapConfigValue(cv)]
+  }
 }
 
 function makeUniqueSynthName(parentName: string, nodeName: string, used: Set<string>): string {

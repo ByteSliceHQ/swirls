@@ -1226,7 +1226,7 @@ workflow g2 {
       expect(hasDiagnostic(diags, 'requires "stream"')).toBe(true)
     })
 
-    test('stream node missing filter', () => {
+    test('stream node without a filter reads every record', () => {
       const source = `
 stream s1 {
   enabled: true
@@ -1271,10 +1271,10 @@ workflow g2 {
       const { ast, errors } = parse(source)
       expect(errors.length).toBe(0)
       const diags = validate(ast)
-      expect(hasDiagnostic(diags, 'requires "filter"')).toBe(true)
+      expect(diags.filter((d) => d.severity !== 'warning')).toEqual([])
     })
 
-    test('stream node missing version', () => {
+    test('stream node without a version reads the current version', () => {
       const source = `
 stream s1 {
   enabled: true
@@ -1309,7 +1309,7 @@ workflow g2 {
       const { ast, errors } = parse(source)
       expect(errors.length).toBe(0)
       const diags = validate(ast)
-      expect(hasDiagnostic(diags, 'requires "version"')).toBe(true)
+      expect(diags.filter((d) => d.severity !== 'warning')).toEqual([])
     })
 
     test('stream node rejects unknown pinned version when stream is local', () => {

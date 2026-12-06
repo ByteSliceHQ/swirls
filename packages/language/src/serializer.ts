@@ -21,6 +21,7 @@ import type {
   AuthDecl,
   ClaimCondition,
   ComputerDecl,
+  ComputerRepoDecl,
   ConfigValue,
   ConnectionDecl,
   ConnectorDecl,
@@ -248,7 +249,10 @@ function serializeConfigValue(value: ConfigValue, indent: string): string {
 
     case 'object': {
       const entries = Object.entries(value.value)
-        .map(([k, v]) => `${indent}  ${k}: ${serializeConfigValue(v, `${indent}  `)}`)
+        .map(
+          ([k, v]) =>
+            `${indent}  ${/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) ? k : escapeString(k)}: ${serializeConfigValue(v, `${indent}  `)}`,
+        )
         .join('\n')
 
       return entries ? `{\n${entries}\n${indent}}` : '{}'
@@ -1473,6 +1477,58 @@ function serializeSkill(s: SkillDecl): string {
   return `skill ${s.name} {\n  name: ${escapeString(s.skillName)}\n}\n`
 }
 
+function serializeComputerRepoName(entry: ComputerRepoDecl): string {
+  return entry.repo.value.kind === 'self' ? 'self' : escapeString(entry.repo.value.name)
+}
+
+function serializeComputerRepo(entry: ComputerRepoDecl): string {
+  if (entry.short) {
+    return serializeComputerRepoName(entry)
+  }
+
+  const parts = [`repo: ${serializeComputerRepoName(entry)}`]
+
+  if (entry.path) {
+    parts.push(`path: ${escapeString(entry.path.value)}`)
+  }
+
+  if (entry.ref) {
+    const { text, bare } = entry.ref.value
+    parts.push(`ref: ${bare ? text : escapeString(text)}`)
+  }
+
+  if (entry.access) {
+    parts.push(`access: ${entry.access.value}`)
+  }
+
+  if (entry.title) {
+    parts.push(`title: ${escapeString(entry.title.value)}`)
+  }
+
+  if (entry.depth) {
+    parts.push(`depth: ${entry.depth.value}`)
+  }
+
+  if (entry.submodules) {
+    parts.push(`submodules: ${entry.submodules.value}`)
+  }
+
+  if (entry.lfs) {
+    parts.push(`lfs: ${entry.lfs.value}`)
+  }
+
+  return `{ ${parts.join(', ')} }`
+}
+
+/** Short entries stay on one line; a list holding an object puts one entry per line. */
+function serializeComputerRepos(repos: ComputerRepoDecl[]): string {
+  if (repos.every((entry) => entry.short)) {
+    return `  repos: [${repos.map(serializeComputerRepo).join(', ')}]`
+  }
+
+  return `  repos: [\n${repos.map((entry) => `    ${serializeComputerRepo(entry)}`).join(',\n')}\n  ]`
+}
+
 function serializeComputer(computer: ComputerDecl): string {
   const lines: string[] = []
 
@@ -1528,6 +1584,22 @@ function serializeComputer(computer: ComputerDecl): string {
     if (inner.length > 0) {
       lines.push(`  resources: { ${inner.join(', ')} }`)
     }
+  }
+
+  if (computer.repos) {
+    lines.push(serializeComputerRepos(computer.repos))
+  }
+
+  if (computer.egress) {
+    lines.push(`  egress: [${computer.egress.map((entry) => escapeString(entry.host)).join(', ')}]`)
+  }
+
+  if (computer.idle) {
+    lines.push(`  idle: ${escapeString(computer.idle.literal)}`)
+  }
+
+  if (computer.keep) {
+    lines.push(`  keep: ${escapeString(computer.keep.literal)}`)
   }
 
   const body = lines.join('\n')
@@ -1690,6 +1762,10 @@ function serializeStream(s: StreamDecl): string {
     lines.push(`  description: ${escapeString(s.description)}`)
   }
 
+  if (s.retention) {
+    lines.push(`  retention: ${escapeString(s.retention.literal)}`)
+  }
+
   const g = s.workflowName
   const workflowRhs = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(g) ? g : escapeString(g)
   lines.push(`  workflow: ${workflowRhs}`)
@@ -1805,6 +1881,10 @@ function serializeTrigger(t: TriggerDecl): string {
 
   if (t.enabled != null) {
     lines.push(`  enabled: ${t.enabled}`)
+  }
+
+  if (t.filter) {
+    lines.push(`  filter: ${serializeConfigValue(t.filter, '  ')}`)
   }
 
   return `trigger ${t.name} {\n${lines.join('\n')}\n}\n`

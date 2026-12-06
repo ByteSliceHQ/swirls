@@ -506,7 +506,7 @@ function parseBudgetBlock(d: ResourceParserDelegate, startTok: Token): GoalBudge
         durationRange = { ...vt.range }
       } else {
         d.error(
-          'budget.duration must be a quoted literal like "10m" (whole number followed by s, m, or h)',
+          'budget.duration must be a quoted literal like "10m" (whole number followed by s, m, h, or d)',
           vt,
         )
 

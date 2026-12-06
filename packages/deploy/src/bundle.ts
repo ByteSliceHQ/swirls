@@ -7,6 +7,7 @@ import {
   integrationNodeConfigSchema,
   reviewConfigSchema,
 } from '@swirls/definition/schemas'
+import { type StreamFilter, streamFilterSchema } from '@swirls/definition/stream-query'
 import type {
   ActionDecl,
   ConfigValue,
@@ -43,6 +44,7 @@ import {
 } from '@swirls/language/workspace'
 
 import { compileComputerRecipe } from './computer/recipe'
+import { lowerComputerRuntime } from './computer/runtime'
 import { type DeployBundleFs, deployBundleToWorkspaceFileSystem } from './fs'
 import { compileGoalBlock } from './goal'
 import {
@@ -63,6 +65,7 @@ import {
   buildConfigValueKindsFromNodeDecl,
   buildWorkflowNodeConfigFromNodeDecl,
   flattenInlineSubgraphsInGraph,
+  unwrapConfigValue,
 } from './node-config'
 import { normalizeHeaderName } from './normalize-header-name'
 import { compileOperationBlock } from './operation'
@@ -89,6 +92,26 @@ function streamTsBlockCode(cv: ConfigValue | undefined): string | undefined {
 
   const c = cv.code?.trim()
   return c || undefined
+}
+
+/**
+ * A stream trigger's filter in the definition: the code of an `@ts` block, or
+ * the literal filter object, checked against the definition's filter model.
+ */
+function lowerTriggerFilter(triggerName: string, cv: ConfigValue): string | StreamFilter {
+  if (cv.kind === 'ts_block') {
+    return cv.code
+  }
+
+  const parsed = streamFilterSchema.safeParse(unwrapConfigValue(cv))
+
+  if (!parsed.success) {
+    throw new Error(
+      `Trigger "${triggerName}": filter is not a valid filter: ${parsed.error.issues[0]?.message ?? 'unknown problem'}`,
+    )
+  }
+
+  return parsed.data
 }
 
 function sqlBlockCode(cv: ConfigValue | undefined): string | undefined {
@@ -884,7 +907,15 @@ export function buildDefinitionPayloadWithSites(
     workflowId?: string
     goalId?: string
     enabled?: boolean
+    filter?: string | StreamFilter
   }> = []
+
+  const streamIdByName = new Map(
+    (stripped.streams ?? []).map((stream) => [
+      stream.name,
+      blockId('stream', merged.streams, stream.name),
+    ]),
+  )
 
   for (const t of stripped.triggers) {
     let workflowId: string | undefined
@@ -933,6 +964,9 @@ export function buildDefinitionPayloadWithSites(
       case 'schedule':
         resourceId = scheduleByName.get(t.resourceName)
         break
+      case 'stream':
+        resourceId = streamIdByName.get(t.resourceName)
+        break
       default:
         throw new Error(`Trigger "${t.name}": unsupported resource type "${t.resourceType}"`)
     }
@@ -951,6 +985,7 @@ export function buildDefinitionPayloadWithSites(
       ...(workflowId !== undefined ? { workflowId } : {}),
       ...(goalId !== undefined ? { goalId } : {}),
       enabled: t.enabled,
+      ...(t.filter ? { filter: lowerTriggerFilter(t.name, t.filter) } : {}),
     })
   }
 
@@ -1109,10 +1144,6 @@ export function buildDefinitionPayloadWithSites(
     }),
   )
 
-  const computersBoundByAgents = new Set(
-    agentBlocks.flatMap((agent) => (agent.computer ? [agent.computer] : [])),
-  )
-
   const computerBlocks = (stripped.computer ?? []).map((computer) => {
     const compiled = compileComputerRecipe({
       name: computer.name,
@@ -1129,12 +1160,12 @@ export function buildDefinitionPayloadWithSites(
             },
           }
         : {}),
-      boundByAgent: computersBoundByAgents.has(computer.name),
     })
 
     return {
       id: blockId('computer', merged.computer, computer.name),
       ...compiled,
+      ...lowerComputerRuntime(computer),
     }
   })
 
@@ -1181,6 +1212,7 @@ export function buildDefinitionPayloadWithSites(
       label: s.label,
       description: s.description,
       enabled: s.enabled,
+      ...(s.retention?.seconds != null ? { retentionSeconds: s.retention.seconds } : {}),
       workflowName: s.workflowName,
       version: active,
       versions: versionsPayload,
