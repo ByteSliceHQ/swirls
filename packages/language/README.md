@@ -100,18 +100,22 @@ computer site_desk {
     self,
     { repo: "granby-site", access: change, title: "Seasonal rate update" }
   ]
-  egress: ["registry.npmjs.org", "*.githubusercontent.com"]
+  egress: [
+    "registry.npmjs.org",
+    "*.githubusercontent.com",
+    { host: "api.openai.com", secrets: [{ secret: model_keys.OPENAI_API_KEY, header: "authorization", format: bearer }] }
+  ]
   idle: "15m"
   keep: "7d"
 }
 ```
 
-| Key      | Value                                                                                     | Absent                      |
-| -------- | ----------------------------------------------------------------------------------------- | --------------------------- |
-| `repos`  | Working copies each step starts with, fresh for every run. Entries are described below.   | No working copies           |
-| `egress` | Hosts the machine may reach: exact lowercase names, or `"*."` and a domain                | The machine reaches no host |
-| `idle`   | A quoted duration: how long a machine may sit with no step running before it stops        | The runtime's default       |
-| `keep`   | A quoted duration: keep one machine for the business and delete it after this long unused | One machine per run         |
+| Key      | Value                                                                                                                   | Absent                      |
+| -------- | ----------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `repos`  | Working copies each step starts with, fresh for every run. Entries are described below.                                 | No working copies           |
+| `egress` | Hosts the machine may reach: exact lowercase names, or `"*."` and a domain, each a quoted string or `{ host, secrets }` | The machine reaches no host |
+| `idle`   | A quoted duration: how long a machine may sit with no step running before it stops                                      | The runtime's default       |
+| `keep`   | A quoted duration: keep one machine for the business and delete it after this long unused                               | One machine per run         |
 
 A `repos:` entry is `self` (the repository this file is in), a quoted repository name, or an object:
 
@@ -127,6 +131,18 @@ A `repos:` entry is `self` (the repository this file is in), a quoted repository
 | `lfs`        | `true` or `false`                                                                            | `false`                                                           |
 
 The validator checks what it can without knowing the business's repositories: a path that is absolute, holds `..` or characters other than letters, digits, `.`, `_`, `-` and `/`; a repository or a path listed twice, and working copies that nest; a `ref` that is neither `deployed`, `head`, a branch name git accepts nor a 40- or 64-character commit id (a quoted `"head"` gets a warning, since it names a branch); an `access` or `depth` it does not know; a `title` without `access: change`. Whether a named repository exists, and whether this file may attach it, is the host's to decide. `egress` refuses a URL, a port, a path, an IP address, upper case, `*` alone and a `*` anywhere but the first label, and warns when a wildcard already covers a host. Durations are written as for every other duration key (`"30m"`, `"12h"`, `"7d"`); `keep` shorter than `idle` gets a warning.
+
+### Secrets on a computer
+
+A secret on a computer never reaches the machine. A step that runs on it gets a placeholder in the variable's place, and only for a secret that an `egress` entry lists: requests to that host carry the placeholder, and the platform's gateway puts the real value in the named header on the way out. A secret a step uses that no host lists is not passed to the machine at all, and the validator warns: `Secret "github.GH_HOST" is not allowed for any egress host of computer "pr_bot", so the machine will not receive it`.
+
+| Key      | Value                                                                            | Default |
+| -------- | -------------------------------------------------------------------------------- | ------- |
+| `secret` | `block.VARIABLE`: a variable of a declared `secret` block. Required              |         |
+| `header` | The quoted request header the value goes in, such as `"authorization"`. Required |         |
+| `format` | `bearer` writes `Bearer <value>`; `plain` writes the value alone                 | `plain` |
+
+The validator refuses a block or variable that is not declared, the same secret twice on one host, a header that is not a header name, a header the connection owns (`host`, `content-length`, `transfer-encoding`, `connection`, `upgrade`, `te`, `trailer`, `keep-alive`, `proxy-authorization`, `proxy-connection`) or one starting `archil-` or `x-swirls-`, which the gateway keeps; and it warns on an entry whose `secrets` list is empty.
 
 ### Agents and computers
 

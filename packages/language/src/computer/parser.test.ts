@@ -173,6 +173,35 @@ ${workflow(`
     expect(found.some((message) => message.includes('requires "command"'))).toBe(true)
   })
 
+  test('warns when a shell node uses a secret no egress host of its computer may receive', () => {
+    const found = messages(
+      `
+secret github { vars: [GH_TOKEN, GH_HOST] }
+computer pr_bot {
+  egress: [
+    "pypi.org",
+    { host: "api.github.com", secrets: [{ secret: github.GH_TOKEN, header: "authorization", format: bearer }] }
+  ]
+}
+${workflow(`
+  node run {
+    type: shell
+    computer: pr_bot
+    secrets: { github: [GH_TOKEN, GH_HOST] }
+    command: "gh auth status"
+  }
+`)}
+`,
+      true,
+    )
+
+    expect(found).toContain(
+      'Secret "github.GH_HOST" is not allowed for any egress host of computer "pr_bot", so the machine will not receive it',
+    )
+
+    expect(found.some((message) => message.includes('github.GH_TOKEN'))).toBe(false)
+  })
+
   test('errors when two secrets blocks on one shell node list the same var', () => {
     const found = messages(`
 secret github { vars: [GH_TOKEN, GH_HOST] }

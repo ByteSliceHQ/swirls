@@ -82,14 +82,16 @@ The four option schemas are strict: each refuses a key it does not list. `aiNode
 
 A computer block (`deploymentDefinitionComputerBlockSchema`) carries, beside its recipe, the fields that shape a machine at run time. None of them is part of `recipeHash`.
 
-| Field         | Type                                 | Meaning                                                                                          |
-| ------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `repos`       | `DeploymentDefinitionComputerRepo[]` | Working copies each step starts with, in the order written. Empty: none                          |
-| `egress`      | `string[]`                           | Hosts the machine may reach: exact lowercase names, or `*.` and a domain. Empty: no outside host |
-| `idleSeconds` | `number?`                            | How long a machine may sit with no step running before it stops                                  |
-| `keepSeconds` | `number?`                            | Keep one machine for the business and delete it after this long unused. Absent: one per run      |
+| Field         | Type                                   | Meaning                                                                                                                                |
+| ------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `repos`       | `DeploymentDefinitionComputerRepo[]`   | Working copies each step starts with, in the order written. Empty: none                                                                |
+| `egress`      | `DeploymentDefinitionComputerEgress[]` | Hosts the machine may reach: exact lowercase names, or `*.` and a domain, each with the secrets it may receive. Empty: no outside host |
+| `idleSeconds` | `number?`                              | How long a machine may sit with no step running before it stops                                                                        |
+| `keepSeconds` | `number?`                              | Keep one machine for the business and delete it after this long unused. Absent: one per run                                            |
 
 A repository entry has `repo` (`{ kind: 'self' }` or `{ kind: 'named', name }`), `path?` (absent: `repos/<repository name>`), `ref?` (`{ kind: 'deployed' }`, `{ kind: 'head' }`, `{ kind: 'branch', name }` or `{ kind: 'commit', sha }`; absent: `deployed` for a repository the deployment pins, `head` otherwise), `access` (`read` or `change`), `title?`, `depth` (`shallow` or `full`), `submodules` and `lfs`. The host resolves a named repository.
+
+An egress entry is `{ host, secrets }`. Each secret (`DeploymentDefinitionComputerEgressSecret`) is `{ block, variable, header, format }`: the `secret` block and its variable, the request header the value goes in (lower case), and `format` (`bearer` for `Bearer <value>`, `plain` for the value alone). The machine sees only a placeholder for such a secret; the host's gateway writes the real value into the header on requests to that host. A secret that no entry lists is not passed to the machine. A plain string entry, as definitions stored before secrets existed hold, reads as `{ host, secrets: [] }`.
 
 An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with neither a computer nor a sandbox the agent reaches them with no machine. `sandbox` is deprecated.
 

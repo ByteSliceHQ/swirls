@@ -60,10 +60,34 @@ export interface ComputerRepoDecl {
   range: SourceRange
 }
 
-/** One `egress:` host as written. */
+/**
+ * One secret an egress host may receive, as written:
+ * `{ secret: block.VAR, header: "authorization", format: bearer }`.
+ */
+export interface ComputerEgressSecretDecl {
+  /** The `secret` block's name. */
+  block: string
+  /** The variable in that block. */
+  variable: string
+  secretRange: SourceRange
+  /** The request header the gateway writes the value into, as written. */
+  header?: string
+  headerRange?: SourceRange
+  /** `bearer` or `plain`, as written. Absent means `plain`. */
+  format?: string
+  formatRange?: SourceRange
+  range: SourceRange
+}
+
+/**
+ * One `egress:` entry as written: a quoted host, or `{ host: "...", secrets: [...] }`
+ * naming the secrets the host may receive.
+ */
 export interface ComputerEgressHost {
   host: string
   range: SourceRange
+  /** Present only for the object form, even when its list is empty. */
+  secrets?: ComputerEgressSecretDecl[]
 }
 
 /** `idle:` or `keep:` as written, with the seconds it means (`null` when it does not parse). */

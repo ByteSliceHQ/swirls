@@ -47,6 +47,7 @@ export type {
   ComputerDecl,
   ComputerDurationDecl,
   ComputerEgressHost,
+  ComputerEgressSecretDecl,
   ComputerHarnessDecl,
   ComputerRepoDecl,
   ComputerRepoValue,
@@ -115,7 +116,12 @@ export { isReviewCodeField, REVIEW_CODE_FIELDS } from './ast'
 export { channelResponsePolicyToDeploymentPayload } from './channel/validator'
 export { SWIRLS_HARNESSES } from './computer/harness'
 export { COMPUTER_REPO_KEYS } from './computer/parser'
-export { classifyRepoRef, egressHostProblem } from './computer/validator'
+export {
+  classifyRepoRef,
+  EGRESS_SECRET_FORMATS,
+  egressHeaderProblem,
+  egressHostProblem,
+} from './computer/validator'
 export { swirlsHost } from './hosts/swirls'
 export { validateConnectorBlocks } from './connector/validator'
 export { parseDatabaseBlock, parseMigrationBlock } from './database/parser'

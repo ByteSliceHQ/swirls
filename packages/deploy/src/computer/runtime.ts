@@ -7,10 +7,16 @@
 
 import type {
   DeploymentDefinitionComputerBlock,
+  DeploymentDefinitionComputerEgress,
   DeploymentDefinitionComputerRepo,
   DeploymentDefinitionComputerRepoRef,
 } from '@swirls/definition/deployment-definition'
-import { classifyRepoRef, type ComputerDecl, type ComputerRepoDecl } from '@swirls/language'
+import {
+  classifyRepoRef,
+  type ComputerDecl,
+  type ComputerEgressHost,
+  type ComputerRepoDecl,
+} from '@swirls/language'
 
 function lowerRepoRef(
   ref: ComputerRepoDecl['ref'],
@@ -53,6 +59,23 @@ export function lowerComputerRepo(entry: ComputerRepoDecl): DeploymentDefinition
   }
 }
 
+/**
+ * One egress entry as the runtime reads it: the host, and each secret requests
+ * to it may carry with the header it goes in (lower case) and its format
+ * (`plain` when not written).
+ */
+export function lowerComputerEgress(entry: ComputerEgressHost): DeploymentDefinitionComputerEgress {
+  return {
+    host: entry.host,
+    secrets: (entry.secrets ?? []).map((secret) => ({
+      block: secret.block,
+      variable: secret.variable,
+      header: (secret.header ?? '').toLowerCase(),
+      format: secret.format === 'bearer' ? 'bearer' : 'plain',
+    })),
+  }
+}
+
 /** The run-time fields of a computer block in the deployment definition. */
 export function lowerComputerRuntime(
   computer: ComputerDecl,
@@ -62,7 +85,7 @@ export function lowerComputerRuntime(
 
   return {
     repos: (computer.repos ?? []).map(lowerComputerRepo),
-    egress: (computer.egress ?? []).map((entry) => entry.host),
+    egress: (computer.egress ?? []).map(lowerComputerEgress),
     ...(idleSeconds !== undefined ? { idleSeconds } : {}),
     ...(keepSeconds !== undefined ? { keepSeconds } : {}),
   }

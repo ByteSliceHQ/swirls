@@ -9,6 +9,7 @@ import type { ResourceParserDelegate } from '../parser-delegate'
 import type {
   ComputerDecl,
   ComputerEgressHost,
+  ComputerEgressSecretDecl,
   ComputerHarnessDecl,
   ComputerRepoDecl,
   ComputerResourcesDecl,
@@ -704,6 +705,350 @@ function parseRepoList(d: ResourceParserDelegate, key: Token): ComputerRepoDecl[
   return repos
 }
 
+/** `block.VAR`: the secret an egress host may receive. */
+function parseEgressSecretRef(
+  d: ResourceParserDelegate,
+  at: Token,
+): { block: string; variable: string; range: SourceRange } | null {
+  const first = d.peek()
+  const block = bareName(first)
+
+  if (block === null || !first) {
+    d.error(
+      'egress: secret must be written as block.VARIABLE, such as model_keys.OPENAI_API_KEY',
+      first ?? at,
+    )
+
+    skipEntryValue(d)
+    return null
+  }
+
+  d.advance()
+
+  if (d.peek()?.kind !== 'dot') {
+    d.error(
+      `egress: secret must name a variable of the block, as in ${block}.VARIABLE`,
+      d.peek() ?? first,
+    )
+
+    skipEntryValue(d)
+    return null
+  }
+
+  d.advance()
+  const last = d.peek()
+  const variable = bareName(last)
+
+  if (variable === null || !last) {
+    d.error(`egress: expected a variable name after ${block}.`, last ?? first)
+    skipEntryValue(d)
+    return null
+  }
+
+  d.advance()
+
+  return { block, variable, range: rangeFromTokens(first, last) }
+}
+
+const EGRESS_SECRET_KEYS = ['secret', 'header', 'format'] as const
+
+type EgressSecretKey = (typeof EGRESS_SECRET_KEYS)[number]
+
+function isEgressSecretKey(value: string): value is EgressSecretKey {
+  return EGRESS_SECRET_KEYS.some((key) => key === value)
+}
+
+/** `{ secret: block.VAR, header: "authorization", format: bearer }`. */
+function parseEgressSecret(
+  d: ResourceParserDelegate,
+  open: Token,
+): ComputerEgressSecretDecl | null {
+  d.advance()
+
+  const seen = new Set<EgressSecretKey>()
+  let ref: { block: string; variable: string; range: SourceRange } | null = null
+
+  const entry: Pick<ComputerEgressSecretDecl, 'header' | 'headerRange' | 'format' | 'formatRange'> =
+    {}
+
+  let valid = true
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace' || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const key = d.parsePropertyKey()
+
+    if (!key) {
+      d.error('egress: expected secret, header or format', t)
+      d.advance()
+      valid = false
+      continue
+    }
+
+    if (!d.expect('colon')) {
+      d.error(`egress: expected : after ${key}`, d.peek())
+      valid = false
+      continue
+    }
+
+    if (!isEgressSecretKey(key)) {
+      d.error(
+        `Unknown egress secret property "${key}"; expected one of ${EGRESS_SECRET_KEYS.join(', ')}`,
+        t,
+      )
+
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    if (seen.has(key)) {
+      d.error(`egress: "${key}" is written twice in one secret`, t)
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    seen.add(key)
+
+    if (key === 'secret') {
+      ref = parseEgressSecretRef(d, t)
+      continue
+    }
+
+    const tok = d.peek()
+
+    if (key === 'header') {
+      if (tok?.kind === 'string' && typeof tok.value === 'string') {
+        d.advance()
+        entry.header = tok.value
+        entry.headerRange = tok.range
+      } else {
+        d.error('egress: header must be a quoted header name, such as "authorization"', tok ?? t)
+        skipEntryValue(d)
+        valid = false
+      }
+
+      continue
+    }
+
+    const word = bareName(tok)
+
+    if (word !== null && tok) {
+      d.advance()
+      entry.format = word
+      entry.formatRange = tok.range
+    } else {
+      d.error('egress: format must be bearer or plain', tok ?? t)
+      skipEntryValue(d)
+      valid = false
+    }
+  }
+
+  const close = d.expect('rbrace')
+
+  if (!close) {
+    d.error('egress: expected } to close the secret', d.peek())
+    return null
+  }
+
+  if (!seen.has('secret')) {
+    d.error('egress: each secret needs secret: block.VARIABLE', open)
+    return null
+  }
+
+  if (!seen.has('header')) {
+    d.error('egress: each secret needs header, the request header its value goes in', open)
+    return null
+  }
+
+  if (!ref || !valid) {
+    return null
+  }
+
+  return {
+    block: ref.block,
+    variable: ref.variable,
+    secretRange: ref.range,
+    ...entry,
+    range: rangeFromTokens(open, close),
+  }
+}
+
+/** `secrets: [ { ... }, ... ]` inside an egress entry. */
+function parseEgressSecretList(
+  d: ResourceParserDelegate,
+  at: Token,
+): ComputerEgressSecretDecl[] | null {
+  if (!d.expect('lbracket')) {
+    d.error(
+      'egress: secrets expected [ { secret: block.VARIABLE, header: "..." } ]',
+      d.peek() ?? at,
+    )
+
+    skipEntryValue(d)
+    return null
+  }
+
+  const secrets: ComputerEgressSecretDecl[] = []
+  let valid = true
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (t.kind === 'lbrace') {
+      const secret = parseEgressSecret(d, t)
+
+      if (secret) {
+        secrets.push(secret)
+      } else {
+        valid = false
+      }
+
+      continue
+    }
+
+    d.error('egress: each secret is { secret: block.VARIABLE, header: "...", format: bearer }', t)
+    valid = false
+    const before = d.peek()
+    skipEntryValue(d)
+
+    if (d.peek() === before) {
+      d.advance()
+    }
+  }
+
+  if (!d.expect('rbracket')) {
+    d.error('Expected ] after egress secrets', d.peek())
+    return null
+  }
+
+  return valid ? secrets : null
+}
+
+const EGRESS_ENTRY_KEYS = ['host', 'secrets'] as const
+
+type EgressEntryKey = (typeof EGRESS_ENTRY_KEYS)[number]
+
+function isEgressEntryKey(value: string): value is EgressEntryKey {
+  return EGRESS_ENTRY_KEYS.some((key) => key === value)
+}
+
+/** `{ host: "api.example.com", secrets: [...] }`. */
+function parseEgressObject(d: ResourceParserDelegate, open: Token): ComputerEgressHost | null {
+  d.advance()
+
+  const seen = new Set<EgressEntryKey>()
+  let host: string | null = null
+  let secrets: ComputerEgressSecretDecl[] | null = null
+  let valid = true
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace' || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const key = d.parsePropertyKey()
+
+    if (!key) {
+      d.error('egress: expected host or secrets', t)
+      d.advance()
+      valid = false
+      continue
+    }
+
+    if (!d.expect('colon')) {
+      d.error(`egress: expected : after ${key}`, d.peek())
+      valid = false
+      continue
+    }
+
+    if (!isEgressEntryKey(key)) {
+      d.error(
+        `Unknown egress property "${key}"; expected one of ${EGRESS_ENTRY_KEYS.join(', ')}`,
+        t,
+      )
+
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    if (seen.has(key)) {
+      d.error(`egress: "${key}" is written twice in one entry`, t)
+      skipEntryValue(d)
+      valid = false
+      continue
+    }
+
+    seen.add(key)
+
+    if (key === 'host') {
+      const tok = d.peek()
+
+      if (tok?.kind === 'string' && typeof tok.value === 'string') {
+        d.advance()
+        host = tok.value
+      } else {
+        d.error('egress: host must be a quoted string, such as "api.example.com"', tok ?? t)
+        skipEntryValue(d)
+        valid = false
+      }
+
+      continue
+    }
+
+    secrets = parseEgressSecretList(d, t)
+
+    if (secrets === null) {
+      valid = false
+    }
+  }
+
+  const close = d.expect('rbrace')
+
+  if (!close) {
+    d.error('egress: expected } to close the entry', d.peek())
+    return null
+  }
+
+  if (!seen.has('host')) {
+    d.error('egress: an entry needs host, a quoted host name', open)
+    return null
+  }
+
+  if (host === null || !valid) {
+    return null
+  }
+
+  return { host, secrets: secrets ?? [], range: rangeFromTokens(open, close) }
+}
+
 function parseEgressList(d: ResourceParserDelegate, key: Token): ComputerEgressHost[] | null {
   if (!d.expect('lbracket')) {
     d.error('egress: expected [ "host", ... ]', d.peek() ?? key)
@@ -731,7 +1076,21 @@ function parseEgressList(d: ResourceParserDelegate, key: Token): ComputerEgressH
       continue
     }
 
-    d.error('egress: each host must be a quoted string, such as "api.example.com"', t)
+    if (t.kind === 'lbrace') {
+      const entry = parseEgressObject(d, t)
+
+      if (entry) {
+        hosts.push(entry)
+      }
+
+      continue
+    }
+
+    d.error(
+      'egress: each entry must be a quoted host, such as "api.example.com", or { host: "...", secrets: [...] }',
+      t,
+    )
+
     const before = d.peek()
     skipEntryValue(d)
 

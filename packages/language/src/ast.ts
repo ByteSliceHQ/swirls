@@ -36,6 +36,7 @@ export type {
   ComputerDecl,
   ComputerDurationDecl,
   ComputerEgressHost,
+  ComputerEgressSecretDecl,
   ComputerHarnessDecl,
   ComputerRepoDecl,
   ComputerRepoValue,

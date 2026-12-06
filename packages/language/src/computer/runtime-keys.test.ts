@@ -203,8 +203,134 @@ computer box {
 
   test('a bare host is refused at parse time', () => {
     expect(messages('computer box {\n  egress: [example]\n}\n').errors).toEqual([
-      'egress: each host must be a quoted string, such as "api.example.com"',
+      'egress: each entry must be a quoted host, such as "api.example.com", or { host: "...", secrets: [...] }',
     ])
+  })
+})
+
+const MODEL_KEYS = `
+secret model_keys {
+  label: "Model keys"
+  vars: [OPENAI_API_KEY, GITHUB_TOKEN]
+}
+`
+
+describe('computer egress: secrets', () => {
+  test('parses a host with the secrets it may receive beside plain hosts', () => {
+    const { ast, errors } = parse(`${MODEL_KEYS}
+computer box {
+  egress: [
+    "pypi.org",
+    {
+      host: "api.openai.com"
+      secrets: [
+        { secret: model_keys.OPENAI_API_KEY, header: "authorization", format: bearer },
+        { secret: model_keys.GITHUB_TOKEN, header: "x-token" }
+      ]
+    }
+  ]
+}
+`)
+
+    expect(errors).toEqual([])
+    expect(ast.computer[0]?.egress?.[0]).toMatchObject({ host: 'pypi.org' })
+    expect(ast.computer[0]?.egress?.[0]).not.toHaveProperty('secrets')
+
+    expect(ast.computer[0]?.egress?.[1]).toMatchObject({
+      host: 'api.openai.com',
+      secrets: [
+        {
+          block: 'model_keys',
+          variable: 'OPENAI_API_KEY',
+          header: 'authorization',
+          format: 'bearer',
+        },
+        { block: 'model_keys', variable: 'GITHUB_TOKEN', header: 'x-token' },
+      ],
+    })
+
+    expect(validateComputerBlocks(ast)).toEqual([])
+  })
+
+  test('round-trips through the serializer', () => {
+    const source = `${MODEL_KEYS}
+computer box {
+  egress: ["pypi.org", { host: "api.openai.com", secrets: [{ secret: model_keys.OPENAI_API_KEY, header: "authorization", format: bearer }] }]
+}
+`
+
+    const first = parse(source)
+    const again = parse(serialize(first.ast))
+
+    expect(again.errors).toEqual([])
+
+    expect(again.ast.computer[0]?.egress).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ host: 'pypi.org' }),
+        expect.objectContaining({
+          host: 'api.openai.com',
+          secrets: [
+            expect.objectContaining({
+              block: 'model_keys',
+              variable: 'OPENAI_API_KEY',
+              header: 'authorization',
+              format: 'bearer',
+            }),
+          ],
+        }),
+      ]),
+    )
+  })
+
+  test('refuses an undeclared block or variable, a reserved header, an unknown format and a repeat', () => {
+    const found = messages(`${MODEL_KEYS}
+computer box {
+  egress: [
+    {
+      host: "api.example.com"
+      secrets: [
+        { secret: vendor.KEY, header: "authorization" },
+        { secret: model_keys.MISSING, header: "authorization" },
+        { secret: model_keys.OPENAI_API_KEY, header: "Host" },
+        { secret: model_keys.OPENAI_API_KEY, header: "archil-token" },
+        { secret: model_keys.GITHUB_TOKEN, header: "x token" },
+        { secret: model_keys.GITHUB_TOKEN, header: "x-token", format: basic }
+      ]
+    },
+    { host: "plain.example.com", secrets: [] }
+  ]
+}
+`)
+
+    expect(found.errors).toEqual([])
+
+    expect(found.diagnostics).toEqual([
+      'error: Computer "box" egress "api.example.com" names secret "vendor.KEY", but no secret block "vendor" is declared',
+      'error: Computer "box" egress "api.example.com" names secret "model_keys.MISSING", but secret block "model_keys" has no variable "MISSING"',
+      'error: Computer "box" egress "api.example.com" header "Host" is set by the connection itself and cannot carry a secret',
+      'error: Computer "box" egress "api.example.com" lists secret "model_keys.OPENAI_API_KEY" twice',
+      'error: Computer "box" egress "api.example.com" header "archil-token" is kept for the gateway that forwards the machine’s requests',
+      'error: Computer "box" egress "api.example.com" header "x token" is not a header name; use letters, digits and hyphens, such as "authorization"',
+      'error: Computer "box" egress "api.example.com" lists secret "model_keys.GITHUB_TOKEN" twice',
+      'error: Computer "box" egress "api.example.com" format "basic" is not one of bearer, plain',
+      'warning: Computer "box" egress "plain.example.com" lists no secrets; write the host as a plain string, "plain.example.com"',
+    ])
+  })
+
+  test('a secret written without its variable, or without a header, is refused at parse time', () => {
+    expect(
+      messages(`computer box {
+  egress: [{ host: "a.example.com", secrets: [{ secret: model_keys, header: "x-key" }] }]
+}
+`).errors,
+    ).toEqual(['egress: secret must name a variable of the block, as in model_keys.VARIABLE'])
+
+    expect(
+      messages(`computer box {
+  egress: [{ host: "a.example.com", secrets: [{ secret: model_keys.KEY }] }]
+}
+`).errors,
+    ).toEqual(['egress: each secret needs header, the request header its value goes in'])
   })
 })
 
