@@ -905,7 +905,7 @@ agent worker {
     expect(resolved.some((message) => message.includes('undefined computer'))).toBe(false)
   })
 
-  test('rejects sandbox, but not disks, when computer: is set', () => {
+  test('refuses sandbox once, on the agent and each profile, but not disks, when computer: is set', () => {
     const source = `
 ${secret}
 computer pr_bot {}
@@ -928,35 +928,19 @@ agent worker {
     const { ast, errors } = parse(source)
     expect(errors).toEqual([])
     const agent = ast.agent?.[0]
-    const found = validate(ast)
+    const found = validate(ast).filter((diagnostic) => diagnostic.message.includes('sandbox'))
 
-    const sandbox = found.find((diagnostic) =>
-      diagnostic.message.includes('cannot set sandbox together'),
-    )
-
-    const profiles = found.filter((diagnostic) =>
-      diagnostic.message.includes('cannot set sandbox: when the agent'),
-    )
-
-    expect(sandbox?.message).toBe('Agent "worker" cannot set sandbox together with computer:')
-    expect(sandbox?.range).toEqual(agent?.sandbox?.range)
-    expect(found.some((diagnostic) => diagnostic.message.includes('disks'))).toBe(false)
-
-    expect(profiles.map((diagnostic) => diagnostic.message).sort()).toEqual([
-      'Profile "oncall" of agent "worker" cannot set sandbox: when the agent sets computer:',
-      'Profile "other" of agent "worker" cannot set sandbox: when the agent sets computer:',
+    expect(found.map((diagnostic) => [diagnostic.severity, diagnostic.range])).toEqual([
+      ['error', agent?.sandbox?.range],
+      ['error', agent?.profiles?.[0]?.sandbox?.range],
+      ['error', agent?.profiles?.[1]?.sandbox?.range],
     ])
 
-    const oncallSandbox = agent?.profiles?.[0]?.sandbox?.range
-    const otherSandbox = agent?.profiles?.[1]?.sandbox?.range
-    expect(oncallSandbox).toBeDefined()
-    expect(otherSandbox).toBeDefined()
-    expect(profiles[0]?.range).toEqual(oncallSandbox)
-    expect(profiles[1]?.range).toEqual(otherSandbox)
-
-    expect(found.some((diagnostic) => diagnostic.message.includes('undefined computer'))).toBe(
-      false,
+    expect(found[2]?.message).toBe(
+      'Agent "worker" profile "other": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move memoryMiB to resources: { memoryMiB: 256 }.',
     )
+
+    expect(validate(ast).some((diagnostic) => diagnostic.message.includes('disks'))).toBe(false)
   })
 
   test('a computer: with no sandbox or disks is otherwise clean', () => {
@@ -1009,7 +993,7 @@ agent worker {
     expect(found[0]?.range).toEqual(ast.agent?.[0]?.profiles?.[0]?.computerRange)
   })
 
-  test('a legacy agent with sandbox, disks, and a profile sandbox only warns that sandbox is deprecated', () => {
+  test('sandbox on an agent or a profile is an error that says where each field goes', () => {
     const found = diagnostics(`
 ${secret}
 disk kb {}
@@ -1036,12 +1020,12 @@ workflow g {
 
     expect(found.map((diagnostic) => [diagnostic.severity, diagnostic.message])).toEqual([
       [
-        'warning',
-        'Agent "worker": sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead. On the computer, move cpus and memoryMiB to resources: { cpus: 1, memoryMiB: 512 }.',
+        'error',
+        'Agent "worker": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move cpus and memoryMiB to resources: { cpus: 1, memoryMiB: 512 }.',
       ],
       [
-        'warning',
-        'Agent "worker" profile "oncall": sandbox: is deprecated and will be refused in a later release. Declare a computer block and set computer: on the agent instead. On the computer, autoStopMinutes becomes idle: "5m".',
+        'error',
+        'Agent "worker" profile "oncall": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, autoStopMinutes becomes idle: "5m".',
       ],
     ])
   })

@@ -172,7 +172,7 @@ export const deploymentDefinitionAgentBlockSchema = z.object({
    * machine; with `sandbox`, they are mounted into the sandbox.
    */
   disks: z.array(z.string()).optional(),
-  /** Deprecated: the language warns on `sandbox:` and points at `computer`. */
+  /** Refused by the language, which points at `computer`; kept so an older definition still reads. */
   sandbox: deploymentDefinitionAgentSandboxSchema.optional(),
   wallet: deploymentDefinitionAgentWalletSchema.optional(),
   /** Context-engine overrides; absent means the managed defaults apply. */

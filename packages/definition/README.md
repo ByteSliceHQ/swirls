@@ -93,7 +93,7 @@ A repository entry has `repo` (`{ kind: 'self' }` or `{ kind: 'named', name }`),
 
 An egress entry is `{ host, secrets }`. Each secret (`DeploymentDefinitionComputerEgressSecret`) is `{ block, variable, header, format }`: the `secret` block and its variable, the request header the value goes in (lower case), and `format` (`bearer` for `Bearer <value>`, `plain` for the value alone). The machine sees only a placeholder for such a secret; the host's gateway writes the real value into the header on requests to that host. A secret that no entry lists is not passed to the machine. A plain string entry, as definitions stored before secrets existed hold, reads as `{ host, secrets: [] }`.
 
-An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with neither a computer nor a sandbox the agent reaches them with no machine. `sandbox` is deprecated.
+An agent's `disks` no longer excludes `computer`: with a computer they are mounted beside its own disks, and with no computer the agent reaches them with no machine. The language refuses an agent's `sandbox`.
 
 ## Streams
 
