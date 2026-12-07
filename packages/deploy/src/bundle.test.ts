@@ -1526,6 +1526,54 @@ agent sre_assistant {
     })
   })
 
+  test('deploys a shell node with its own time limit', () => {
+    const files = new Map([
+      [
+        'flows.swirls',
+        `computer clerk {}
+
+workflow write_ledger {
+  label: "Write the ledger"
+  root {
+    label: "Start"
+    type: code
+    code: @ts { return {} }
+  }
+  node write {
+    type: shell
+    computer: clerk
+    command: "date >> /disks/ledger/log.txt"
+    timeoutSeconds: 90
+  }
+  flow { root -> write }
+}
+`,
+      ],
+    ])
+
+    const merged = mergeProjectSwirlsFiles(
+      createMemoryRepoFs(files, '/repo'),
+      virtualRepoCwd('/repo'),
+    )
+
+    const { definition, parseError } = buildDeploymentDefinitionPayload(merged)
+    const parsed = parseDeploymentDefinition(definition)
+
+    const node = parsed.success
+      ? parsed.data.workflows?.[0]?.nodes.find((item) => item.name === 'write')
+      : undefined
+
+    expect({ parseError, config: node?.config }).toEqual({
+      parseError: null,
+      config: {
+        type: 'shell',
+        computer: 'clerk',
+        command: 'date >> /disks/ledger/log.txt',
+        timeoutSeconds: 90,
+      },
+    })
+  })
+
   test('refuses a duplicate operation name across files', () => {
     const files = new Map([
       ['a.swirls', 'operation uptime {\n  command: @sh { uptime }\n}\n'],

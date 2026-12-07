@@ -2,7 +2,7 @@
  * Validation for `computer` blocks and `type: shell` nodes.
  */
 
-import { resourceNameSchema } from '@swirls/definition/schemas'
+import { resourceNameSchema, SHELL_NODE_TIMEOUT_SECONDS_MAX } from '@swirls/definition/schemas'
 
 import type {
   AgentDecl,
@@ -468,6 +468,23 @@ export function validateShellNodes(
     if (commandCv && !commandPresent(commandCv)) {
       out.push(
         diag('Shell node requires a non-empty "command" field', commandCv.range ?? node.range),
+      )
+    }
+
+    const timeoutCv = node.configFields.timeoutSeconds
+
+    if (
+      timeoutCv &&
+      (timeoutCv.kind !== 'number' ||
+        !Number.isInteger(timeoutCv.value) ||
+        timeoutCv.value < 1 ||
+        timeoutCv.value > SHELL_NODE_TIMEOUT_SECONDS_MAX)
+    ) {
+      out.push(
+        diag(
+          `Shell node "timeoutSeconds" must be a whole number of seconds from 1 to ${SHELL_NODE_TIMEOUT_SECONDS_MAX}`,
+          timeoutCv.range ?? node.range,
+        ),
       )
     }
 
