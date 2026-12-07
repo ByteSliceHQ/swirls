@@ -442,7 +442,12 @@ export const databaseNodeConfigSchema = z.object({
   run: z.string(),
 })
 
-/** Mounted disk: remote exec or copy_file from a file handle onto the disk. */
+/**
+ * The longest a shell node may ask its command to run (`timeoutSeconds`): an
+ * hour. A runtime may hold a step to less, and says so when it stops one.
+ */
+export const SHELL_NODE_TIMEOUT_SECONDS_MAX = 3_600
+
 /** One bash command on a fresh guest of a named `computer`. */
 export const shellNodeConfigSchema = z.object({
   type: z.literal(nodeTypeMap.shell),
@@ -450,6 +455,12 @@ export const shellNodeConfigSchema = z.object({
   computer: z.string(),
   /** Bash command (@ts snippet or quoted string). */
   command: z.string(),
+  /**
+   * Seconds the command may run before it is stopped and the step fails: a
+   * whole number from 1 to `SHELL_NODE_TIMEOUT_SECONDS_MAX`. Absent, the
+   * runtime's default.
+   */
+  timeoutSeconds: z.number().int().min(1).max(SHELL_NODE_TIMEOUT_SECONDS_MAX).optional(),
 })
 
 /**

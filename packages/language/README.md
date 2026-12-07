@@ -132,6 +132,27 @@ A `repos:` entry is `self` (the repository this file is in), a quoted repository
 
 The validator checks what it can without knowing the business's repositories: a path that is absolute, holds `..` or characters other than letters, digits, `.`, `_`, `-` and `/`; a repository or a path listed twice, and working copies that nest; a `ref` that is neither `deployed`, `head`, a branch name git accepts nor a 40- or 64-character commit id (a quoted `"head"` gets a warning, since it names a branch); an `access` or `depth` it does not know; a `title` without `access: change`. Whether a named repository exists, and whether this file may attach it, is the host's to decide. `egress` refuses a URL, a port, a path, an IP address, upper case, `*` alone and a `*` anywhere but the first label, and warns when a wildcard already covers a host. Durations are written as for every other duration key (`"30m"`, `"12h"`, `"7d"`); `keep` shorter than `idle` gets a warning.
 
+### Shell steps
+
+A `shell` node runs one command on a computer's machine:
+
+```swirls
+node rebuild {
+  type: shell
+  computer: site_desk
+  command: "npm ci && npm run build"
+  timeoutSeconds: 600
+}
+```
+
+| Key              | Value                                                                                       | Absent                |
+| ---------------- | ------------------------------------------------------------------------------------------- | --------------------- |
+| `computer`       | The name of a `computer` block. Required                                                    |                       |
+| `command`        | A quoted string, or `@ts` returning one. Required                                           |                       |
+| `timeoutSeconds` | A whole number of seconds from 1 to 3600: how long the command may run before it is stopped | The runtime's default |
+
+The validator refuses a `timeoutSeconds` that is not a whole number in that range (`SHELL_NODE_TIMEOUT_SECONDS_MAX` in `@swirls/definition/schemas`). A runtime may hold a step to less than it asks. A command has no input. A command that runs past its limit, or exits with a code other than 0, fails the step; the node's `failurePolicy` decides what happens next, as for any failed step.
+
 ### Secrets on a computer
 
 A secret on a computer never reaches the machine. A step that runs on it gets a placeholder in the variable's place, and only for a secret that an `egress` entry lists: requests to that host carry the placeholder, and the platform's gateway puts the real value in the named header on the way out. A secret a step uses that no host lists is not passed to the machine at all, and the validator warns: `Secret "github.GH_HOST" is not allowed for any egress host of computer "pr_bot", so the machine will not receive it`.

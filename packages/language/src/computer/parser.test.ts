@@ -240,6 +240,30 @@ ${workflow(`
     expect(found.filter((message) => message.includes('listed by both'))).toEqual([])
   })
 
+  test('takes a whole number of seconds from 1 to 3600 as a shell node’s timeoutSeconds', () => {
+    const shellWith = (timeout: string) =>
+      messages(`
+computer pr_bot {}
+${workflow(`
+  node run {
+    type: shell
+    computer: pr_bot
+    command: "make test"
+    timeoutSeconds: ${timeout}
+  }
+`)}
+`)
+
+    const refusal = 'Shell node "timeoutSeconds" must be a whole number of seconds from 1 to 3600'
+
+    expect(shellWith('90')).toEqual([])
+    expect(shellWith('3600')).toEqual([])
+    expect(shellWith('0')).toContain(refusal)
+    expect(shellWith('2.5')).toContain(refusal)
+    expect(shellWith('3601')).toContain(refusal)
+    expect(shellWith('"90"')).toContain(refusal)
+  })
+
   test('errors when shell names an unknown computer', () => {
     const found = messages(`
 ${workflow(`

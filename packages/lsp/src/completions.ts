@@ -602,6 +602,11 @@ const PROPERTY_KEYS: CompletionItem[] = [
     insertText: 'devices: { tags: ["kiosk"], os: windows }',
   },
   {
+    label: 'timeoutSeconds',
+    kind: CompletionItemKind.Property,
+    detail: 'Seconds the command may run before it is stopped and the step fails, 1 to 3600',
+  },
+  {
     label: 'waitSeconds',
     kind: CompletionItemKind.Property,
     detail: 'Seconds to wait for a device to collect its run, 30 to 3600 (default 300)',
@@ -1298,7 +1303,7 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
   email: ['from', 'to', 'subject'],
   postgres: ['postgres', 'select', 'insert', 'update', 'delete', 'params', 'condition'],
   disk: ['disk', 'command', 'operation', 'path', 'file', 'overwrite'],
-  shell: ['computer', 'command'],
+  shell: ['computer', 'command', 'timeoutSeconds'],
   device: ['operation', 'device', 'devices', 'input', 'waitSeconds'],
   agent: ['agent', 'prompt', 'profile', 'role', 'tools', 'system', 'model'],
   decision: ['decision', 'state', 'model'],
