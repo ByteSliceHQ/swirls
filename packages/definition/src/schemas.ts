@@ -86,6 +86,7 @@ export const nodeTypeMap = {
   fanout: 'fanout',
   while: 'while',
   agent: 'agent',
+  artifact: 'artifact',
 } as const
 
 export const nodeTypeSchema = z
@@ -693,23 +694,55 @@ export const switchNodeConfigSchema = z.object({
   router: z.string().optional(),
 })
 
+export const artifactOnViolationSchema = z.enum(['fail', 'review', 'warn'])
+
+export const artifactNodeConfigSchema = z.object({
+  type: z.literal(nodeTypeMap.artifact),
+  /** Registered artifact type URI for single-artifact mode (e.g. `"social.linkedin.post"`). */
+  artifact: z.string().min(1).optional(),
+  /** Single-artifact payload (`@ts` code or literal object). */
+  data: z.unknown().optional(),
+  /** Display-only metadata for single-artifact mode (`@ts` code or literal object). */
+  meta: z.unknown().optional(),
+  /** Batch items (`@ts` code or literal array of `{ id, type, data, ... }`). */
+  items: z.unknown().optional(),
+  /** Optional `@ts` validator returning custom `LintIssue[]`. */
+  validate: z.string().optional(),
+  /** Behavior when lint rules report severity `'error'`. */
+  onViolation: artifactOnViolationSchema.optional(),
+})
+
+export const reviewOutcomeSchema = z.enum(['approve', 'revise', 'reject'])
+
 export const reviewActionSchema = z.object({
   id: z
     .string()
     .regex(/^[a-zA-Z0-9_]+$/, 'Action id must contain only letters, numbers, and underscores'),
   label: z.string().min(1, 'Label is required'),
-  outcome: z.enum(['approve', 'reject']),
+  outcome: reviewOutcomeSchema,
 })
 
 export const reviewConfigSchema = z.object({
   enabled: z.boolean(),
+  /** Optional `@ts` predicate evaluated before opening the review gate. */
+  when: z.string().optional(),
+  /** Artifact nodes: inline editability (`true`, `false`, or dot-path allowlist). */
+  editable: z.union([z.boolean(), z.array(z.string().min(1))]).optional(),
+  /** Artifact batch nodes: allow per-item approve / revise / reject. */
+  allowPartial: z.boolean().optional(),
+  /** Artifact nodes: allow approving items that still have error-level lint issues. */
+  allowApproveWithErrors: z.boolean().optional(),
   title: z.string().optional(),
   description: z.string().optional(),
   content: z.string().optional(),
+  /** Deprecated: retained so legacy `.swirls` files continue to pass inspection. */
   approvedOutput: z.string().optional(),
+  /** Deprecated: retained so legacy `.swirls` files continue to pass inspection. */
   rejectedOutput: z.string().optional(),
   schema: jsonSchemaSchema.optional().nullable(),
   actions: z.array(reviewActionSchema).optional(),
+  /** Behavior on reject: `'fail'` (default) fails the node; `'output'` settles with `outcome: 'reject'`. */
+  onReject: z.enum(['fail', 'output']).optional(),
 })
 
 /** Failure policy when a node execution throws (used by durable DAG engine). */
@@ -744,6 +777,7 @@ export const workflowNodeConfigSchema = z.intersection(
     streamNodeConfigSchema,
     switchNodeConfigSchema,
     waitNodeConfigSchema,
+    artifactNodeConfigSchema,
   ]),
   z.object({
     failurePolicy: failurePolicySchema.optional(),
@@ -818,7 +852,10 @@ export type ParallelNodeConfig = z.infer<typeof parallelNodeConfigSchema>
 export type StreamNodeConfig = z.infer<typeof streamNodeConfigSchema>
 export type SwitchNodeConfig = z.infer<typeof switchNodeConfigSchema>
 export type WaitNodeConfig = z.infer<typeof waitNodeConfigSchema>
+export type ArtifactOnViolation = z.infer<typeof artifactOnViolationSchema>
+export type ArtifactNodeConfig = z.infer<typeof artifactNodeConfigSchema>
 export type FailurePolicy = z.infer<typeof failurePolicySchema>
+export type ReviewOutcome = z.infer<typeof reviewOutcomeSchema>
 export type ReviewAction = z.infer<typeof reviewActionSchema>
 export type ReviewConfig = z.infer<typeof reviewConfigSchema>
 export type FormTriggerConfig = z.infer<typeof formTriggerConfigSchema>
@@ -913,6 +950,7 @@ export const NODE_CREDIT_POLICIES: Record<NodeType, NodeCreditPolicy> = {
   database: { kind: 'flat', credits: 1 },
   switch: { kind: 'flat', credits: 0 },
   wait: { kind: 'flat', credits: 0 },
+  artifact: { kind: 'flat', credits: 1 },
 }
 
 /**

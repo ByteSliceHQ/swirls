@@ -87,6 +87,8 @@ export type TokenKind =
   | 'rbrace'
   | 'lbracket'
   | 'rbracket'
+  | 'lparen'
+  | 'rparen'
   | 'colon'
   | 'comma'
   | 'dot'
@@ -1109,6 +1111,26 @@ export class Lexer {
       return {
         kind: 'rbracket',
         value: ']',
+        range: range(start, this.startPos()),
+      }
+    }
+
+    if (ch === '(') {
+      this.advance()
+
+      return {
+        kind: 'lparen',
+        value: '(',
+        range: range(start, this.startPos()),
+      }
+    }
+
+    if (ch === ')') {
+      this.advance()
+
+      return {
+        kind: 'rparen',
+        value: ')',
         range: range(start, this.startPos()),
       }
     }

@@ -2543,6 +2543,8 @@ class Parser {
     let inputSchemaRefRange: SourceRange | undefined
     let outputSchemaRef: string | undefined
     let outputSchemaRefRange: SourceRange | undefined
+    let outputArtifactSchemaType: string | undefined
+    let outputArtifactSchemaRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
     let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
@@ -2688,6 +2690,17 @@ class Parser {
               },
             }
           }
+        } else if (
+          next?.kind === 'identifier' &&
+          next.value === 'artifact' &&
+          this.tokens[this.index + 1]?.kind === 'lparen'
+        ) {
+          const parsed = this.parseArtifactSchemaCall()
+
+          if (parsed) {
+            outputArtifactSchemaType = parsed.type
+            outputArtifactSchemaRange = parsed.range
+          }
         } else if (next?.kind === 'identifier') {
           const idTok = this.advance()!
           outputSchemaRef = idTok.value as string
@@ -2767,6 +2780,8 @@ class Parser {
       inputSchemaRefRange,
       outputSchemaRef,
       outputSchemaRefRange,
+      outputArtifactSchemaType,
+      outputArtifactSchemaRange,
       reviewConfig,
       reviewConfigKinds,
       reviewSchemaRefRange,
@@ -2809,6 +2824,8 @@ class Parser {
     let outputSchemaBlock: JsonBlockInfo | undefined
     let outputSchemaRef: string | undefined
     let outputSchemaRefRange: SourceRange | undefined
+    let outputArtifactSchemaType: string | undefined
+    let outputArtifactSchemaRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
     let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
@@ -2845,12 +2862,12 @@ class Parser {
 
       this.noteProp(seenProps, 'node', t, key)
 
-      /** `subgraph { ... }` has no colon (unlike other node properties). */
-      if (key === 'subgraph') {
+      /** `subgraph { ... }` or `body { ... }` has no colon (unlike other node properties). */
+      if (key === 'subgraph' || (key === 'body' && this.peek()?.kind === 'lbrace')) {
         const subKw = this.tokens[this.index - 1]
 
         if (!this.expect('lbrace')) {
-          this.error('Expected { after subgraph', this.peek())
+          this.error(`Expected { after ${key}`, this.peek())
           this.skipToNextBlock()
           return null
         }
@@ -2968,6 +2985,17 @@ class Parser {
               },
             }
           }
+        } else if (
+          next?.kind === 'identifier' &&
+          next.value === 'artifact' &&
+          this.tokens[this.index + 1]?.kind === 'lparen'
+        ) {
+          const parsed = this.parseArtifactSchemaCall()
+
+          if (parsed) {
+            outputArtifactSchemaType = parsed.type
+            outputArtifactSchemaRange = parsed.range
+          }
         } else if (next?.kind === 'identifier') {
           const idTok = this.advance()!
           outputSchemaRef = idTok.value as string
@@ -3042,6 +3070,8 @@ class Parser {
       outputSchemaBlock,
       outputSchemaRef,
       outputSchemaRefRange,
+      outputArtifactSchemaType,
+      outputArtifactSchemaRange,
       reviewConfig,
       reviewConfigKinds,
       reviewSchemaRefRange,
@@ -3122,6 +3152,18 @@ class Parser {
       }
     }
 
+    if (t.kind === 'fenced_block' && t.fencedLang === 'json') {
+      const tok = this.advance()!
+
+      try {
+        const parsed = JSON.parse(tok.fencedContent ?? '{}') as unknown
+        return this.jsonToConfigValue(parsed, tok.range)
+      } catch {
+        this.error('Invalid JSON in @json block', tok)
+        return undefined
+      }
+    }
+
     // Script blocks belong to an `operation`. They are not a node config
     // value, so nothing here turns one into code that would be evaluated.
     if (
@@ -3144,6 +3186,69 @@ class Parser {
     }
 
     return undefined
+  }
+
+  /** Parse `artifact("<type>")` schema reference call. */
+  private parseArtifactSchemaCall(): { type: string; range: SourceRange } | undefined {
+    const start = this.advance()
+
+    if (!start || !this.expect('lparen')) {
+      return undefined
+    }
+
+    const argTok = this.peek()
+
+    if (!argTok || argTok.kind !== 'string' || typeof argTok.value !== 'string') {
+      this.error('Expected artifact type string inside artifact("...")', argTok ?? start)
+      return undefined
+    }
+
+    this.advance()
+    const end = this.expect('rparen') ?? argTok
+
+    return {
+      type: argTok.value,
+      range: rangeFromTokens(start, end),
+    }
+  }
+
+  /** Convert parsed JSON from a `@json { ... }` block into a ConfigValue tree. */
+  private jsonToConfigValue(value: unknown, range: SourceRange): ConfigValue {
+    if (value === null) {
+      return { kind: 'null', value: null, range }
+    }
+
+    if (typeof value === 'string') {
+      return { kind: 'string', value, range }
+    }
+
+    if (typeof value === 'number') {
+      return { kind: 'number', value, range }
+    }
+
+    if (typeof value === 'boolean') {
+      return { kind: 'boolean', value, range }
+    }
+
+    if (Array.isArray(value)) {
+      return {
+        kind: 'array',
+        value: value.map((item) => this.jsonToConfigValue(item, range)),
+        range,
+      }
+    }
+
+    if (typeof value === 'object') {
+      const obj: Record<string, ConfigValue> = {}
+
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        obj[k] = this.jsonToConfigValue(v, range)
+      }
+
+      return { kind: 'object', value: obj, range }
+    }
+
+    return { kind: 'null', value: null, range }
   }
 
   private parseConfigObject(): Record<string, ConfigValue> | undefined {

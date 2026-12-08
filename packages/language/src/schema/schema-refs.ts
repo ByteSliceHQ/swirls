@@ -2,6 +2,8 @@
  * Named top-level `schema` blocks: resolution map and validation helpers.
  */
 
+import { getArtifactJsonSchema } from '@swirls/definition/artifact-schemas'
+
 import type { Diagnostic, JsonSchemaLiteral, SourceRange, SwirlsFile } from '../ast'
 import { resolveNamedSchemasFromDecls } from './named-schema-resolve'
 
@@ -102,42 +104,58 @@ export function inlineNamedSchemaRefs(
     }
   })
 
+  const inlineNode = (
+    n: SwirlsFile['workflows'][number]['nodes'][number],
+  ): SwirlsFile['workflows'][number]['nodes'][number] => {
+    const {
+      inputSchemaRef: _inputSchemaRef,
+      inputSchemaRefRange: _inputSchemaRefRange,
+      outputSchemaRef: _outputSchemaRef,
+      outputSchemaRefRange: _outputSchemaRefRange,
+      outputArtifactSchemaType: _outputArtifactSchemaType,
+      outputArtifactSchemaRange: _outputArtifactSchemaRange,
+      ...rest
+    } = n
+
+    const inputResolved = n.inputSchemaRef ? lit(n.inputSchemaRef) : undefined
+
+    const outputResolved = n.outputArtifactSchemaType
+      ? (getArtifactJsonSchema(n.outputArtifactSchemaType) as JsonSchemaLiteral | undefined)
+      : n.outputSchemaRef
+        ? lit(n.outputSchemaRef)
+        : undefined
+
+    const reviewConfig =
+      n.reviewConfig && typeof n.reviewConfig === 'object' && !Array.isArray(n.reviewConfig)
+        ? (() => {
+            const raw = n.reviewConfig as Record<string, unknown>
+            const { schemaRef, ...reviewRest } = raw
+
+            if (typeof schemaRef !== 'string') {
+              return n.reviewConfig
+            }
+
+            const resolved = lit(schemaRef)
+            return resolved !== undefined ? { ...reviewRest, schema: resolved } : reviewRest
+          })()
+        : n.reviewConfig
+
+    const subgraph = n.subgraph
+      ? { ...n.subgraph, nodes: n.subgraph.nodes.map(inlineNode) }
+      : undefined
+
+    return {
+      ...rest,
+      ...(inputResolved !== undefined ? { inputSchema: inputResolved } : {}),
+      ...(outputResolved !== undefined ? { outputSchema: outputResolved } : {}),
+      ...(reviewConfig !== undefined ? { reviewConfig } : {}),
+      ...(subgraph !== undefined ? { subgraph } : {}),
+    }
+  }
+
   const workflows = ast.workflows.map((g) => ({
     ...g,
-    nodes: g.nodes.map((n) => {
-      const {
-        inputSchemaRef: _inputSchemaRef,
-        inputSchemaRefRange: _inputSchemaRefRange,
-        outputSchemaRef: _outputSchemaRef,
-        outputSchemaRefRange: _outputSchemaRefRange,
-        ...rest
-      } = n
-
-      const inputResolved = n.inputSchemaRef ? lit(n.inputSchemaRef) : undefined
-      const outputResolved = n.outputSchemaRef ? lit(n.outputSchemaRef) : undefined
-
-      const reviewConfig =
-        n.reviewConfig && typeof n.reviewConfig === 'object' && !Array.isArray(n.reviewConfig)
-          ? (() => {
-              const raw = n.reviewConfig as Record<string, unknown>
-              const { schemaRef, ...reviewRest } = raw
-
-              if (typeof schemaRef !== 'string') {
-                return n.reviewConfig
-              }
-
-              const resolved = lit(schemaRef)
-              return resolved !== undefined ? { ...reviewRest, schema: resolved } : reviewRest
-            })()
-          : n.reviewConfig
-
-      return {
-        ...rest,
-        ...(inputResolved !== undefined ? { inputSchema: inputResolved } : {}),
-        ...(outputResolved !== undefined ? { outputSchema: outputResolved } : {}),
-        ...(reviewConfig !== undefined ? { reviewConfig } : {}),
-      }
-    }),
+    nodes: g.nodes.map(inlineNode),
   }))
 
   const goals = (ast.goals ?? []).map((goal) => {

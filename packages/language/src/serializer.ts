@@ -1005,7 +1005,9 @@ function serializeRoot(n: NodeDecl): string {
     }
   }
 
-  if (n.outputSchemaRef != null && n.outputSchemaRef !== '') {
+  if (n.outputArtifactSchemaType != null && n.outputArtifactSchemaType !== '') {
+    lines.push(`    outputSchema: artifact(${escapeString(n.outputArtifactSchemaType)})`)
+  } else if (n.outputSchemaRef != null && n.outputSchemaRef !== '') {
     lines.push(`    outputSchema: ${n.outputSchemaRef}`)
   } else if (n.outputSchema != null) {
     if (n.outputSchemaBlock != null) {
@@ -1062,7 +1064,9 @@ function serializeNode(n: NodeDecl): string {
     lines.push(`    format: ${n.outputFormat}`)
   }
 
-  if (n.outputSchemaRef != null && n.outputSchemaRef !== '') {
+  if (n.outputArtifactSchemaType != null && n.outputArtifactSchemaType !== '') {
+    lines.push(`    schema: artifact(${escapeString(n.outputArtifactSchemaType)})`)
+  } else if (n.outputSchemaRef != null && n.outputSchemaRef !== '') {
     lines.push(`    schema: ${n.outputSchemaRef}`)
   } else if (n.outputSchema != null) {
     if (n.outputSchemaBlock != null) {
