@@ -1285,9 +1285,9 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
   wait: [],
   graph: ['workflow', 'graph', 'input'],
   workflow: ['workflow', 'graph', 'input'],
-  map: ['items', 'maxItems', 'subgraph', 'workflow', 'graph'],
-  fanout: ['items', 'maxItems', 'concurrency', 'subgraph', 'workflow', 'graph'],
-  while: ['input', 'condition', 'update', 'maxIterations', 'subgraph', 'workflow', 'graph'],
+  map: ['items', 'maxItems', 'subgraph', 'body', 'workflow', 'graph'],
+  fanout: ['items', 'maxItems', 'concurrency', 'subgraph', 'body', 'workflow', 'graph'],
+  while: ['input', 'condition', 'update', 'maxIterations', 'subgraph', 'body', 'workflow', 'graph'],
   stream: [
     'stream',
     'version',
@@ -1307,6 +1307,7 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
   device: ['operation', 'device', 'devices', 'input', 'waitSeconds'],
   agent: ['agent', 'prompt', 'profile', 'role', 'tools', 'system', 'model'],
   decision: ['decision', 'state', 'model'],
+  artifact: ['artifact', 'data', 'meta', 'items', 'validate', 'onViolation'],
 }
 
 function getNodePropertiesForType(nodeType: string): CompletionItem[] {

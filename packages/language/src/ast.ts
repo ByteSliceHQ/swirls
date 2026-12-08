@@ -101,6 +101,7 @@ export const REVIEW_CODE_FIELDS = [
   'title',
   'description',
   'content',
+  'when',
   'approvedOutput',
   'rejectedOutput',
 ] as const
@@ -293,6 +294,9 @@ export interface NodeDecl {
   /** `schema:` / `outputSchema:` reference to a top-level `schema` block (node output schema). */
   outputSchemaRef?: string
   outputSchemaRefRange?: SourceRange
+  /** `schema: artifact("<type>")` reference to a built-in artifact JSON Schema. */
+  outputArtifactSchemaType?: string
+  outputArtifactSchemaRange?: SourceRange
   reviewConfig?: ReviewConfigLiteral
   /**
    * Which `reviewConfig` fields were written as `@ts { … }` or `@sql { … }`,

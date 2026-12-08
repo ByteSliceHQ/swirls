@@ -1,6 +1,8 @@
+import { BUILTIN_ARTIFACT_TYPES, getArtifactJsonSchema } from '@swirls/definition/artifact-schemas'
 import {
   aiKindSchema,
   aiProviderSchema,
+  artifactOnViolationSchema,
   nodeTypeMap,
   nodeTypeSchema,
   outputFormatSchema,
@@ -208,6 +210,7 @@ const NODE_TYPE_REQUIRED_FIELDS: Record<string, string[]> = {
   agent: ['agent', 'prompt'],
   email: ['from', 'to', 'subject'],
   parallel: ['operation', 'objective'],
+  artifact: [],
 }
 
 /** Upstream APIs define response shape; user `schema:` is not allowed. */
@@ -1508,6 +1511,63 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         }
       }
 
+      if (node.outputArtifactSchemaType !== undefined) {
+        if (!getArtifactJsonSchema(node.outputArtifactSchemaType)) {
+          out.push(
+            diag(
+              `Unknown artifact schema "${node.outputArtifactSchemaType}". Must be one of: ${BUILTIN_ARTIFACT_TYPES.join(', ')}`,
+              node.outputArtifactSchemaRange ?? node.range,
+            ),
+          )
+        }
+      }
+
+      if (node.type === 'artifact') {
+        const hasSingle =
+          node.configFields.artifact !== undefined || node.configFields.data !== undefined
+
+        const hasBatch = node.configFields.items !== undefined
+
+        if (!hasSingle && !hasBatch) {
+          out.push(
+            diag(
+              'Artifact node requires either "artifact" + "data" (single mode) or "items" (batch mode)',
+              node.range,
+            ),
+          )
+        } else if (hasSingle && hasBatch) {
+          out.push(
+            diag(
+              'Artifact node cannot declare both single-mode ("artifact"/"data") and batch-mode ("items")',
+              node.range,
+            ),
+          )
+        } else if (hasSingle) {
+          if (node.configFields.artifact === undefined) {
+            out.push(diag('Single-mode artifact node requires "artifact" type URI', node.range))
+          }
+
+          if (node.configFields.data === undefined) {
+            out.push(diag('Single-mode artifact node requires "data"', node.range))
+          }
+        }
+
+        const ovCv = node.configFields.onViolation
+
+        if (ovCv?.kind === 'string') {
+          const parsedOv = artifactOnViolationSchema.safeParse(ovCv.value)
+
+          if (!parsedOv.success) {
+            out.push(
+              diag(
+                `Invalid artifact onViolation "${ovCv.value}". Must be one of: ${artifactOnViolationSchema.options.join(', ')}`,
+                ovCv.range ?? node.range,
+              ),
+            )
+          }
+        }
+      }
+
       if (
         node.reviewConfig != null &&
         typeof node.reviewConfig === 'object' &&
@@ -1525,6 +1585,26 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
             out.push(diag(msg, node.range))
           }
+        }
+
+        if (rawRc.approvedOutput !== undefined) {
+          out.push(
+            diag(
+              'review: "approvedOutput" is deprecated; prefer a dedicated `type: artifact` node with downstream steps',
+              node.range,
+              'warning',
+            ),
+          )
+        }
+
+        if (rawRc.rejectedOutput !== undefined) {
+          out.push(
+            diag(
+              'review: "rejectedOutput" is deprecated; prefer `onReject: "output"` with a downstream `switch` node',
+              node.range,
+              'warning',
+            ),
+          )
         }
       }
     }
