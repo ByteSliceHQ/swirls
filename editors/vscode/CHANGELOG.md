@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+### Minor Changes
+
+- e5ab364: Add the `artifact` node type with `artifact("...")` schema references, `review.enabled` / `review.allowPartial` / `review.editable`, inline `while` loop `body { ... }` blocks, and `revisionNotes` loop feedback, while marking `sendsOnApproval` as deprecated.
+
 ## 0.5.0
 
 ### Minor Changes
