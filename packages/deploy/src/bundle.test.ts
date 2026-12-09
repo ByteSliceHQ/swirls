@@ -2323,4 +2323,25 @@ agent operator {
 
     expect(parsed.data.agentBlocks?.[0]?.provider).toBe('openai')
   })
+
+  test('an agent on swirls with no model reaches the definition with an empty model', () => {
+    const result = parse(`
+agent operator {
+  provider: swirls
+}
+`)
+
+    expect(result.errors).toEqual([])
+    const { definition, parseError } = buildDeploymentDefinitionPayload(result.ast)
+    expect(parseError).toBeNull()
+    const parsed = parseDeploymentDefinition(definition)
+    expect(parsed.success).toBe(true)
+
+    if (!parsed.success) {
+      return
+    }
+
+    expect(parsed.data.agentBlocks?.[0]).toMatchObject({ provider: 'swirls', model: '' })
+    expect(parsed.data.agentBlocks?.[0]?.secretsRef).toBeUndefined()
+  })
 })
