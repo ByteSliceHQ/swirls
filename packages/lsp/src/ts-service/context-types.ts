@@ -246,6 +246,29 @@ function reviewSchemaLit(
   )
 }
 
+function appsTypeForContext(fileAst?: SwirlsFile, workspace?: WorkspaceResourceIndex): string {
+  const names = new Set<string>()
+
+  for (const app of fileAst?.apps ?? []) {
+    names.add(app.name)
+  }
+
+  for (const name of workspace?.apps.keys() ?? []) {
+    names.add(name)
+  }
+
+  if (names.size === 0) {
+    return '{ readonly [name: string]: { readonly url: string; readonly token: string } }'
+  }
+
+  const entries = [...names].sort().map((name) => {
+    const key = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name) ? name : JSON.stringify(name)
+    return `    readonly ${key}: { readonly url: string; readonly token: string }`
+  })
+
+  return `{\n${entries.join('\n')}\n  }`
+}
+
 function secretsTypeForNode(node: NodeDecl | undefined): string {
   if (!node) {
     return EMBEDDED_OPEN_OBJECT
@@ -794,11 +817,13 @@ export function generateContextTypePreamble(
   const dbSection = dbSectionForNode(currentNode, configKey, databases)
   const dbDeclarations = dbSection ? `${dbSection.declarations}\n\n` : ''
   const dbField = dbSection?.dbField ?? ''
+  const appsType = appsTypeForContext(fileAst, workspace)
 
   return `${dbDeclarations}${typePreamble}type SwirlsContext = {
   nodes: ${nodesType}
   reviews: ${reviewsType}${secretsField}
   vars: { [key: string]: string }
+  apps: ${appsType}
   env: string
   meta: { triggerId: string | null; triggerType: string | null }${iterationField}${dbField}
 }

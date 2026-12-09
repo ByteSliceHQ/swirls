@@ -15,6 +15,7 @@ import type {
   AppBrandAvatar,
   AppBrandTokenMap,
   AppBrandTokens,
+  AppCronDecl,
   AppDecl,
   AppLanding,
   AppLandingDiscover,
@@ -27,6 +28,7 @@ import type {
   AppPage,
   AppReservedField,
   AppReservedFieldName,
+  AppSecretRef,
   AppShell,
   AppShellRegion,
 } from './ast'
@@ -1577,6 +1579,272 @@ function parsePageBlock(d: ResourceParserDelegate, start: Token): AppPage | null
   return page
 }
 
+function parseBareIdentifierList(
+  d: ResourceParserDelegate,
+  fieldName: string,
+): { names: string[]; ranges: SourceRange[] } | null {
+  if (!d.expect('lbracket')) {
+    d.error(`Expected [ after ${fieldName}:`, d.peek())
+    return null
+  }
+
+  const names: string[] = []
+  const ranges: SourceRange[] = []
+
+  while (!d.eof()) {
+    const token = d.peek()
+
+    if (!token || token.kind === 'rbracket') {
+      break
+    }
+
+    if (token.kind === 'block_comment' || token.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (
+      (token.kind !== 'identifier' && token.kind !== 'keyword') ||
+      typeof token.value !== 'string'
+    ) {
+      d.error(`app ${fieldName} entries must be bare resource identifiers`, token)
+      d.advance()
+      continue
+    }
+
+    d.advance()
+    names.push(token.value)
+    ranges.push({ ...token.range })
+
+    const next = d.peek()
+
+    if (next?.kind !== 'comma' && next?.kind !== 'rbracket') {
+      d.error(`Expected , or ] after ${fieldName} entry`, next)
+    }
+  }
+
+  if (!d.expect('rbracket')) {
+    d.error(`Expected ] after ${fieldName} list`, d.peek())
+    return null
+  }
+
+  return { names, ranges }
+}
+
+function parseAppSecretRefList(d: ResourceParserDelegate): AppSecretRef[] | null {
+  if (!d.expect('lbracket')) {
+    d.error('Expected [ after secrets:', d.peek())
+    return null
+  }
+
+  const refs: AppSecretRef[] = []
+
+  while (!d.eof()) {
+    const token = d.peek()
+
+    if (!token || token.kind === 'rbracket') {
+      break
+    }
+
+    if (token.kind === 'block_comment' || token.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (
+      (token.kind !== 'identifier' && token.kind !== 'keyword') ||
+      typeof token.value !== 'string'
+    ) {
+      d.error(
+        'app secrets entries must be written as block.VAR (for example vendor_keys.RESEND_API_KEY)',
+        token,
+      )
+
+      d.advance()
+      continue
+    }
+
+    const blockTok = token
+    const blockName = token.value
+    d.advance()
+
+    if (d.peek()?.kind !== 'dot') {
+      d.error(
+        `app secrets entry "${blockName}" must name a variable as ${blockName}.VAR`,
+        d.peek() ?? blockTok,
+      )
+
+      continue
+    }
+
+    d.advance()
+    const varTok = d.peek()
+
+    if (
+      !varTok ||
+      (varTok.kind !== 'identifier' && varTok.kind !== 'keyword') ||
+      typeof varTok.value !== 'string'
+    ) {
+      d.error(`Expected a secret variable name after "${blockName}."`, varTok ?? blockTok)
+      continue
+    }
+
+    d.advance()
+
+    refs.push({
+      blockName,
+      varName: varTok.value,
+      range: rangeFromTokens(blockTok, varTok),
+    })
+
+    const next = d.peek()
+
+    if (next?.kind !== 'comma' && next?.kind !== 'rbracket') {
+      d.error('Expected , or ] after secret reference', next)
+    }
+  }
+
+  if (!d.expect('rbracket')) {
+    d.error('Expected ] after secrets list', d.peek())
+    return null
+  }
+
+  return refs
+}
+
+function parseAppCronEntry(d: ResourceParserDelegate, openTok: Token): AppCronDecl | null {
+  if (!d.expect('lbrace')) {
+    d.error('Expected { for app cron entry', openTok)
+    return null
+  }
+
+  let path = ''
+  let pathRange: SourceRange | undefined
+  let schedule = ''
+  let scheduleRange: SourceRange | undefined
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const keyTok = d.peek()
+    const key = d.parsePropertyKey()
+
+    if (!key) {
+      break
+    }
+
+    if (!d.expect('colon')) {
+      d.error('Expected : after cron property', d.peek())
+      break
+    }
+
+    const valTok = d.peek()
+    const val = d.parseValue()
+
+    if (key === 'path') {
+      if (typeof val === 'string') {
+        path = val
+        pathRange = valTok ? { ...valTok.range } : undefined
+      } else {
+        d.error('app cron path must be a quoted string', valTok ?? t)
+      }
+
+      continue
+    }
+
+    if (key === 'schedule') {
+      if (typeof val === 'string') {
+        schedule = val
+        scheduleRange = valTok ? { ...valTok.range } : undefined
+      } else {
+        d.error('app cron schedule must be a quoted string', valTok ?? t)
+      }
+
+      continue
+    }
+
+    d.error(`Unknown app cron property "${key}" — only path and schedule`, keyTok ?? t)
+  }
+
+  const endTok = d.expect('rbrace') ?? d.peek() ?? openTok
+  return {
+    path,
+    pathRange,
+    schedule,
+    scheduleRange,
+    range: rangeFromTokens(openTok, endTok),
+  }
+}
+
+function parseAppCronsList(
+  d: ResourceParserDelegate,
+): { crons: AppCronDecl[]; range: SourceRange } | null {
+  const openTok = d.peek()
+
+  if (!d.expect('lbracket') || !openTok) {
+    d.error('Expected [ after crons:', d.peek())
+    return null
+  }
+
+  const crons: AppCronDecl[] = []
+
+  while (!d.eof()) {
+    const token = d.peek()
+
+    if (!token || token.kind === 'rbracket') {
+      break
+    }
+
+    if (token.kind === 'block_comment' || token.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (token.kind !== 'lbrace') {
+      d.error(
+        'app crons entries must be objects: { path: "/api/cron/...", schedule: "*/5 * * * *" }',
+        token,
+      )
+
+      d.parseValue()
+      continue
+    }
+
+    const entry = parseAppCronEntry(d, token)
+
+    if (entry) {
+      crons.push(entry)
+    }
+
+    const next = d.peek()
+
+    if (next?.kind !== 'comma' && next?.kind !== 'rbracket') {
+      d.error('Expected , or ] after cron entry', next)
+    }
+  }
+
+  const closeTok = d.expect('rbracket')
+
+  if (!closeTok) {
+    d.error('Expected ] after crons list', d.peek())
+    return null
+  }
+
+  return {
+    crons,
+    range: rangeFromTokens(openTok, closeTok),
+  }
+}
+
 export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): AppDecl | null {
   const start = d.expect('keyword')
 
@@ -1610,6 +1878,35 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
 
   let label: string | undefined
   let description: string | undefined
+  let repo: string | undefined
+  let repoRange: SourceRange | undefined
+  let path: string | undefined
+  let pathRange: SourceRange | undefined
+  let framework: string | undefined
+  let frameworkRange: SourceRange | undefined
+  let access: string | undefined
+  let accessRange: SourceRange | undefined
+  let privateDatabase: boolean | undefined
+  let privateDatabaseRange: SourceRange | undefined
+  let databases: string[] | undefined
+  let databasesRanges: SourceRange[] | undefined
+  let workflows: string[] | undefined
+  let workflowsRanges: SourceRange[] | undefined
+  let agents: string[] | undefined
+  let agentsRanges: SourceRange[] | undefined
+  let webhooks: string[] | undefined
+  let webhooksRanges: SourceRange[] | undefined
+  let streams: string[] | undefined
+  let streamsRanges: SourceRange[] | undefined
+  let disks: string[] | undefined
+  let disksRanges: SourceRange[] | undefined
+  let secrets: AppSecretRef[] | undefined
+  let migrate: string | undefined
+  let migrateRange: SourceRange | undefined
+  let healthPath: string | undefined
+  let healthPathRange: SourceRange | undefined
+  let crons: AppCronDecl[] | undefined
+  let cronsRange: SourceRange | undefined
   let icon: string | undefined
   let brand: AppBrand | undefined
   let audience: AppAudience | undefined
@@ -1720,20 +2017,132 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
       break
     }
 
-    if (key === 'label' || key === 'description' || key === 'icon') {
+    if (
+      key === 'label' ||
+      key === 'description' ||
+      key === 'icon' ||
+      key === 'repo' ||
+      key === 'path' ||
+      key === 'migrate' ||
+      key === 'healthPath'
+    ) {
       const valTok = d.peek()
       const val = d.parseValue()
 
       if (typeof val === 'string') {
+        const range = valTok ? { ...valTok.range } : undefined
+
         if (key === 'label') {
           label = val
         } else if (key === 'description') {
           description = val
-        } else {
+        } else if (key === 'icon') {
           icon = val
+        } else if (key === 'repo') {
+          repo = val
+          repoRange = range
+        } else if (key === 'path') {
+          path = val
+          pathRange = range
+        } else if (key === 'migrate') {
+          migrate = val
+          migrateRange = range
+        } else {
+          healthPath = val
+          healthPathRange = range
         }
       } else {
         d.error(`app ${key} must be a quoted string`, valTok ?? t)
+      }
+
+      continue
+    }
+
+    if (key === 'framework' || key === 'access') {
+      const valTok = d.peek()
+      const parsed = parseReferenceName(d)
+
+      if (parsed) {
+        if (key === 'framework') {
+          framework = parsed.value
+          frameworkRange = parsed.range
+        } else {
+          access = parsed.value
+          accessRange = parsed.range
+        }
+      } else {
+        d.error(`app ${key} must be an identifier or string`, valTok ?? t)
+        d.parseValue()
+      }
+
+      continue
+    }
+
+    if (key === 'privateDatabase') {
+      const valTok = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'boolean') {
+        privateDatabase = val
+        privateDatabaseRange = valTok ? { ...valTok.range } : undefined
+      } else {
+        d.error('app privateDatabase must be true or false', valTok ?? t)
+      }
+
+      continue
+    }
+
+    if (
+      key === 'databases' ||
+      key === 'workflows' ||
+      key === 'agents' ||
+      key === 'webhooks' ||
+      key === 'streams' ||
+      key === 'disks'
+    ) {
+      const parsed = parseBareIdentifierList(d, key)
+
+      if (parsed) {
+        if (key === 'databases') {
+          databases = parsed.names
+          databasesRanges = parsed.ranges
+        } else if (key === 'workflows') {
+          workflows = parsed.names
+          workflowsRanges = parsed.ranges
+        } else if (key === 'agents') {
+          agents = parsed.names
+          agentsRanges = parsed.ranges
+        } else if (key === 'webhooks') {
+          webhooks = parsed.names
+          webhooksRanges = parsed.ranges
+        } else if (key === 'streams') {
+          streams = parsed.names
+          streamsRanges = parsed.ranges
+        } else {
+          disks = parsed.names
+          disksRanges = parsed.ranges
+        }
+      }
+
+      continue
+    }
+
+    if (key === 'secrets') {
+      const parsed = parseAppSecretRefList(d)
+
+      if (parsed) {
+        secrets = parsed
+      }
+
+      continue
+    }
+
+    if (key === 'crons') {
+      const parsed = parseAppCronsList(d)
+
+      if (parsed) {
+        crons = parsed.crons
+        cronsRange = parsed.range
       }
 
       continue
@@ -1749,6 +2158,35 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
     name: nameTok.value,
     label,
     description,
+    repo,
+    repoRange,
+    path,
+    pathRange,
+    framework,
+    frameworkRange,
+    access,
+    accessRange,
+    privateDatabase,
+    privateDatabaseRange,
+    databases,
+    databasesRanges,
+    workflows,
+    workflowsRanges,
+    agents,
+    agentsRanges,
+    webhooks,
+    webhooksRanges,
+    streams,
+    streamsRanges,
+    disks,
+    disksRanges,
+    secrets,
+    migrate,
+    migrateRange,
+    healthPath,
+    healthPathRange,
+    crons,
+    cronsRange,
     icon,
     docComment,
     brand,

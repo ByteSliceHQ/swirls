@@ -52,7 +52,21 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'costRange' ||
         key === 'tokensRange' ||
         key === 'durationRange' ||
-        key === 'attemptsRange'
+        key === 'attemptsRange' ||
+        key === 'repoRange' ||
+        key === 'frameworkRange' ||
+        key === 'accessRange' ||
+        key === 'privateDatabaseRange' ||
+        key === 'databasesRanges' ||
+        key === 'workflowsRanges' ||
+        key === 'agentsRanges' ||
+        key === 'webhooksRanges' ||
+        key === 'streamsRanges' ||
+        key === 'disksRanges' ||
+        key === 'migrateRange' ||
+        key === 'healthPathRange' ||
+        key === 'cronsRange' ||
+        key === 'scheduleRange'
       ) {
         continue
       }

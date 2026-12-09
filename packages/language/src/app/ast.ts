@@ -11,6 +11,40 @@ import type { AppBrandTokenKey } from '@swirls/definition/app-brand-tokens'
 
 import type { SourceRange } from '../ast'
 
+/** Supported v2 web app frameworks. */
+export const APP_FRAMEWORKS = ['tanstack_start'] as const
+
+export type AppFramework = (typeof APP_FRAMEWORKS)[number]
+
+export function isAppFramework(value: string): value is AppFramework {
+  return (APP_FRAMEWORKS as readonly string[]).includes(value)
+}
+
+/** Supported v2 web app access modes. */
+export const APP_ACCESS_MODES = ['public', 'staff', 'custom'] as const
+
+export type AppAccess = (typeof APP_ACCESS_MODES)[number]
+
+export function isAppAccess(value: string): value is AppAccess {
+  return (APP_ACCESS_MODES as readonly string[]).includes(value)
+}
+
+/** `blockName.VAR` secret binding inside a v2 `app` block's `secrets: [ … ]`. */
+export interface AppSecretRef {
+  blockName: string
+  varName: string
+  range: SourceRange
+}
+
+/** `{ path: "/api/cron/…", schedule: "…"}` entry inside `crons: [ … ]`. */
+export interface AppCronDecl {
+  path: string
+  pathRange?: SourceRange
+  schedule: string
+  scheduleRange?: SourceRange
+  range: SourceRange
+}
+
 /** Shell presets shipped in Phase 0. */
 export const APP_SHELL_PRESETS = ['sidebar', 'topnav', 'chat', 'canvas'] as const
 
@@ -233,12 +267,56 @@ export interface AppReservedField {
   range: SourceRange
 }
 
-/** Top-level `app name { … }` block. */
+/** Top-level `app name { … }` block (v2 declarative web app or legacy RFC 0022 Surface). */
 export interface AppDecl {
   id?: string
   name: string
   label?: string
   description?: string
+  /** Target repository slug in the business (defaults to the declaring repo). */
+  repo?: string
+  repoRange?: SourceRange
+  /** Relative path inside the repository (defaults to `"."`). */
+  path?: string
+  pathRange?: SourceRange
+  /** Web application framework (defaults to `'tanstack_start'`). */
+  framework?: string
+  frameworkRange?: SourceRange
+  /** Access model (`'public' | 'staff' | 'custom'`, defaults to `'public'`). */
+  access?: string
+  accessRange?: SourceRange
+  /** App-private managed Postgres DB unreachable by workflow `database` nodes. */
+  privateDatabase?: boolean
+  privateDatabaseRange?: SourceRange
+  /** Shared `.swirls` `database` block names bound to this app. */
+  databases?: string[]
+  databasesRanges?: SourceRange[]
+  /** `workflow` names bound to this app. */
+  workflows?: string[]
+  workflowsRanges?: SourceRange[]
+  /** `agent` names bound to this app. */
+  agents?: string[]
+  agentsRanges?: SourceRange[]
+  /** `webhook` names bound to this app. */
+  webhooks?: string[]
+  webhooksRanges?: SourceRange[]
+  /** `stream` names bound to this app. */
+  streams?: string[]
+  streamsRanges?: SourceRange[]
+  /** `disk` names bound to this app. */
+  disks?: string[]
+  disksRanges?: SourceRange[]
+  /** Secret references (`blockName.varName`) injected into this app. */
+  secrets?: AppSecretRef[]
+  /** Pre-cutover database migration command (e.g. `"bun run db:migrate"`). */
+  migrate?: string
+  migrateRange?: SourceRange
+  /** Health check endpoint path (e.g. `"/healthz"`). */
+  healthPath?: string
+  healthPathRange?: SourceRange
+  /** Declared app cron endpoints invoked by the platform scheduler. */
+  crons?: AppCronDecl[]
+  cronsRange?: SourceRange
   icon?: string
   docComment?: string
   brand?: AppBrand
@@ -249,4 +327,46 @@ export interface AppDecl {
   pages: AppPage[]
   reserved: AppReservedField[]
   range: SourceRange
+}
+
+/** True when an `app` declares any v2 web-app property. */
+export function hasAppWebFields(app: AppDecl): boolean {
+  return (
+    app.repo !== undefined ||
+    app.path !== undefined ||
+    app.framework !== undefined ||
+    app.access !== undefined ||
+    app.privateDatabase !== undefined ||
+    app.databases !== undefined ||
+    app.workflows !== undefined ||
+    app.agents !== undefined ||
+    app.webhooks !== undefined ||
+    app.streams !== undefined ||
+    app.disks !== undefined ||
+    app.secrets !== undefined ||
+    app.migrate !== undefined ||
+    app.healthPath !== undefined ||
+    app.crons !== undefined
+  )
+}
+
+/** True when an `app` declares any legacy RFC 0022 Surface property or block. */
+export function hasAppSurfaceFields(app: AppDecl): boolean {
+  return (
+    app.pages.length > 0 ||
+    app.icon !== undefined ||
+    app.brand !== undefined ||
+    app.audience !== undefined ||
+    app.landing !== undefined ||
+    app.shell !== undefined ||
+    app.nav !== undefined
+  )
+}
+
+/**
+ * True when an `app` block is a v2 declarative web app (TanStack Start in git)
+ * rather than a legacy RFC 0022 Surface app.
+ */
+export function isV2WebApp(app: AppDecl): boolean {
+  return hasAppWebFields(app) || !hasAppSurfaceFields(app)
 }

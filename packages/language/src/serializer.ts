@@ -453,6 +453,87 @@ function serializeApp(a: AppDecl): string {
     lines.push(`  description: ${escapeString(a.description)}`)
   }
 
+  if (a.repo != null) {
+    lines.push(`  repo: ${escapeString(a.repo)}`)
+  }
+
+  if (a.path != null) {
+    lines.push(`  path: ${escapeString(a.path)}`)
+  }
+
+  if (a.framework != null) {
+    const fw = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(a.framework)
+      ? a.framework
+      : escapeString(a.framework)
+
+    lines.push(`  framework: ${fw}`)
+  }
+
+  if (a.access != null) {
+    const acc = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(a.access) ? a.access : escapeString(a.access)
+    lines.push(`  access: ${acc}`)
+  }
+
+  if (a.privateDatabase != null) {
+    lines.push(`  privateDatabase: ${a.privateDatabase}`)
+  }
+
+  if (a.databases != null) {
+    lines.push(`  databases: [${a.databases.join(', ')}]`)
+  }
+
+  if (a.workflows != null) {
+    lines.push(`  workflows: [${a.workflows.join(', ')}]`)
+  }
+
+  if (a.agents != null) {
+    lines.push(`  agents: [${a.agents.join(', ')}]`)
+  }
+
+  if (a.webhooks != null) {
+    lines.push(`  webhooks: [${a.webhooks.join(', ')}]`)
+  }
+
+  if (a.streams != null) {
+    lines.push(`  streams: [${a.streams.join(', ')}]`)
+  }
+
+  if (a.disks != null) {
+    lines.push(`  disks: [${a.disks.join(', ')}]`)
+  }
+
+  if (a.secrets != null) {
+    lines.push(
+      `  secrets: [${a.secrets.map((ref) => `${ref.blockName}.${ref.varName}`).join(', ')}]`,
+    )
+  }
+
+  if (a.migrate != null) {
+    lines.push(`  migrate: ${escapeString(a.migrate)}`)
+  }
+
+  if (a.healthPath != null) {
+    lines.push(`  healthPath: ${escapeString(a.healthPath)}`)
+  }
+
+  if (a.crons != null) {
+    if (a.crons.length === 0) {
+      lines.push('  crons: []')
+    } else {
+      lines.push('  crons: [')
+
+      for (const [index, cron] of a.crons.entries()) {
+        const suffix = index < a.crons.length - 1 ? ',' : ''
+
+        lines.push(
+          `    { path: ${escapeString(cron.path)}, schedule: ${escapeString(cron.schedule)} }${suffix}`,
+        )
+      }
+
+      lines.push('  ]')
+    }
+  }
+
   if (a.icon != null) {
     lines.push(`  icon: ${escapeString(a.icon)}`)
   }

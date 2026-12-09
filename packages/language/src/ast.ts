@@ -243,11 +243,14 @@ export interface WebhookDecl {
 export type { ActionDecl } from './action/ast'
 
 export type {
+  AppAccess,
   AppBrand,
   AppBrandTokenEntry,
   AppBrandTokenMap,
   AppBrandTokens,
+  AppCronDecl,
   AppDecl,
+  AppFramework,
   AppNav,
   AppNavEntry,
   AppNavSection,
@@ -255,11 +258,22 @@ export type {
   AppPage,
   AppReservedField,
   AppReservedFieldName,
+  AppSecretRef,
   AppShell,
   AppShellPreset,
   AppShellRegion,
 } from './app/ast'
-export { APP_SHELL_PRESETS, isAppShellPreset } from './app/ast'
+export {
+  APP_ACCESS_MODES,
+  APP_FRAMEWORKS,
+  APP_SHELL_PRESETS,
+  hasAppSurfaceFields,
+  hasAppWebFields,
+  isAppAccess,
+  isAppFramework,
+  isAppShellPreset,
+  isV2WebApp,
+} from './app/ast'
 
 export type { ChannelDecl, ChannelMode, ChannelPlatform } from './channel/ast'
 export type { ConnectionDecl, ConnectionProvider } from './connection/ast'

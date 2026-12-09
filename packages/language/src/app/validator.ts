@@ -25,9 +25,18 @@ import { type ChannelDecl, isSurfaceChannelPlatform } from '../channel/ast'
 import type { LanguageHost, OpenUiSupport } from '../host'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
-import type { AppDecl } from './ast'
-import type { AppPage } from './ast'
-import { isAppLandingLayout, isAppShellPreset } from './ast'
+import type { AppDecl, AppPage } from './ast'
+import {
+  APP_ACCESS_MODES,
+  APP_FRAMEWORKS,
+  hasAppSurfaceFields,
+  hasAppWebFields,
+  isAppAccess,
+  isAppFramework,
+  isAppLandingLayout,
+  isAppShellPreset,
+  isV2WebApp,
+} from './ast'
 import { APP_THEMES, isAppTheme } from './themes'
 
 /** True when pages expose chat, reviews, workflows, agents, or database writes. */
@@ -244,6 +253,51 @@ export function validateAppBlocks(
     options?.workspace?.disk,
   )
 
+  const webhookNames = nameLookup(
+    new Set((ast.webhooks ?? []).map((w) => w.name)),
+    options?.workspace?.webhooks,
+  )
+
+  const localSecrets = new Map((ast.secrets ?? []).map((s) => [s.name, s.vars]))
+
+  function secretVarsFor(blockName: string): string[] | undefined {
+    const local = localSecrets.get(blockName)
+
+    if (local !== undefined) {
+      return local
+    }
+
+    return options?.workspace?.secrets.get(blockName)?.vars
+  }
+
+  function validateV2BindingList(
+    app: AppDecl,
+    kind: string,
+    names: string[] | undefined,
+    ranges: SourceRange[] | undefined,
+    known: Set<string>,
+  ): void {
+    if (!names) {
+      return
+    }
+
+    const seen = new Set<string>()
+
+    for (const [index, name] of names.entries()) {
+      const range = ranges?.[index] ?? app.range
+
+      if (seen.has(name)) {
+        out.push(diag(`App "${app.name}" lists ${kind} "${name}" more than once`, range))
+      }
+
+      seen.add(name)
+
+      if (!known.has(name)) {
+        out.push(diag(`App "${app.name}" references ${kind} "${name}" which is not defined`, range))
+      }
+    }
+  }
+
   for (const app of appBlocks) {
     if (app.name === '') {
       out.push(diag('App requires a name', app.range))
@@ -255,6 +309,164 @@ export function validateAppBlocks(
 
     if (sameName.length > 1) {
       out.push(diag(`Duplicate app name "${app.name}"`, app.range))
+    }
+
+    const hasWeb = hasAppWebFields(app)
+    const hasSurface = hasAppSurfaceFields(app)
+
+    if (hasWeb && hasSurface) {
+      out.push(
+        diag(
+          `App "${app.name}" cannot mix v2 web app fields with legacy surface blocks (page, shell, nav, brand, landing, audience, icon)`,
+          app.range,
+        ),
+      )
+    }
+
+    if (isV2WebApp(app)) {
+      if (app.label !== undefined && app.label.trim() === '') {
+        out.push(diag(`App "${app.name}" label must not be empty`, app.range))
+      }
+
+      if (app.repo !== undefined && app.repo.trim() === '') {
+        out.push(diag(`App "${app.name}" repo must not be empty`, app.repoRange ?? app.range))
+      }
+
+      if (app.path !== undefined) {
+        const trimmed = app.path.trim()
+
+        if (trimmed === '') {
+          out.push(diag(`App "${app.name}" path must not be empty`, app.pathRange ?? app.range))
+        } else if (trimmed.startsWith('/') || trimmed.split('/').includes('..')) {
+          out.push(
+            diag(
+              `App "${app.name}" path "${app.path}" must be a relative path within the repository (cannot start with "/" or contain "..")`,
+              app.pathRange ?? app.range,
+            ),
+          )
+        }
+      }
+
+      if (app.framework !== undefined && !isAppFramework(app.framework)) {
+        out.push(
+          diag(
+            `App "${app.name}" framework "${app.framework}" is not supported — one of: ${APP_FRAMEWORKS.join(', ')}`,
+            app.frameworkRange ?? app.range,
+          ),
+        )
+      }
+
+      if (app.access !== undefined && !isAppAccess(app.access)) {
+        out.push(
+          diag(
+            `App "${app.name}" access "${app.access}" is not supported — one of: ${APP_ACCESS_MODES.join(', ')}`,
+            app.accessRange ?? app.range,
+          ),
+        )
+      }
+
+      validateV2BindingList(app, 'database', app.databases, app.databasesRanges, databaseNames)
+      validateV2BindingList(app, 'workflow', app.workflows, app.workflowsRanges, workflowNames)
+      validateV2BindingList(app, 'agent', app.agents, app.agentsRanges, agentNames)
+      validateV2BindingList(app, 'webhook', app.webhooks, app.webhooksRanges, webhookNames)
+      validateV2BindingList(app, 'stream', app.streams, app.streamsRanges, streamNames)
+      validateV2BindingList(app, 'disk', app.disks, app.disksRanges, diskNames)
+
+      if (app.secrets) {
+        const seenSecrets = new Set<string>()
+
+        for (const ref of app.secrets) {
+          const key = `${ref.blockName}.${ref.varName}`
+
+          if (seenSecrets.has(key)) {
+            out.push(diag(`App "${app.name}" lists secret "${key}" more than once`, ref.range))
+          }
+
+          seenSecrets.add(key)
+
+          const vars = secretVarsFor(ref.blockName)
+
+          if (!vars) {
+            out.push(
+              diag(
+                `App "${app.name}" references undefined secret block "${ref.blockName}"`,
+                ref.range,
+              ),
+            )
+          } else if (!vars.includes(ref.varName)) {
+            out.push(
+              diag(
+                `App "${app.name}" references var "${ref.varName}" not declared in secret block "${ref.blockName}" (declared: ${vars.join(', ') || '(none)'})`,
+                ref.range,
+              ),
+            )
+          }
+        }
+      }
+
+      if (app.migrate !== undefined && app.migrate.trim() === '') {
+        out.push(
+          diag(
+            `App "${app.name}" migrate command must not be empty`,
+            app.migrateRange ?? app.range,
+          ),
+        )
+      }
+
+      if (app.healthPath !== undefined) {
+        if (!app.healthPath.startsWith('/')) {
+          out.push(
+            diag(
+              `App "${app.name}" healthPath "${app.healthPath}" must start with "/"`,
+              app.healthPathRange ?? app.range,
+            ),
+          )
+        }
+      }
+
+      if (app.crons) {
+        const seenPaths = new Set<string>()
+
+        for (const cron of app.crons) {
+          if (cron.path.trim() === '' || !cron.path.startsWith('/')) {
+            out.push(
+              diag(
+                `App "${app.name}" cron path "${cron.path}" must start with "/"`,
+                cron.pathRange ?? cron.range,
+              ),
+            )
+          } else if (seenPaths.has(cron.path)) {
+            out.push(
+              diag(
+                `App "${app.name}" declares cron path "${cron.path}" more than once`,
+                cron.pathRange ?? cron.range,
+              ),
+            )
+          } else {
+            seenPaths.add(cron.path)
+          }
+
+          if (cron.schedule.trim() === '') {
+            out.push(
+              diag(
+                `App "${app.name}" cron "${cron.path || '(unnamed)'}" requires a non-empty "schedule"`,
+                cron.scheduleRange ?? cron.range,
+              ),
+            )
+          }
+        }
+      }
+
+      for (const field of app.reserved) {
+        const msg =
+          field.name === 'domain'
+            ? `\`${field.name}\` is reserved for custom domains (RFC 0017) and not yet supported`
+            : `\`${field.name}\` is reserved for a later app phase and not yet supported`
+
+        out.push(diag(msg, field.range))
+      }
+
+      continue
     }
 
     if (app.label === undefined || app.label.trim() === '') {

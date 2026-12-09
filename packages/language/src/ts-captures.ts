@@ -223,6 +223,7 @@ function formatPropertyChain(base: string, segments: readonly string[]): string 
  * - `reviews.<node>[.<...>]` -> `context.reviews["<node>"][.<...>]`
  * - `secrets.<block>.<VAR>[.<...>]` -> `context.secrets["<block>"]["<VAR>"][.<...>]`
  * - `vars.<key>[.<...>]` -> `context.vars["<key>"][.<...>]`
+ * - `apps.<name>.<url|token>[.<...>]` -> `context.apps["<name>"].<url|token>[.<...>]`
  * - `<nodeName>.<...>` -> `context.nodes["<nodeName>"].<...>`
  */
 export function tsCaptureExpression(capture: TsCaptureBinding): string {
@@ -271,6 +272,19 @@ export function tsCaptureExpression(capture: TsCaptureBinding): string {
     }
 
     return formatPropertyChain(`context.vars[${JSON.stringify(varKey)}]`, tail)
+  }
+
+  if (first === 'apps') {
+    const [appName, prop, ...tail] = rest
+
+    if (!appName || !prop) {
+      throw new TsCaptureSyntaxError(
+        'apps capture must use apps.<name>.url or apps.<name>.token',
+        0,
+      )
+    }
+
+    return formatPropertyChain(`context.apps[${JSON.stringify(appName)}]`, [prop, ...tail])
   }
 
   return formatPropertyChain(`context.nodes[${JSON.stringify(first)}]`, rest)

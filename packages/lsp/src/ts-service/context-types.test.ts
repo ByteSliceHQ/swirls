@@ -4,6 +4,7 @@ import * as path from 'node:path'
 
 import type { NodeDecl, SourceRange, StreamDecl, SwirlsFile, WorkflowDecl } from '@swirls/language'
 import { parse } from '@swirls/language'
+import { emptyWorkspaceResourceIndex } from '@swirls/language/workspace'
 
 import { generateContextTypePreamble, generateStreamBlockContextPreamble } from './context-types'
 import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
@@ -536,6 +537,54 @@ workflow g {
 
     expect(preamble).toContain('type ExtractOutput = { title: string }')
     expect(preamble).toContain('extract: { output: ExtractOutput }')
+  })
+
+  test('types context.apps with url and token for local and workspace apps', () => {
+    const { ast, errors } = parse(`
+app crm {
+  label: "Sales CRM"
+  path: "apps/crm"
+}
+
+workflow notify {
+  label: "Notify"
+  root {
+    type: code
+    code: @ts(url = apps.crm.url, token = apps.crm.token) {
+      return { url, token }
+    }
+  }
+}
+`)
+
+    expect(errors).toEqual([])
+    const graph = ast.workflows[0]!
+
+    const workspace = emptyWorkspaceResourceIndex()
+    workspace.apps.set('website', [{ relativePath: 'website.swirls', line: 1 }])
+
+    const preamble = generateContextTypePreamble(
+      graph,
+      'root',
+      ast.workflows,
+      [],
+      [],
+      undefined,
+      undefined,
+      ast,
+      [],
+      [],
+      workspace,
+    )
+
+    expect(preamble).toContain('readonly crm: { readonly url: string; readonly token: string }')
+    expect(preamble).toContain('readonly website: { readonly url: string; readonly token: string }')
+
+    const fallback = generateContextTypePreamble(graph, 'root', ast.workflows)
+
+    expect(fallback).toContain(
+      'apps: { readonly [name: string]: { readonly url: string; readonly token: string } }',
+    )
   })
 })
 

@@ -374,6 +374,7 @@ function valueHasCaptures(value: ConfigValue): boolean {
 export function validateTsCaptureRefs(
   workflow: WorkflowDecl,
   iterationAvailable = false,
+  options?: { appNames?: ReadonlySet<string> },
 ): Diagnostic[] {
   const diagnostics: Diagnostic[] = []
   const nodeNames = new Set(workflow.nodes.map((node) => node.name))
@@ -414,6 +415,39 @@ export function validateTsCaptureRefs(
         if (capture.path.length < 2) {
           diagnostics.push(
             diag(`@ts capture "${capture.name}" must name a variable under vars.<KEY>`, range),
+          )
+        }
+
+        continue
+      }
+
+      if (first === 'apps') {
+        const appName = capture.path[1]
+        const prop = capture.path[2]
+
+        if (!appName || !prop) {
+          diagnostics.push(
+            diag(
+              `@ts capture "${capture.name}" must use apps.<name>.url or apps.<name>.token`,
+              range,
+            ),
+          )
+
+          continue
+        }
+
+        if (prop !== 'url' && prop !== 'token') {
+          diagnostics.push(
+            diag(
+              `@ts capture "${capture.name}" references unknown app property "${prop}" — expected "url" or "token"`,
+              range,
+            ),
+          )
+        }
+
+        if (!options?.appNames?.has(appName)) {
+          diagnostics.push(
+            diag(`@ts capture "${capture.name}" references undefined app "${appName}"`, range),
           )
         }
 
@@ -606,6 +640,7 @@ export function validateTsCaptureRefs(
             range: node.subgraph.range,
           },
           node.type === 'map' || node.type === 'fanout' || node.type === 'while',
+          options,
         ),
       )
     }

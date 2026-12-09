@@ -1067,3 +1067,379 @@ app support_center {
     expect(second.ast.apps[0]?.landing?.discover?.organization).toBe('Acme Support')
   })
 })
+
+describe('v2 declarative app blocks', () => {
+  const V2_PRELUDE = `
+secret vendor_keys {
+  vars: [RESEND_API_KEY, OPENROUTER_API_KEY]
+}
+
+database bookings_db {
+  schema: @prisma {
+    model Booking {
+      id Int @id @default(autoincrement())
+      guest String
+    }
+  }
+}
+
+workflow new_contact {
+  label: "New contact"
+  root {
+    type: code
+    code: @ts { return { ok: true } }
+  }
+}
+
+workflow enrich_contact {
+  label: "Enrich contact"
+  root {
+    type: code
+    code: @ts { return { ok: true } }
+  }
+}
+
+agent spool_assistant {
+  provider: openrouter
+  model: "gpt4o"
+  secrets: vendor_keys
+}
+
+webhook booking_inquiry {
+  label: "Booking inquiry"
+}
+
+stream activity {
+  label: "Activity"
+  workflow: new_contact
+  version: v1
+  versions: {
+    v1 {
+      schema: @json { { "type": "object" } }
+      prepare: @ts { return context.output }
+    }
+  }
+}
+
+disk attachments {
+  label: "Attachments"
+}
+`
+
+  test('parses, validates, and idempotently round-trips full v2 app blocks', () => {
+    const source = `
+${V2_PRELUDE}
+
+app website {
+  label: "Granby Cabin Website"
+  path: "apps/website"
+  framework: tanstack_start
+  access: public
+  webhooks: [booking_inquiry]
+}
+
+app crm {
+  label: "Sales CRM"
+  description: "Internal pipeline, accounts, and assistant"
+  repo: "granby-crm"
+  path: "apps/crm"
+  framework: tanstack_start
+  access: staff
+  privateDatabase: true
+  databases: [bookings_db]
+  workflows: [new_contact, enrich_contact]
+  agents: [spool_assistant]
+  webhooks: [booking_inquiry]
+  streams: [activity]
+  disks: [attachments]
+  secrets: [vendor_keys.RESEND_API_KEY]
+  migrate: "bun run db:migrate"
+  healthPath: "/healthz"
+  crons: [
+    { path: "/api/cron/sequences", schedule: "*/5 * * * *" },
+    { path: "/api/cron/mail-sync", schedule: "*/15 * * * *" }
+  ]
+}
+`
+
+    const { ast, errors } = parse(source)
+    expect(errors).toEqual([])
+    expect(ast.apps).toHaveLength(2)
+
+    const diags = validate(ast).filter((d) => d.severity !== 'warning')
+    expect(diags).toEqual([])
+
+    const crm = ast.apps.find((a) => a.name === 'crm')!
+    expect(crm.repo).toBe('granby-crm')
+    expect(crm.path).toBe('apps/crm')
+    expect(crm.framework).toBe('tanstack_start')
+    expect(crm.access).toBe('staff')
+    expect(crm.privateDatabase).toBe(true)
+    expect(crm.databases).toEqual(['bookings_db'])
+    expect(crm.databasesRanges).toHaveLength(1)
+    expect(crm.workflows).toEqual(['new_contact', 'enrich_contact'])
+    expect(crm.workflowsRanges).toHaveLength(2)
+    expect(crm.agents).toEqual(['spool_assistant'])
+    expect(crm.webhooks).toEqual(['booking_inquiry'])
+    expect(crm.streams).toEqual(['activity'])
+    expect(crm.disks).toEqual(['attachments'])
+
+    expect(crm.secrets?.map((s) => `${s.blockName}.${s.varName}`)).toEqual([
+      'vendor_keys.RESEND_API_KEY',
+    ])
+
+    expect(crm.migrate).toBe('bun run db:migrate')
+    expect(crm.healthPath).toBe('/healthz')
+
+    expect(crm.crons?.map((c) => ({ path: c.path, schedule: c.schedule }))).toEqual([
+      { path: '/api/cron/sequences', schedule: '*/5 * * * *' },
+      { path: '/api/cron/mail-sync', schedule: '*/15 * * * *' },
+    ])
+
+    const serializedOnce = serialize(ast)
+    const reparsed = parse(serializedOnce)
+    expect(reparsed.errors).toEqual([])
+    expect(validate(reparsed.ast).filter((d) => d.severity !== 'warning')).toEqual([])
+
+    const serializedTwice = serialize(reparsed.ast)
+    expect(serializedTwice).toBe(serializedOnce)
+  })
+
+  test('allows minimal zero-touch external app without label or pages', () => {
+    const { ast, errors } = parse(`
+app acme_web {
+  repo: "acme-web"
+  path: "."
+}
+`)
+
+    expect(errors).toEqual([])
+    expect(validate(ast).filter((d) => d.severity !== 'warning')).toEqual([])
+    expect(ast.apps[0]?.repo).toBe('acme-web')
+    expect(ast.apps[0]?.path).toBe('.')
+  })
+
+  test('catches dangling refs across all v2 binding lists and secrets', () => {
+    const { ast, errors } = parse(`
+secret vendor_keys {
+  vars: [RESEND_API_KEY]
+}
+
+app crm {
+  label: "CRM"
+  path: "apps/crm"
+  databases: [missing_db]
+  workflows: [missing_wf]
+  agents: [missing_agent]
+  webhooks: [missing_wh]
+  streams: [missing_stream]
+  disks: [missing_disk]
+  secrets: [missing_block.KEY, vendor_keys.MISSING_VAR]
+}
+`)
+
+    expect(errors).toEqual([])
+    const msgs = validate(ast).map((d) => d.message)
+    expect(msgs.some((m) => m.includes('database "missing_db" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('workflow "missing_wf" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('agent "missing_agent" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('webhook "missing_wh" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('stream "missing_stream" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('disk "missing_disk" which is not defined'))).toBe(true)
+    expect(msgs.some((m) => m.includes('undefined secret block "missing_block"'))).toBe(true)
+
+    expect(msgs.some((m) => m.includes('var "MISSING_VAR" not declared in secret block'))).toBe(
+      true,
+    )
+  })
+
+  test('resolves v2 bindings and secrets from workspace index', () => {
+    const { ast, errors } = parse(`
+app crm {
+  label: "CRM"
+  path: "apps/crm"
+  databases: [remote_db]
+  workflows: [remote_wf]
+  agents: [remote_agent]
+  webhooks: [remote_wh]
+  streams: [remote_stream]
+  disks: [remote_disk]
+  secrets: [remote_keys.API_KEY]
+}
+`)
+
+    expect(errors).toEqual([])
+    const site = [{ relativePath: 'remote.swirls', line: 1 }]
+    const emptyMap = () => new Map()
+
+    const workspace: WorkspaceResourceIndex = {
+      forms: emptyMap(),
+      webhooks: new Map([['remote_wh', site]]),
+      schedules: emptyMap(),
+      workflows: new Map([['remote_wf', site]]),
+      streams: new Map([['remote_stream', site]]),
+      views: emptyMap(),
+      auths: emptyMap(),
+      connections: emptyMap(),
+      actions: emptyMap(),
+      postgres: emptyMap(),
+      databases: new Map([['remote_db', site]]),
+      migrations: emptyMap(),
+      disk: new Map([['remote_disk', site]]),
+      computer: emptyMap(),
+      operation: emptyMap(),
+      skill: emptyMap(),
+      agent: new Map([['remote_agent', site]]),
+      mcp: emptyMap(),
+      channels: emptyMap(),
+      queries: emptyMap(),
+      connector: emptyMap(),
+      apps: emptyMap(),
+      mocks: emptyMap(),
+      playbooks: emptyMap(),
+      schemas: emptyMap(),
+      secrets: new Map([['remote_keys', { vars: ['API_KEY'], sites: site }]]),
+      schemaLiterals: emptyMap(),
+      workflowBlocks: emptyMap(),
+      postgresBlocks: emptyMap(),
+      databaseBlocks: emptyMap(),
+      diskBlocks: emptyMap(),
+      computerBlocks: emptyMap(),
+      operationBlocks: emptyMap(),
+      skillBlocks: emptyMap(),
+      agentBlocks: emptyMap(),
+      mcpBlocks: emptyMap(),
+      channelBlocks: emptyMap(),
+      queryBlocks: emptyMap(),
+      connectionBlocks: emptyMap(),
+      connectorBlocks: emptyMap(),
+      actionBlocks: emptyMap(),
+    }
+
+    expect(validate(ast, { workspace }).filter((d) => d.severity !== 'warning')).toEqual([])
+  })
+
+  test('rejects invalid framework, access, path, healthPath, crons, and mixed v2/surface blocks', () => {
+    const { ast, errors } = parse(`
+app bad {
+  label: "Bad"
+  path: "../outside"
+  framework: nextjs
+  access: everyone
+  healthPath: "healthz"
+  crons: [
+    { path: "no-slash", schedule: "" }
+  ]
+}
+
+app mixed {
+  label: "Mixed"
+  path: "apps/mixed"
+  page home {
+    render: @openui {
+      root = Markdown("Hi")
+    }
+  }
+}
+`)
+
+    expect(errors).toEqual([])
+    const msgs = validate(ast).map((d) => d.message)
+    expect(msgs.some((m) => m.includes('relative path'))).toBe(true)
+    expect(msgs.some((m) => m.includes('framework "nextjs" is not supported'))).toBe(true)
+    expect(msgs.some((m) => m.includes('access "everyone" is not supported'))).toBe(true)
+    expect(msgs.some((m) => m.includes('healthPath "healthz" must start with "/"'))).toBe(true)
+    expect(msgs.some((m) => m.includes('cron path "no-slash" must start with "/"'))).toBe(true)
+    expect(msgs.some((m) => m.includes('requires a non-empty "schedule"'))).toBe(true)
+    expect(msgs.some((m) => m.includes('cannot mix v2 web app fields'))).toBe(true)
+  })
+
+  test('refuses workflow database node access to an app privateDatabase (local and cross-file)', () => {
+    const local = parse(`
+app crm {
+  label: "Sales CRM"
+  path: "apps/crm"
+  privateDatabase: true
+}
+
+workflow sync {
+  label: "Sync"
+  root {
+    type: database
+    database: crm
+    operation: query
+    run: @ts { return [] }
+  }
+}
+`)
+
+    expect(local.errors).toEqual([])
+    const localMsgs = validate(local.ast).map((d) => d.message)
+    expect(localMsgs.some((m) => m.includes('app "crm"\'s privateDatabase'))).toBe(true)
+    expect(localMsgs.some((m) => m.includes('apps.crm.url'))).toBe(true)
+
+    const crossFile = parse(`
+workflow sync {
+  label: "Sync"
+  root {
+    type: database
+    database: crm
+    operation: query
+    run: @ts { return [] }
+  }
+}
+`)
+
+    expect(crossFile.errors).toEqual([])
+    const crmDecl = local.ast.apps[0]!
+    const emptyMap = () => new Map()
+
+    const workspace: WorkspaceResourceIndex = {
+      forms: emptyMap(),
+      webhooks: emptyMap(),
+      schedules: emptyMap(),
+      workflows: emptyMap(),
+      streams: emptyMap(),
+      views: emptyMap(),
+      auths: emptyMap(),
+      connections: emptyMap(),
+      actions: emptyMap(),
+      postgres: emptyMap(),
+      databases: emptyMap(),
+      migrations: emptyMap(),
+      disk: emptyMap(),
+      computer: emptyMap(),
+      operation: emptyMap(),
+      skill: emptyMap(),
+      agent: emptyMap(),
+      mcp: emptyMap(),
+      channels: emptyMap(),
+      queries: emptyMap(),
+      connector: emptyMap(),
+      apps: new Map([['crm', [{ relativePath: 'apps.swirls', line: 1 }]]]),
+      appBlocks: new Map([['crm', crmDecl]]),
+      mocks: emptyMap(),
+      playbooks: emptyMap(),
+      schemas: emptyMap(),
+      secrets: emptyMap(),
+      schemaLiterals: emptyMap(),
+      workflowBlocks: emptyMap(),
+      postgresBlocks: emptyMap(),
+      databaseBlocks: emptyMap(),
+      diskBlocks: emptyMap(),
+      computerBlocks: emptyMap(),
+      operationBlocks: emptyMap(),
+      skillBlocks: emptyMap(),
+      agentBlocks: emptyMap(),
+      mcpBlocks: emptyMap(),
+      channelBlocks: emptyMap(),
+      queryBlocks: emptyMap(),
+      connectionBlocks: emptyMap(),
+      connectorBlocks: emptyMap(),
+      actionBlocks: emptyMap(),
+    }
+
+    const crossMsgs = validate(crossFile.ast, { workspace }).map((d) => d.message)
+    expect(crossMsgs.some((m) => m.includes('app "crm"\'s privateDatabase'))).toBe(true)
+  })
+})

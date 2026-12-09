@@ -5,12 +5,14 @@ import type { DecisionDecl } from '@swirls/language'
 import type {
   ActionDecl,
   AgentDecl,
+  AppDecl,
   AuthDecl,
   ChannelDecl,
   ComputerDecl,
   ComputerHarnessDecl,
   ConnectionDecl,
   ConnectorDecl,
+  DatabaseDecl,
   DiskDecl,
   FormDecl,
   GoalDecl,
@@ -92,10 +94,12 @@ type SwirlsDeclaration =
   | { type: 'secret'; decl: SecretsDecl }
   | { type: 'auth'; decl: AuthDecl }
   | { type: 'postgres'; decl: PostgresDecl }
+  | { type: 'database'; decl: DatabaseDecl }
   | { type: 'skill'; decl: SkillDecl }
   | { type: 'disk'; decl: DiskDecl }
   | { type: 'computer'; decl: ComputerDecl }
   | { type: 'agent'; decl: AgentDecl }
+  | { type: 'app'; decl: AppDecl }
   | {
       type: 'decision'
       decl: DecisionDecl & { description?: string }
@@ -237,6 +241,26 @@ export function getDeclarationAtPosition(
 
     if (postgres) {
       return { type: 'postgres', decl: postgres }
+    }
+  }
+
+  const databaseMatch = trimmed.match(/^\s*database\s+([a-zA-Z0-9_]+)/)
+
+  if (databaseMatch && (word === 'database' || word === databaseMatch[1])) {
+    const database = (ast.databases ?? []).find((db) => db.name === databaseMatch[1])
+
+    if (database) {
+      return { type: 'database', decl: database }
+    }
+  }
+
+  const appMatch = trimmed.match(/^\s*app\s+([a-zA-Z0-9_]+)/)
+
+  if (appMatch && (word === 'app' || word === appMatch[1])) {
+    const app = (ast.apps ?? []).find((a) => a.name === appMatch[1])
+
+    if (app) {
+      return { type: 'app', decl: app }
     }
   }
 

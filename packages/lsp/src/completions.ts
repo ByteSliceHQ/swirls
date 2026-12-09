@@ -197,6 +197,11 @@ const TOP_LEVEL_KEYWORDS: CompletionItem[] = [
     kind: CompletionItemKind.Keyword,
     detail: 'Define a named stream for graph output (schema, condition, prepare)',
   },
+  {
+    label: 'app',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Declare a web application and its Swirls resource bindings',
+  },
 ]
 
 const NODE_TYPES: CompletionItem[] = [

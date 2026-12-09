@@ -139,6 +139,8 @@ function collectWorkflowReferences(
   }
 
   for (const app of ast.apps ?? []) {
+    pushNamedRanges(locations, uri, app.workflows, app.workflowsRanges, workflowName)
+
     for (const page of app.pages) {
       pushNamedRanges(locations, uri, page.reviews, page.reviewsRanges, workflowName)
     }
@@ -268,6 +270,10 @@ export function getReferences(
       }
     }
 
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.agents, app.agentsRanges, agentDecl.name)
+    }
+
     return locations
   }
 
@@ -306,6 +312,10 @@ export function getReferences(
       if (diskField?.kind === 'string' && diskField.value === diskDecl.name) {
         pushRange(locations, uri, diskField.range)
       }
+    }
+
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.disks, app.disksRanges, diskDecl.name)
     }
 
     return locations
@@ -495,6 +505,100 @@ export function getReferences(
 
       if (streamField?.kind === 'string' && streamField.value === streamDecl.name) {
         pushRange(locations, uri, streamField.range)
+      }
+    }
+
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.streams, app.streamsRanges, streamDecl.name)
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'database') {
+    const dbDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, dbDecl.range)
+    }
+
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.databases, app.databasesRanges, dbDecl.name)
+    }
+
+    for (const node of allGraphNodes(ast)) {
+      const dbField = node.configFields.database
+
+      if (dbField?.kind === 'string' && dbField.value === dbDecl.name) {
+        pushRange(locations, uri, dbField.range)
+      }
+    }
+
+    for (const migration of ast.migrations ?? []) {
+      if (migration.database === dbDecl.name) {
+        pushRange(locations, uri, migration.databaseRange)
+      }
+    }
+
+    for (const query of ast.queries ?? []) {
+      if (query.database === dbDecl.name) {
+        pushRange(locations, uri, query.databaseRange)
+      }
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'webhook') {
+    const webhookDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, webhookDecl.range)
+    }
+
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.webhooks, app.webhooksRanges, webhookDecl.name)
+    }
+
+    for (const trigger of ast.triggers ?? []) {
+      if (trigger.resourceType === 'webhook' && trigger.resourceName === webhookDecl.name) {
+        pushRange(locations, uri, trigger.resourceNameRange ?? trigger.range)
+      }
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'secret') {
+    const secretDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, secretDecl.range)
+    }
+
+    for (const app of ast.apps ?? []) {
+      for (const secretRef of app.secrets ?? []) {
+        if (secretRef.blockName === secretDecl.name) {
+          pushRange(locations, uri, secretRef.range)
+        }
+      }
+    }
+
+    for (const webhook of ast.webhooks ?? []) {
+      if (webhook.secretRef?.blockName === secretDecl.name) {
+        pushRange(locations, uri, webhook.secretRef.range)
+      }
+    }
+
+    for (const auth of ast.auths ?? []) {
+      if (auth.secretsRef === secretDecl.name) {
+        pushRange(locations, uri, auth.secretsRefRange)
+      }
+    }
+
+    for (const ag of ast.agent ?? []) {
+      if (ag.secretsRef === secretDecl.name) {
+        pushRange(locations, uri, ag.secretsRefRange)
       }
     }
 
