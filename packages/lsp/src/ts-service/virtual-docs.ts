@@ -1,16 +1,18 @@
 import type { Position } from 'vscode-languageserver'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 
-import type {
-  DatabaseDecl,
-  MigrationDecl,
-  NodeDecl,
-  PostgresDecl,
-  SourceRange,
-  StreamDecl,
-  StreamVersionDecl,
-  SwirlsFile,
-  WorkflowDecl,
+import {
+  type DatabaseDecl,
+  type MigrationDecl,
+  type NodeDecl,
+  type PostgresDecl,
+  type SourceRange,
+  type StreamDecl,
+  type StreamVersionDecl,
+  type SwirlsFile,
+  type TsCaptureBinding,
+  tsCapturePrelude,
+  type WorkflowDecl,
 } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
@@ -128,6 +130,7 @@ export function buildStandaloneTsBlockInfoFromBindings(
 export interface TsBlockInfo {
   code: string
   innerRange: SourceRange
+  captures?: TsCaptureBinding[]
   /** Config field key (e.g. "input", "code", "prompt", "router") for return type resolution. */
   configKey: string
   workflowName: string
@@ -221,6 +224,7 @@ function collectTsBlocksFromGraph(
         blocks.push({
           code: value.code,
           innerRange: value.innerRange,
+          captures: value.captures,
           configKey,
           workflowName: graph.name,
           nodeName: node.name,
@@ -311,6 +315,7 @@ export function collectTsBlocks(
       blocks.push({
         code: op.code,
         innerRange: op.innerRange,
+        captures: op.captures,
         configKey: 'operation',
         workflowName: UNBOUND_STANDALONE_WORKFLOW.name,
         nodeName: UNBOUND_NODE.name,
@@ -349,6 +354,7 @@ export function collectTsBlocks(
           blocks.push({
             code: value.code,
             innerRange: value.innerRange,
+            captures: value.captures,
             configKey,
             workflowName: workflowForBlock.name,
             nodeName: rootNode.name,
@@ -506,6 +512,8 @@ function getPreambleAndWrapper(block: TsBlockInfo): {
     wrapperPrefix = '\nasync function __expr(): Promise<__ExpectedReturn> {\n'
   }
 
+  wrapperPrefix += tsCapturePrelude(block.captures)
+
   return { fullPreamble, wrapperPrefix }
 }
 
@@ -534,7 +542,7 @@ export function buildVirtualTsContent(block: TsBlockInfo): string {
 function getPreambleLineCount(block: TsBlockInfo): number {
   const { fullPreamble } = getPreambleAndWrapper(block)
   const preambleLines = fullPreamble.split('\n').length
-  return preambleLines + 2
+  return preambleLines + 2 + (block.captures?.length ?? 0)
 }
 
 /**
@@ -602,7 +610,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
   const blocks: JsonBlockInfo[] = []
 
   for (const form of ast.forms) {
-    if (form.schemaBlock) {
+    if (form.schemaBlock && form.schemaBlock.lang !== 'shape') {
       blocks.push({
         code: form.schemaBlock.code,
         innerRange: form.schemaBlock.innerRange,
@@ -612,7 +620,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
   }
 
   for (const webhook of ast.webhooks) {
-    if (webhook.schemaBlock) {
+    if (webhook.schemaBlock && webhook.schemaBlock.lang !== 'shape') {
       blocks.push({
         code: webhook.schemaBlock.code,
         innerRange: webhook.schemaBlock.innerRange,
@@ -623,7 +631,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
 
   for (const graph of ast.workflows) {
     for (const node of graph.nodes) {
-      if (node.inputSchemaBlock) {
+      if (node.inputSchemaBlock && node.inputSchemaBlock.lang !== 'shape') {
         blocks.push({
           code: node.inputSchemaBlock.code,
           innerRange: node.inputSchemaBlock.innerRange,
@@ -631,7 +639,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
         })
       }
 
-      if (node.outputSchemaBlock) {
+      if (node.outputSchemaBlock && node.outputSchemaBlock.lang !== 'shape') {
         blocks.push({
           code: node.outputSchemaBlock.code,
           innerRange: node.outputSchemaBlock.innerRange,
@@ -643,7 +651,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
 
   for (const stream of ast.streams ?? []) {
     for (const sv of stream.versions ?? []) {
-      if (sv.schemaBlock) {
+      if (sv.schemaBlock && sv.schemaBlock.lang !== 'shape') {
         blocks.push({
           code: sv.schemaBlock.code,
           innerRange: sv.schemaBlock.innerRange,
@@ -654,7 +662,7 @@ export function collectJsonBlocks(ast: SwirlsFile): JsonBlockInfo[] {
   }
 
   for (const sch of ast.schemas ?? []) {
-    if (sch.schemaBlock) {
+    if (sch.schemaBlock && sch.schemaBlock.lang !== 'shape') {
       blocks.push({
         code: sch.schemaBlock.code,
         innerRange: sch.schemaBlock.innerRange,

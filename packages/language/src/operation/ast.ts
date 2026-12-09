@@ -5,7 +5,7 @@
  * time by id or by selector.
  */
 
-import type { JsonSchemaLiteral, SourceRange } from '../ast'
+import type { JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
 import type { ScriptBlockLang } from '../lexer'
 
 /**
@@ -37,6 +37,8 @@ export interface OperationDecl {
   timeoutRange?: SourceRange
   inputSchema?: JsonSchemaLiteral
   outputSchema?: JsonSchemaLiteral
+  inputSchemaBlock?: JsonBlockInfo
+  outputSchemaBlock?: JsonBlockInfo
   command?: OperationCommandDecl
   docComment?: string
   range: SourceRange

@@ -8,3 +8,4 @@ export {
   validateSchemaFieldRefs,
   webhookSecretRefs,
 } from './schema-refs'
+export { parseShape, ShapeSyntaxError } from './shape'

@@ -5,6 +5,12 @@
 import type { JsonBlockInfo, SourceRange } from '../ast'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
+import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+  schemaBlockInfoFromToken,
+} from '../schema/schema-block'
 import type { PostgresDecl, PostgresTableDecl } from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
@@ -64,23 +70,16 @@ function parseTableDecl(d: ResourceParserDelegate): PostgresTableDecl | null {
     if (key === 'schema') {
       const next = d.peek()
 
-      if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+      if (isSchemaBlockToken(next)) {
         const tok = d.advance()!
 
         try {
-          schema = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-        } catch {
-          d.error('Invalid JSON in table schema block', tok)
-        }
-
-        if (tok.fencedContentRange) {
-          schemaBlock = {
-            code: tok.fencedContent ?? '',
-            innerRange: {
-              start: { ...tok.fencedContentRange.start },
-              end: { ...tok.fencedContentRange.end },
-            },
-          }
+          const result = parseSchemaBlockToken(tok)
+          schema = result.schema
+          schemaBlock = result.block
+        } catch (error) {
+          schemaBlock = schemaBlockInfoFromToken(tok)
+          d.error(schemaBlockErrorMessage(tok, 'table schema', error), tok)
         }
 
         continue

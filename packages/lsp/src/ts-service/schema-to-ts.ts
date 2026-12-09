@@ -158,6 +158,32 @@ export function jsonSchemaToTsType(
     }
   }
 
+  for (const combinator of ['anyOf', 'oneOf'] as const) {
+    const branches = schema[combinator]
+
+    if (Array.isArray(branches) && branches.length > 0) {
+      const parts = branches
+        .filter((branch): branch is JsonSchemaLiteral =>
+          isObjectSchema(branch as JsonSchemaLiteral),
+        )
+        .map((branch) => jsonSchemaToTsType(branch, resolvedOptions))
+
+      if (parts.length > 0) {
+        return [...new Set(parts)].join(' | ')
+      }
+    }
+  }
+
+  if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
+    const parts = schema.allOf
+      .filter((branch): branch is JsonSchemaLiteral => isObjectSchema(branch as JsonSchemaLiteral))
+      .map((branch) => jsonSchemaToTsType(branch, resolvedOptions))
+
+    if (parts.length > 0) {
+      return parts.join(' & ')
+    }
+  }
+
   const type = schemaType(schema)
   const types = typeof type === 'string' ? [type] : Array.isArray(type) ? type : []
 
@@ -198,9 +224,22 @@ function singleTypeToTs(
 
     case 'object': {
       const properties = getProperties(schema)
+      const additional = schema.additionalProperties
 
       if (properties && Object.keys(properties).length > 0) {
-        return schemaObjectToTs(properties, getRequired(schema), options)
+        const objectType = schemaObjectToTs(properties, getRequired(schema), options)
+
+        if (isObjectSchema(additional as JsonSchemaLiteral)) {
+          const extraType = jsonSchemaToTsType(additional as JsonSchemaLiteral, options)
+          return `${objectType} & { [key: string]: ${extraType} }`
+        }
+
+        return objectType
+      }
+
+      if (isObjectSchema(additional as JsonSchemaLiteral)) {
+        const extraType = jsonSchemaToTsType(additional as JsonSchemaLiteral, options)
+        return `{ [key: string]: ${extraType} }`
       }
 
       return EMBEDDED_OPEN_OBJECT

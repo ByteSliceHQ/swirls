@@ -8,6 +8,7 @@ import {
 } from '@swirls/definition/schemas'
 import {
   type ConfigValue,
+  expandTsCaptures,
   lowerStreamGroupBy,
   lowerStreamMeasure,
   lowerStreamOrder,
@@ -95,6 +96,7 @@ export function unwrapConfigValue(cv: ConfigValue): unknown {
     case 'ts_file_ref':
       throw new Error('ts_file_ref must be inlined before lowering (run inlineTsFileRefs)')
     case 'ts_block':
+      return expandTsCaptures(cv.code, cv.captures)
     case 'sql_block':
       return cv.code
 

@@ -10,8 +10,10 @@
     { "include": "#value" },
     { "include": "#comment" },
     { "include": "#at-ts-file-ref" },
+    { "include": "#at-ts-captured" },
     { "include": "#at-ts" },
     { "include": "#at-json" },
+    { "include": "#at-shape" },
     { "include": "#at-sql" },
     { "include": "#at-prisma" },
     { "include": "#at-openui" }
@@ -362,8 +364,10 @@
         { "include": "#flow-block" },
         { "include": "#comment" },
         { "include": "#at-ts-file-ref" },
+        { "include": "#at-ts-captured" },
         { "include": "#at-ts" },
         { "include": "#at-json" },
+        { "include": "#at-shape" },
         { "include": "#at-sql" },
         { "include": "#at-prisma" },
         { "include": "#at-openui" },
@@ -462,8 +466,10 @@
       "patterns": [
         { "include": "#comment" },
         { "include": "#at-ts-file-ref" },
+        { "include": "#at-ts-captured" },
         { "include": "#at-ts" },
         { "include": "#at-json" },
+        { "include": "#at-shape" },
         { "include": "#at-prisma" },
         { "include": "#computed-column-block" },
         { "include": "#property-key" },
@@ -534,8 +540,10 @@
         { "include": "#comment" },
         { "include": "#at-openui" },
         { "include": "#at-ts-file-ref" },
+        { "include": "#at-ts-captured" },
         { "include": "#at-ts" },
         { "include": "#at-json" },
+        { "include": "#at-shape" },
         { "include": "#at-sql" },
         { "include": "#at-prisma" },
         { "include": "#app-expose-block" },
@@ -872,6 +880,37 @@
         { "name": "constant.character.escape.swirls", "match": "\\\\." }
       ]
     },
+    "at-ts-captured": {
+      "name": "meta.embedded.block.ts.swirls",
+      "begin": "(@ts)\\s*(?=\\()",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.swirls" }
+      },
+      "end": "(?<=\\})",
+      "patterns": [
+        {
+          "name": "meta.parameters.ts-captures.swirls",
+          "begin": "\\(",
+          "end": "\\)",
+          "patterns": [
+            { "include": "#comment" },
+            {
+              "match": "\\b([A-Za-z_$][A-Za-z0-9_$]*)\\s*(=)\\s*([A-Za-z0-9_]+(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)+)",
+              "captures": {
+                "1": { "name": "variable.parameter.swirls" },
+                "2": { "name": "keyword.operator.assignment.swirls" },
+                "3": { "name": "variable.other.readwrite.swirls" }
+              }
+            }
+          ]
+        },
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [{ "include": "#at-ts-body" }]
+        }
+      ]
+    },
     "at-ts": {
       "name": "meta.embedded.block.ts.swirls",
       "begin": "@ts\\s*\\{",
@@ -902,6 +941,29 @@
           "patterns": [{ "include": "#at-json-body" }]
         },
         { "include": "source.json" }
+      ]
+    },
+    "at-shape": {
+      "name": "meta.embedded.block.shape.swirls",
+      "begin": "(@shape)\\s*\\{",
+      "beginCaptures": {
+        "1": { "name": "keyword.other.swirls" }
+      },
+      "end": "\\}",
+      "patterns": [{ "include": "#at-shape-body" }]
+    },
+    "at-shape-body": {
+      "patterns": [
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [{ "include": "#at-shape-body" }]
+        },
+        {
+          "name": "support.type.primitive.swirls",
+          "match": "\\b(?:integer|file)\\b"
+        },
+        { "include": "source.ts" }
       ]
     },
     "at-script-file-ref": {

@@ -3,9 +3,15 @@
  * delegation.
  */
 
-import type { JsonSchemaLiteral, SourceRange } from '../ast'
+import type { JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
+import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+  schemaBlockInfoFromToken,
+} from '../schema/schema-block'
 import type { OperationCommandDecl, OperationDecl } from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
@@ -50,30 +56,34 @@ export function normalizeInlineScript(raw: string): string {
   return `${lines.map((line) => line.slice(shared).trimEnd()).join('\n')}\n`
 }
 
-function parseJsonSchema(d: ResourceParserDelegate, key: string): JsonSchemaLiteral | undefined {
+function parseJsonSchema(
+  d: ResourceParserDelegate,
+  key: string,
+): { schema?: JsonSchemaLiteral; block?: JsonBlockInfo } {
   const tok = d.peek()
 
-  if (tok?.kind !== 'fenced_block' || tok.fencedLang !== 'json') {
-    d.error(`Operation "${key}" must be an @json { } block`, tok)
+  if (!isSchemaBlockToken(tok)) {
+    d.error(`Operation "${key}" must be an @json { } or @shape { } block`, tok)
     d.parseValue()
-    return undefined
+    return {}
   }
 
   d.advance()
 
   try {
-    const parsed: unknown = JSON.parse(tok.fencedContent ?? '')
+    const result = parseSchemaBlockToken(tok)
 
-    if (isRecord(parsed)) {
-      return parsed
+    if (isRecord(result.schema)) {
+      return { schema: result.schema, block: result.block }
     }
 
     d.error(`Operation "${key}" must be a JSON object`, tok)
-  } catch {
-    d.error(`Invalid JSON in operation "${key}"`, tok)
+  } catch (error) {
+    d.error(schemaBlockErrorMessage(tok, `operation "${key}"`, error), tok)
+    return { block: schemaBlockInfoFromToken(tok) }
   }
 
-  return undefined
+  return {}
 }
 
 function parseCommand(d: ResourceParserDelegate): OperationCommandDecl | null {
@@ -212,10 +222,18 @@ export function parseOperationBlock(
     }
 
     if (key === 'inputSchema' || key === 'outputSchema') {
-      const schema = parseJsonSchema(d, key)
+      const parsed = parseJsonSchema(d, key)
 
-      if (schema) {
-        decl[key] = schema
+      if (parsed.schema) {
+        decl[key] = parsed.schema
+      }
+
+      if (parsed.block) {
+        if (key === 'inputSchema') {
+          decl.inputSchemaBlock = parsed.block
+        } else {
+          decl.outputSchemaBlock = parsed.block
+        }
       }
 
       continue

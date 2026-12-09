@@ -84,10 +84,17 @@ export interface SourceRange {
 /** JSON Schema–like object literal (type, properties, required, items, etc.). */
 export type JsonSchemaLiteral = Record<string, unknown>
 
-/** Info for a schema defined via @json { } block (for LSP forwarding). */
+/** Info for a schema defined via @json { } or @shape { } block (for LSP forwarding). */
 export interface JsonBlockInfo {
   code: string
   innerRange: SourceRange
+  /** Omitted on older/generated ASTs, where the block is always JSON. */
+  lang?: 'json' | 'shape'
+}
+
+export interface TsCaptureBinding {
+  name: string
+  path: string[]
 }
 
 /** Review config literal (enabled, title, description, actions, etc.). */
@@ -129,6 +136,7 @@ export type ConfigValue =
       code: string
       range: SourceRange
       innerRange: SourceRange
+      captures?: TsCaptureBinding[]
     }
   | {
       kind: 'sql_block'
@@ -305,6 +313,10 @@ export interface NodeDecl {
    * when no review field is code.
    */
   reviewConfigKinds?: Record<string, ReviewConfigKind>
+  /**
+   * Explicit `@ts(...)` capture bindings on review code fields, keyed by field name.
+   */
+  reviewConfigCaptures?: Record<string, TsCaptureBinding[]>
   /**
    * Declared secret block → var subsets exposed as `context.secrets.<block>.<var>`
    * (DSL: `secrets: { blockName: [VAR1, VAR2] }`).

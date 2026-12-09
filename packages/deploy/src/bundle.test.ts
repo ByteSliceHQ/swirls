@@ -48,6 +48,82 @@ function mergeParsedFiles(...files: SwirlsFile[]): SwirlsFile {
 }
 
 describe('buildDeploymentDefinitionPayload', () => {
+  test('lowers @shape schemas and @ts captures (including review fields) into deployment payloads', () => {
+    const result = parse(`
+secret billing {
+  vars: [API_TOKEN]
+}
+
+workflow shaped {
+  root {
+    type: code
+    secrets: { billing: [API_TOKEN] }
+    inputSchema: @shape {
+      /** Raw text to normalize */
+      value: string
+      tone?: "friendly" | "formal"
+    }
+    outputSchema: @shape { normalized: string }
+    code: @ts(
+      input = root.input
+      token = secrets.billing.API_TOKEN
+    ) {
+      return { normalized: input.value.trim() + token.slice(0, 0) }
+    }
+    review: {
+      enabled: true
+      schema: @shape { note?: string }
+      when: @ts(out = root.output) { return out.normalized.length > 0 }
+    }
+  }
+}
+`)
+
+    expect(result.errors).toEqual([])
+
+    const { definition, parseError } = buildDeploymentDefinitionPayload(result.ast)
+    expect(parseError).toBeNull()
+
+    const workflows = definition.workflows as Array<{
+      nodes: Array<{
+        inputSchema?: Record<string, unknown>
+        outputSchema?: Record<string, unknown>
+        config: { code?: string }
+        reviewConfig?: { when?: string; schema?: Record<string, unknown> } | null
+      }>
+    }>
+
+    const root = workflows[0]?.nodes[0]
+
+    expect(root?.inputSchema).toEqual({
+      type: 'object',
+      properties: {
+        value: { type: 'string', description: 'Raw text to normalize' },
+        tone: { type: 'string', enum: ['friendly', 'formal'] },
+      },
+      required: ['value'],
+      additionalProperties: false,
+    })
+
+    expect(root?.outputSchema).toMatchObject({
+      type: 'object',
+      required: ['normalized'],
+      additionalProperties: false,
+    })
+
+    expect(root?.config.code).toStartWith(
+      'const input = context.nodes.root.input;\nconst token = context.secrets["billing"]["API_TOKEN"];\n',
+    )
+
+    expect(root?.reviewConfig?.when).toStartWith('const out = context.nodes.root.output;\n')
+
+    expect(root?.reviewConfig?.schema).toMatchObject({
+      type: 'object',
+      properties: { note: { type: 'string' } },
+      additionalProperties: false,
+    })
+  })
+
   test('normalizes workflow execution token TTL to seconds', () => {
     const result = parse(`
 workflow long_running {

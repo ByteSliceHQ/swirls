@@ -108,7 +108,14 @@ export type TokenKind =
 /** The fenced languages that hold a device script: PowerShell and sh. */
 export type ScriptBlockLang = 'ps' | 'sh'
 
-export type FencedBlockLang = 'ts' | 'json' | 'sql' | 'prisma' | 'openui' | ScriptBlockLang
+export type FencedBlockLang =
+  | 'ts'
+  | 'json'
+  | 'shape'
+  | 'sql'
+  | 'prisma'
+  | 'openui'
+  | ScriptBlockLang
 
 export interface Token {
   kind: TokenKind
@@ -123,6 +130,8 @@ export interface Token {
    * the script language (`ps` or `sh`).
    */
   fencedLang?: FencedBlockLang
+  /** Raw text inside an optional `@ts(...)` capture list. */
+  tsCaptureSource?: string
   /** For ts_path_ref and script_path_ref: 1-based range of the path text inside quotes. */
   pathInnerRange?: SourceRange
 }
@@ -745,6 +754,8 @@ export class Lexer {
   private scanAtLangBlockBody(lang: FencedBlockLang): void {
     if (lang === 'ts' || lang === 'openui') {
       this.scanTsBlockBody()
+    } else if (lang === 'shape') {
+      this.scanShapeBlockBody()
     } else if (lang === 'json') {
       this.scanJsonBlockBody()
     } else if (lang === 'prisma') {
@@ -753,6 +764,83 @@ export class Lexer {
       this.scanScriptBlockBody(lang)
     } else {
       this.scanSqlBlockBody()
+    }
+  }
+
+  /**
+   * Body of @shape { ... }: brace-balanced while skipping double-quoted strings,
+   * line comments (`//`), and block comments (`/* ... *\/`). Leaves offset at the closing `}`.
+   */
+  private scanShapeBlockBody(): void {
+    let depth = 1
+
+    while (depth > 0 && !this.eof()) {
+      const ch = this.peek()
+
+      if (ch === '/' && this.peekAhead(1) === '/') {
+        this.advance()
+        this.advance()
+
+        while (!this.eof() && this.peek() !== '\n') {
+          this.advance()
+        }
+
+        continue
+      }
+
+      if (ch === '/' && this.peekAhead(1) === '*') {
+        this.advance()
+        this.advance()
+
+        while (!this.eof()) {
+          if (this.peek() === '*' && this.peekAhead(1) === '/') {
+            this.advance()
+            this.advance()
+            break
+          }
+
+          this.advance()
+        }
+
+        continue
+      }
+
+      if (ch === '"') {
+        this.advance()
+
+        while (!this.eof() && this.peek() !== '"') {
+          if (this.peek() === '\\') {
+            this.advance()
+          }
+
+          this.advance()
+        }
+
+        if (this.peek() === '"') {
+          this.advance()
+        }
+
+        continue
+      }
+
+      if (ch === '{') {
+        depth++
+        this.advance()
+        continue
+      }
+
+      if (ch === '}') {
+        depth--
+
+        if (depth === 0) {
+          return
+        }
+
+        this.advance()
+        continue
+      }
+
+      this.advance()
     }
   }
 
@@ -879,7 +967,8 @@ export class Lexer {
   }
 
   /**
-   * Parse @ts { ... }, @json { ... }, or @sql { ... }. Assumes current char is `@`.
+   * Parse @ts { ... }, @ts(...) { ... }, @json { ... }, @shape { ... }, or @sql { ... }.
+   * Assumes current char is `@`.
    */
   private readAtLangBlock(): {
     value: string
@@ -887,6 +976,7 @@ export class Lexer {
     fencedContentRange: SourceRange
     end: SourceLocation
     fencedLang: FencedBlockLang
+    tsCaptureSource?: string
   } | null {
     const saveOff = this.offset
     const saveLine = this.line
@@ -901,6 +991,8 @@ export class Lexer {
       lang = 'ts'
     } else if (id === 'json') {
       lang = 'json'
+    } else if (id === 'shape') {
+      lang = 'shape'
     } else if (id === 'sql') {
       lang = 'sql'
     } else if (id === 'prisma') {
@@ -919,6 +1011,56 @@ export class Lexer {
     }
 
     this.skipHorizontalWhitespace()
+
+    let tsCaptureSource: string | undefined
+
+    if (lang === 'ts' && this.peek() === '(') {
+      this.advance() // (
+      const captureStart = this.offset
+
+      while (!this.eof() && this.peek() !== ')') {
+        if (this.peek() === '/' && this.peekAhead(1) === '/') {
+          this.advance()
+          this.advance()
+
+          while (!this.eof() && this.peek() !== '\n') {
+            this.advance()
+          }
+
+          continue
+        }
+
+        if (this.peek() === '/' && this.peekAhead(1) === '*') {
+          this.advance()
+          this.advance()
+
+          while (!this.eof()) {
+            if (this.peek() === '*' && this.peekAhead(1) === '/') {
+              this.advance()
+              this.advance()
+              break
+            }
+
+            this.advance()
+          }
+
+          continue
+        }
+
+        this.advance()
+      }
+
+      if (this.peek() !== ')') {
+        this.offset = saveOff
+        this.line = saveLine
+        this.column = saveCol
+        return null
+      }
+
+      tsCaptureSource = this.source.slice(captureStart, this.offset)
+      this.advance() // )
+      this.skipWhitespace()
+    }
 
     if (this.peek() !== '{') {
       this.offset = saveOff
@@ -944,6 +1086,7 @@ export class Lexer {
         fencedContentRange: range(contentStart, end),
         end,
         fencedLang: lang,
+        tsCaptureSource,
       }
     }
 
@@ -960,6 +1103,7 @@ export class Lexer {
       fencedContentRange: range(contentStart, contentEnd),
       end,
       fencedLang: lang,
+      tsCaptureSource,
     }
   }
 
@@ -1262,6 +1406,7 @@ export class Lexer {
           fencedContent: atBlock.fencedContent,
           fencedContentRange: atBlock.fencedContentRange,
           fencedLang: atBlock.fencedLang,
+          tsCaptureSource: atBlock.tsCaptureSource,
         }
       }
 

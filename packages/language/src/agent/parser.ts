@@ -581,8 +581,12 @@ function parseAgentProfileBody(
       const cv = vt ? d.parseConfigValue(vt) : undefined
 
       if (cv?.kind === 'ts_block') {
-        systemCode = cv.code
-        systemCodeRange = cv.innerRange
+        if (cv.captures?.length) {
+          d.error('@ts capture lists are only supported in workflow node fields', vt)
+        } else {
+          systemCode = cv.code
+          systemCodeRange = cv.innerRange
+        }
       } else {
         d.error('Expected @ts block for role system:', vt)
       }
@@ -912,8 +916,12 @@ export function parseAgentBlock(
       const cv = vt ? d.parseConfigValue(vt) : undefined
 
       if (cv?.kind === 'ts_block') {
-        systemCode = cv.code
-        systemCodeRange = cv.innerRange
+        if (cv.captures?.length) {
+          d.error('@ts capture lists are only supported in workflow node fields', vt)
+        } else {
+          systemCode = cv.code
+          systemCodeRange = cv.innerRange
+        }
       } else {
         d.error('Expected @ts block for system:', vt)
       }

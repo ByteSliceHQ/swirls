@@ -5,6 +5,12 @@
 import type { ConfigValue, JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
+import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+  schemaBlockInfoFromToken,
+} from '../schema/schema-block'
 import type { ViewComputedColumnDecl, ViewDecl, ViewStreamRef } from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
@@ -24,27 +30,20 @@ function parseSchemaTail(
 
   const next = d.peek()
 
-  if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+  if (isSchemaBlockToken(next)) {
     const tok = d.advance()!
     let parsed: JsonSchemaLiteral = {}
 
     try {
-      parsed = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-    } catch {
-      d.error('Invalid JSON in schema block', tok)
+      const result = parseSchemaBlockToken(tok)
+      parsed = result.schema
+      schemaBlock = result.block
+    } catch (error) {
+      schemaBlock = schemaBlockInfoFromToken(tok)
+      d.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
     }
 
     schema = parsed
-
-    if (tok.fencedContentRange) {
-      schemaBlock = {
-        code: tok.fencedContent ?? '',
-        innerRange: {
-          start: { ...tok.fencedContentRange.start },
-          end: { ...tok.fencedContentRange.end },
-        },
-      }
-    }
   } else if (next?.kind === 'identifier') {
     const idTok = d.advance()!
     schemaRef = idTok.value as string
