@@ -665,7 +665,7 @@ const PROPERTY_KEYS: CompletionItem[] = [
   {
     label: 'provider',
     kind: CompletionItemKind.Property,
-    detail: 'Search: firecrawl | telem; LLM: openai | anthropic | google | openrouter',
+    detail: 'Search: firecrawl | telem; LLM: openai | anthropic | google | openrouter | swirls',
   },
   {
     label: 'select',

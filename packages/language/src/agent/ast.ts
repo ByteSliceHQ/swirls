@@ -110,10 +110,11 @@ export interface AgentDecl {
   /**
    * Model vendor. Omitted `provider:` is `openrouter`
    * (`DEFAULT_AGENT_PROVIDER`). `providerRange` is set only when the field is
-   * written with a non-blank value.
+   * written with a non-blank value. `swirls` is Swirls inference.
    */
   provider: string
   providerRange?: SourceRange
+  /** Empty when left out, which only `provider: swirls` allows: Swirls inference's default model. */
   model: string
   modelRange: SourceRange
   /** Reference to a top-level `secret` block name. */

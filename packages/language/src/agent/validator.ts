@@ -32,7 +32,12 @@ const PROVIDER_EXPECTED_VARS: Record<string, string[]> = {
   anthropic: ['ANTHROPIC_API_KEY'],
   openai: ['OPENAI_API_KEY'],
   google: ['GOOGLE_GENERATIVE_AI_API_KEY'],
+  // Swirls inference is the platform's: there is no key to declare.
+  swirls: [],
 }
+
+/** Swirls inference needs no key and has a default model, so an agent on it may name neither. */
+const PLATFORM_PROVIDER = 'swirls'
 
 function diag(
   message: string,
@@ -548,8 +553,13 @@ export function validateAgentBlocks(
 
     const providerKey = providerParsed.success ? providerParsed.data : DEFAULT_AGENT_PROVIDER
 
-    if (!a.model?.trim()) {
-      out.push(diag('Agent block requires a non-empty model field', a.modelRange))
+    if (!a.model?.trim() && providerKey !== PLATFORM_PROVIDER) {
+      out.push(
+        diag(
+          'Agent block requires a non-empty model field, or provider: swirls for Swirls inference’s default model',
+          a.modelRange,
+        ),
+      )
     }
 
     out.push(...validateAgentSamplingFields(a, providerKey))
@@ -576,7 +586,7 @@ export function validateAgentBlocks(
           }
         }
       }
-    } else {
+    } else if (providerKey !== PLATFORM_PROVIDER) {
       out.push(
         diag(
           `Agent block "${a.name}" requires secrets: pointing to a secret block with provider API credentials`,

@@ -51,10 +51,15 @@ export const AI_LLM_PLATFORM_VENDOR_KEYS = [
   GOOGLE_GENERATIVE_AI_API_KEY,
 ] as const
 
-export type AiProviderName = 'openrouter' | 'anthropic' | 'openai' | 'google'
+export type AiProviderName = 'openrouter' | 'anthropic' | 'openai' | 'google' | 'swirls'
 
-/** Platform-env/vault key name backing the inferred default for each AI `provider`. */
-export function platformVendorKeyForAiProvider(provider: AiProviderName): ManageableVendorKey {
+/**
+ * Platform-env/vault key name backing the inferred default for each AI `provider`. Null for
+ * `swirls`: Swirls inference is the platform's, and nobody declares or holds a key for it.
+ */
+export function platformVendorKeyForAiProvider(
+  provider: AiProviderName,
+): ManageableVendorKey | null {
   switch (provider) {
     case 'openrouter':
       return OPENROUTER_API_KEY
@@ -64,6 +69,8 @@ export function platformVendorKeyForAiProvider(provider: AiProviderName): Manage
       return OPENAI_API_KEY
     case 'google':
       return GOOGLE_GENERATIVE_AI_API_KEY
+    case 'swirls':
+      return null
 
     default: {
       const exhaustive: never = provider
@@ -124,7 +131,13 @@ export function parseAiProviderFromConfig(config: unknown): AiProviderName {
   ) {
     const p = (config as { provider: string }).provider
 
-    if (p === 'openrouter' || p === 'anthropic' || p === 'openai' || p === 'google') {
+    if (
+      p === 'openrouter' ||
+      p === 'anthropic' ||
+      p === 'openai' ||
+      p === 'google' ||
+      p === 'swirls'
+    ) {
       return p
     }
   }

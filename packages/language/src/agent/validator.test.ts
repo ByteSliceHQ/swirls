@@ -1066,6 +1066,85 @@ workflow g {
   })
 })
 
+describe('Swirls inference', () => {
+  test('an agent on swirls needs no model and no secret block', () => {
+    const { ast, errors } = parse(`
+agent operator {
+  provider: swirls
+}
+`)
+
+    expect(errors).toEqual([])
+    expect(ast.agent?.[0]?.provider).toBe('swirls')
+    expect(ast.agent?.[0]?.model).toBe('')
+    expect(validate(ast)).toEqual([])
+  })
+
+  test('an agent on swirls may still name one of its models', () => {
+    const { ast, errors } = parse(`
+agent operator {
+  provider: swirls
+  model: "inkling-2-small-marathon"
+}
+`)
+
+    expect(errors).toEqual([])
+    expect(validate(ast)).toEqual([])
+  })
+
+  test('any other provider still needs a model, and says swirls does not', () => {
+    const { ast } = parse(`
+secret ai_creds {
+  vars: [ OPENROUTER_API_KEY ]
+}
+
+agent operator {
+  secrets: ai_creds
+}
+`)
+
+    expect(validate(ast).map((diagnostic) => diagnostic.message)).toContain(
+      'Agent block requires a non-empty model field, or provider: swirls for Swirls inference’s default model',
+    )
+  })
+
+  test('an ai node on swirls is not told to declare a vendor key', () => {
+    const { ast, errors } = parse(`
+form ask {
+  label: "Ask"
+  enabled: true
+  schema: @json {
+    { "type": "object", "properties": { "q": { "type": "string" } } }
+  }
+}
+
+graph answer {
+  label: "Answer"
+  root {
+    type: ai
+    label: "Answer"
+    kind: text
+    provider: swirls
+    prompt: @ts {
+      return "Answer the question"
+    }
+  }
+}
+
+trigger on_ask {
+  form:ask -> answer
+  enabled: true
+}
+`)
+
+    expect(errors).toEqual([])
+
+    expect(validate(ast).filter((diagnostic) => diagnostic.message.includes('vendor key'))).toEqual(
+      [],
+    )
+  })
+})
+
 describe('agent provider default', () => {
   test('omitted provider is openrouter and requires its secret var', () => {
     const source = `

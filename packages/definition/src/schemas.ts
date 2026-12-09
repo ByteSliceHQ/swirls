@@ -249,7 +249,12 @@ export function isContentEnvelope(value: unknown): value is Content {
  */
 export const aiKindSchema = z.enum(['text', 'object', 'image', 'audio', 'video', 'embed'])
 
-export const aiProviderSchema = z.enum(['openrouter', 'anthropic', 'openai', 'google'])
+/**
+ * Who answers an `ai` node or an agent. `swirls` is Swirls inference: models the platform
+ * serves and pays for, so it needs no key of the organization's and may be named with no
+ * model, which is its default model.
+ */
+export const aiProviderSchema = z.enum(['openrouter', 'anthropic', 'openai', 'google', 'swirls'])
 
 /**
  * `options` of a `kind: image` node.
@@ -320,7 +325,7 @@ export const aiNodeConfigSchema = z.object({
   kind: aiKindSchema,
   /** Which upstream API to call for this node (defaults to openrouter). */
   provider: aiProviderSchema.optional(),
-  /** Shared across kinds; at root. */
+  /** Shared across kinds; at root. With `provider: swirls` it may be left out for Swirls' default. */
   model: z.string().optional(),
   prompt: z.string().optional(),
   temperature: z.number().optional(),
