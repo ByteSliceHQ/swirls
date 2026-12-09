@@ -28,6 +28,7 @@ import {
   expandTsCaptures,
   extractSqlParams,
   inlineNamedSchemaRefs,
+  isV2WebApp,
   REVIEW_CODE_FIELDS,
   parseDurationSeconds,
   resolveActionInputSchema,
@@ -1289,172 +1290,222 @@ export function buildDefinitionPayloadWithSites(
     (stripped.channels ?? []).map((channel) => [channel.name, channel]),
   )
 
-  const apps = (stripped.apps ?? []).map((a) => ({
-    id: blockId('app', merged.apps, a.name),
-    name: a.name,
-    label: a.label ?? a.name,
-    ...(a.description !== undefined ? { description: a.description } : {}),
-    ...(a.icon !== undefined ? { icon: a.icon } : {}),
-    ...(a.brand !== undefined
-      ? {
-          brand: {
-            ...(a.brand.accent !== undefined ? { accent: a.brand.accent } : {}),
-            ...(a.brand.logo !== undefined ? { logo: a.brand.logo } : {}),
-            ...(a.brand.theme !== undefined ? { theme: a.brand.theme } : {}),
-            ...(a.brand.tokens !== undefined
-              ? {
-                  tokens: {
-                    ...(a.brand.tokens.light !== undefined
-                      ? { light: brandTokenMapToPayload(a.brand.tokens.light) }
-                      : {}),
-                    ...(a.brand.tokens.dark !== undefined
-                      ? { dark: brandTokenMapToPayload(a.brand.tokens.dark) }
-                      : {}),
-                  },
-                }
-              : {}),
-            ...(a.brand.avatar !== undefined
-              ? {
-                  avatar: {
-                    ...(a.brand.avatar.variant !== undefined
-                      ? { variant: a.brand.avatar.variant }
-                      : {}),
-                    ...(a.brand.avatar.colors !== undefined
-                      ? { colors: [...a.brand.avatar.colors] }
-                      : {}),
-                    ...(a.brand.avatar.shape !== undefined ? { shape: a.brand.avatar.shape } : {}),
-                  },
-                }
-              : {}),
-          },
-        }
-      : {}),
-    ...(a.landing !== undefined
-      ? {
-          landing: {
-            ...(a.landing.layout !== undefined ? { layout: a.landing.layout } : {}),
-            ...(a.landing.image !== undefined ? { image: a.landing.image } : {}),
-            ...(a.landing.title !== undefined ? { title: a.landing.title } : {}),
-            ...(a.landing.subtitle !== undefined ? { subtitle: a.landing.subtitle } : {}),
-            ...(a.landing.signInTitle !== undefined ? { signInTitle: a.landing.signInTitle } : {}),
-            ...(a.landing.signInHint !== undefined ? { signInHint: a.landing.signInHint } : {}),
-            ...(a.landing.footer !== undefined ? { footer: a.landing.footer } : {}),
-            ...(a.landing.discover !== undefined
-              ? {
-                  discover: {
-                    ...(a.landing.discover.index !== undefined
-                      ? { index: a.landing.discover.index }
-                      : {}),
-                    ...(a.landing.discover.metaTitle !== undefined
-                      ? { metaTitle: a.landing.discover.metaTitle }
-                      : {}),
-                    ...(a.landing.discover.metaDescription !== undefined
-                      ? { metaDescription: a.landing.discover.metaDescription }
-                      : {}),
-                    ...(a.landing.discover.keywords !== undefined
-                      ? { keywords: a.landing.discover.keywords }
-                      : {}),
-                    ...(a.landing.discover.ogImage !== undefined
-                      ? { ogImage: a.landing.discover.ogImage }
-                      : {}),
-                    ...(a.landing.discover.canonical !== undefined
-                      ? { canonical: a.landing.discover.canonical }
-                      : {}),
-                    ...(a.landing.discover.locale !== undefined
-                      ? { locale: a.landing.discover.locale }
-                      : {}),
-                    ...(a.landing.discover.summary !== undefined
-                      ? { summary: a.landing.discover.summary }
-                      : {}),
-                    ...(a.landing.discover.audience !== undefined
-                      ? { audience: a.landing.discover.audience }
-                      : {}),
-                    ...(a.landing.discover.capabilities !== undefined
-                      ? { capabilities: a.landing.discover.capabilities }
-                      : {}),
-                    ...(a.landing.discover.faq !== undefined
-                      ? {
-                          faq: a.landing.discover.faq.items.map((item) => ({
-                            question: item.question,
-                            answer: item.answer,
-                          })),
-                        }
-                      : {}),
-                    ...(a.landing.discover.organization !== undefined
-                      ? { organization: a.landing.discover.organization }
-                      : {}),
-                    ...(a.landing.discover.organizationUrl !== undefined
-                      ? { organizationUrl: a.landing.discover.organizationUrl }
-                      : {}),
-                    ...(a.landing.discover.applicationCategory !== undefined
-                      ? {
-                          applicationCategory: a.landing.discover.applicationCategory,
-                        }
-                      : {}),
-                  },
-                }
-              : {}),
-          },
-        }
-      : {}),
-    ...(a.audience !== undefined
-      ? {
-          audience: {
-            admission: a.audience.admission,
-            ...(a.audience.auth !== undefined ? { auth: a.audience.auth } : {}),
-            ...(a.audience.idp !== undefined ? { idp: a.audience.idp } : {}),
-            ...(a.audience.allowDomains !== undefined
-              ? { allowDomains: a.audience.allowDomains }
-              : {}),
-            ...(a.audience.denyDomains !== undefined
-              ? { denyDomains: a.audience.denyDomains }
-              : {}),
-          },
-        }
-      : {}),
-    ...(a.shell !== undefined
-      ? {
-          shell: {
-            ...(a.shell.preset !== undefined ? { preset: a.shell.preset } : {}),
-            ...(a.shell.regions.length > 0
-              ? {
-                  regions: a.shell.regions.map((r) => ({
-                    name: r.name,
-                    props: r.props,
-                  })),
-                }
-              : {}),
-          },
-        }
-      : {}),
-    ...(a.nav !== undefined
-      ? {
-          nav: {
-            sections: a.nav.sections.map((section) => ({
-              title: section.title,
-              entries: section.entries.map((entry) => ({
-                pageName: entry.pageName,
-                ...(entry.label !== undefined ? { label: entry.label } : {}),
-              })),
-            })),
-          },
-        }
-      : {}),
-    pages: a.pages.map((page) => {
-      const channelDecl = page.channel !== undefined ? channelsByName.get(page.channel) : undefined
+  const apps = (stripped.apps ?? []).map((a) => {
+    const id = blockId('app', merged.apps, a.name)
+
+    if (isV2WebApp(a)) {
       return {
-        name: page.name,
-        ...(page.label !== undefined ? { label: page.label } : {}),
-        ...(page.icon !== undefined ? { icon: page.icon } : {}),
-        ...(page.viewport === 'full' ? { viewport: 'full' as const } : {}),
-        ...(page.render !== undefined ? { openui: page.render.content } : {}),
-        ...(page.channel !== undefined ? { channel: page.channel } : {}),
-        ...(channelDecl?.agent !== undefined ? { agent: channelDecl.agent } : {}),
-        ...(page.threads !== undefined ? { threads: page.threads } : {}),
-        ...(page.reviews !== undefined ? { reviews: page.reviews } : {}),
+        id,
+        name: a.name,
+        label: a.label ?? a.name,
+        ...(a.description !== undefined ? { description: a.description } : {}),
+        kind: 'web' as const,
+        ...(a.repo !== undefined ? { repo: a.repo } : {}),
+        path: a.path ?? '.',
+        framework: a.framework ?? 'tanstack_start',
+        access: a.access ?? 'public',
+        privateDatabase: a.privateDatabase ?? false,
+        ...(a.databases !== undefined ? { databases: a.databases } : {}),
+        ...(a.workflows !== undefined ? { workflows: a.workflows } : {}),
+        ...(a.agents !== undefined ? { agents: a.agents } : {}),
+        ...(a.webhooks !== undefined ? { webhooks: a.webhooks } : {}),
+        ...(a.streams !== undefined ? { streams: a.streams } : {}),
+        ...(a.disks !== undefined ? { disks: a.disks } : {}),
+        ...(a.secrets !== undefined
+          ? {
+              secrets: a.secrets.map((ref) => ({
+                block: ref.blockName,
+                variable: ref.varName,
+              })),
+            }
+          : {}),
+        ...(a.migrate !== undefined ? { migrate: a.migrate } : {}),
+        ...(a.healthPath !== undefined ? { healthPath: a.healthPath } : {}),
+        ...(a.crons !== undefined
+          ? {
+              crons: a.crons.map((cron) => ({
+                path: cron.path,
+                schedule: cron.schedule,
+              })),
+            }
+          : {}),
+        pages: [],
       }
-    }),
-  }))
+    }
+
+    return {
+      id,
+      name: a.name,
+      label: a.label ?? a.name,
+      ...(a.description !== undefined ? { description: a.description } : {}),
+      ...(a.icon !== undefined ? { icon: a.icon } : {}),
+      ...(a.brand !== undefined
+        ? {
+            brand: {
+              ...(a.brand.accent !== undefined ? { accent: a.brand.accent } : {}),
+              ...(a.brand.logo !== undefined ? { logo: a.brand.logo } : {}),
+              ...(a.brand.theme !== undefined ? { theme: a.brand.theme } : {}),
+              ...(a.brand.tokens !== undefined
+                ? {
+                    tokens: {
+                      ...(a.brand.tokens.light !== undefined
+                        ? { light: brandTokenMapToPayload(a.brand.tokens.light) }
+                        : {}),
+                      ...(a.brand.tokens.dark !== undefined
+                        ? { dark: brandTokenMapToPayload(a.brand.tokens.dark) }
+                        : {}),
+                    },
+                  }
+                : {}),
+              ...(a.brand.avatar !== undefined
+                ? {
+                    avatar: {
+                      ...(a.brand.avatar.variant !== undefined
+                        ? { variant: a.brand.avatar.variant }
+                        : {}),
+                      ...(a.brand.avatar.colors !== undefined
+                        ? { colors: [...a.brand.avatar.colors] }
+                        : {}),
+                      ...(a.brand.avatar.shape !== undefined
+                        ? { shape: a.brand.avatar.shape }
+                        : {}),
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+      ...(a.landing !== undefined
+        ? {
+            landing: {
+              ...(a.landing.layout !== undefined ? { layout: a.landing.layout } : {}),
+              ...(a.landing.image !== undefined ? { image: a.landing.image } : {}),
+              ...(a.landing.title !== undefined ? { title: a.landing.title } : {}),
+              ...(a.landing.subtitle !== undefined ? { subtitle: a.landing.subtitle } : {}),
+              ...(a.landing.signInTitle !== undefined
+                ? { signInTitle: a.landing.signInTitle }
+                : {}),
+              ...(a.landing.signInHint !== undefined ? { signInHint: a.landing.signInHint } : {}),
+              ...(a.landing.footer !== undefined ? { footer: a.landing.footer } : {}),
+              ...(a.landing.discover !== undefined
+                ? {
+                    discover: {
+                      ...(a.landing.discover.index !== undefined
+                        ? { index: a.landing.discover.index }
+                        : {}),
+                      ...(a.landing.discover.metaTitle !== undefined
+                        ? { metaTitle: a.landing.discover.metaTitle }
+                        : {}),
+                      ...(a.landing.discover.metaDescription !== undefined
+                        ? { metaDescription: a.landing.discover.metaDescription }
+                        : {}),
+                      ...(a.landing.discover.keywords !== undefined
+                        ? { keywords: a.landing.discover.keywords }
+                        : {}),
+                      ...(a.landing.discover.ogImage !== undefined
+                        ? { ogImage: a.landing.discover.ogImage }
+                        : {}),
+                      ...(a.landing.discover.canonical !== undefined
+                        ? { canonical: a.landing.discover.canonical }
+                        : {}),
+                      ...(a.landing.discover.locale !== undefined
+                        ? { locale: a.landing.discover.locale }
+                        : {}),
+                      ...(a.landing.discover.summary !== undefined
+                        ? { summary: a.landing.discover.summary }
+                        : {}),
+                      ...(a.landing.discover.audience !== undefined
+                        ? { audience: a.landing.discover.audience }
+                        : {}),
+                      ...(a.landing.discover.capabilities !== undefined
+                        ? { capabilities: a.landing.discover.capabilities }
+                        : {}),
+                      ...(a.landing.discover.faq !== undefined
+                        ? {
+                            faq: a.landing.discover.faq.items.map((item) => ({
+                              question: item.question,
+                              answer: item.answer,
+                            })),
+                          }
+                        : {}),
+                      ...(a.landing.discover.organization !== undefined
+                        ? { organization: a.landing.discover.organization }
+                        : {}),
+                      ...(a.landing.discover.organizationUrl !== undefined
+                        ? { organizationUrl: a.landing.discover.organizationUrl }
+                        : {}),
+                      ...(a.landing.discover.applicationCategory !== undefined
+                        ? {
+                            applicationCategory: a.landing.discover.applicationCategory,
+                          }
+                        : {}),
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+      ...(a.audience !== undefined
+        ? {
+            audience: {
+              admission: a.audience.admission,
+              ...(a.audience.auth !== undefined ? { auth: a.audience.auth } : {}),
+              ...(a.audience.idp !== undefined ? { idp: a.audience.idp } : {}),
+              ...(a.audience.allowDomains !== undefined
+                ? { allowDomains: a.audience.allowDomains }
+                : {}),
+              ...(a.audience.denyDomains !== undefined
+                ? { denyDomains: a.audience.denyDomains }
+                : {}),
+            },
+          }
+        : {}),
+      ...(a.shell !== undefined
+        ? {
+            shell: {
+              ...(a.shell.preset !== undefined ? { preset: a.shell.preset } : {}),
+              ...(a.shell.regions.length > 0
+                ? {
+                    regions: a.shell.regions.map((r) => ({
+                      name: r.name,
+                      props: r.props,
+                    })),
+                  }
+                : {}),
+            },
+          }
+        : {}),
+      ...(a.nav !== undefined
+        ? {
+            nav: {
+              sections: a.nav.sections.map((section) => ({
+                title: section.title,
+                entries: section.entries.map((entry) => ({
+                  pageName: entry.pageName,
+                  ...(entry.label !== undefined ? { label: entry.label } : {}),
+                })),
+              })),
+            },
+          }
+        : {}),
+      pages: a.pages.map((page) => {
+        const channelDecl =
+          page.channel !== undefined ? channelsByName.get(page.channel) : undefined
+
+        return {
+          name: page.name,
+          ...(page.label !== undefined ? { label: page.label } : {}),
+          ...(page.icon !== undefined ? { icon: page.icon } : {}),
+          ...(page.viewport === 'full' ? { viewport: 'full' as const } : {}),
+          ...(page.render !== undefined ? { openui: page.render.content } : {}),
+          ...(page.channel !== undefined ? { channel: page.channel } : {}),
+          ...(channelDecl?.agent !== undefined ? { agent: channelDecl.agent } : {}),
+          ...(page.threads !== undefined ? { threads: page.threads } : {}),
+          ...(page.reviews !== undefined ? { reviews: page.reviews } : {}),
+        }
+      }),
+    }
+  })
 
   const queryBlocks = (stripped.queries ?? []).map((q) => {
     const sql = sqlBlockCode(q.sql)

@@ -822,11 +822,65 @@ export const deploymentDefinitionAppLandingSchema = z.object({
   discover: deploymentDefinitionAppLandingDiscoverSchema.optional(),
 })
 
+export const appFrameworkSchema = z.enum(['tanstack_start'])
+export type AppFramework = z.infer<typeof appFrameworkSchema>
+
+export const appAccessSchema = z.enum(['public', 'staff', 'custom'])
+export type AppAccess = z.infer<typeof appAccessSchema>
+
+export const appKindSchema = z.enum(['web', 'surface'])
+export type AppKind = z.infer<typeof appKindSchema>
+
+export const deploymentDefinitionAppSecretRefSchema = z.object({
+  block: z.string().min(1),
+  variable: z.string().min(1),
+})
+
+export const deploymentDefinitionAppCronSchema = z.object({
+  path: z.string().min(1),
+  schedule: z.string().min(1),
+})
+
 export const deploymentDefinitionAppSchema = z.object({
   id: uuidLike,
   name: z.string(),
   label: z.string(),
   description: z.string().optional(),
+  /**
+   * `'web'` for v2 declarative apps backed by git code (TanStack Start);
+   * `'surface'` (or absent on legacy snapshots) for RFC 0022 OpenUI apps.
+   */
+  kind: appKindSchema.optional(),
+  /** Target repository slug in the business (defaults to the declaring repo). */
+  repo: z.string().min(1).optional(),
+  /** Relative path inside the repository (defaults to `"."`). */
+  path: z.string().min(1).optional(),
+  /** Web application framework (defaults to `'tanstack_start'`). */
+  framework: appFrameworkSchema.optional(),
+  /** Access model (`'public' | 'staff' | 'custom'`, defaults to `'public'`). */
+  access: appAccessSchema.optional(),
+  /** Provision an app-private managed Postgres DB unreachable by workflow `database` nodes. */
+  privateDatabase: z.boolean().optional(),
+  /** Shared `.swirls` `database` block names bound to this app. */
+  databases: z.array(z.string().min(1)).optional(),
+  /** `workflow` names this app may invoke. */
+  workflows: z.array(z.string().min(1)).optional(),
+  /** `agent` names this app may chat with. */
+  agents: z.array(z.string().min(1)).optional(),
+  /** `webhook` names this app may call. */
+  webhooks: z.array(z.string().min(1)).optional(),
+  /** `stream` names this app may read. */
+  streams: z.array(z.string().min(1)).optional(),
+  /** `disk` names this app may access. */
+  disks: z.array(z.string().min(1)).optional(),
+  /** Secret references (`block.VAR`) injected into this app. */
+  secrets: z.array(deploymentDefinitionAppSecretRefSchema).optional(),
+  /** Pre-cutover database migration command (e.g. `"bun run db:migrate"`). */
+  migrate: z.string().min(1).optional(),
+  /** Health check endpoint path (e.g. `"/healthz"`). */
+  healthPath: z.string().min(1).optional(),
+  /** Declared app cron endpoints invoked by the platform scheduler. */
+  crons: z.array(deploymentDefinitionAppCronSchema).optional(),
   icon: z.string().optional(),
   brand: z
     .object({
@@ -850,7 +904,7 @@ export const deploymentDefinitionAppSchema = z.object({
       sections: z.array(deploymentDefinitionAppNavSectionSchema),
     })
     .optional(),
-  pages: z.array(deploymentDefinitionAppPageSchema),
+  pages: z.array(deploymentDefinitionAppPageSchema).default([]),
 })
 
 export const deploymentDefinitionEdgeSchema = z.object({
@@ -1307,6 +1361,10 @@ export type DeploymentDefinitionViewComputedColumn = z.infer<
   typeof deploymentDefinitionViewComputedColumnSchema
 >
 export type DeploymentDefinitionApp = z.infer<typeof deploymentDefinitionAppSchema>
+export type DeploymentDefinitionAppCron = z.infer<typeof deploymentDefinitionAppCronSchema>
+export type DeploymentDefinitionAppSecretRef = z.infer<
+  typeof deploymentDefinitionAppSecretRefSchema
+>
 export type DeploymentDefinitionAppPage = z.infer<typeof deploymentDefinitionAppPageSchema>
 export type DeploymentDefinitionDatabaseBlock = z.infer<
   typeof deploymentDefinitionDatabaseBlockSchema

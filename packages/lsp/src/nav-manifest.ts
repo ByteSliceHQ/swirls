@@ -163,6 +163,57 @@ goal generate_quote {
 }
 `
 
+const INLINE_APP_V2_BINDINGS = `secret vendor_keys {
+  vars: [RESEND_API_KEY]
+}
+database bookings_db {
+  schema: @prisma {
+    model Booking {
+      id Int @id
+    }
+  }
+}
+workflow new_contact {
+  label: "New contact"
+  root { type: code code: @ts { return {} } }
+}
+agent spool_assistant {
+  secrets: vendor_keys
+  model: "gpt-4o"
+}
+webhook booking_inquiry {
+  label: "Booking inquiry"
+}
+stream activity {
+  label: "Activity"
+  workflow: new_contact
+  version: v1
+  versions: {
+    v1 {
+      schema: @json { { "type": "object" } }
+      prepare: @ts { return context.output }
+    }
+  }
+}
+disk attachments {
+  label: "Attachments"
+}
+app crm {
+  label: "Sales CRM"
+  path: "apps/crm"
+  framework: tanstack_start
+  access: staff
+  privateDatabase: true
+  databases: [bookings_db]
+  workflows: [new_contact]
+  agents: [spool_assistant]
+  webhooks: [booking_inquiry]
+  streams: [activity]
+  disks: [attachments]
+  secrets: [vendor_keys.RESEND_API_KEY]
+}
+`
+
 const INLINE_APP_PAGE_REFERENCES = `secret s { vars: [K] }
 agent a {
   secrets: s
@@ -462,6 +513,96 @@ connection c {
       includeDeclaration: true,
       minLocations: 3,
       mustIncludeLines: [0, 7, 10],
+    },
+  },
+  {
+    name: 'app-v2-databases',
+    astField: 'databasesRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 41,
+    refSubstring: 'bookings_db',
+    expectedDefSubstring: 'database bookings_db',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [3, 41],
+    },
+  },
+  {
+    name: 'app-v2-workflows',
+    astField: 'workflowsRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 42,
+    refSubstring: 'new_contact',
+    expectedDefSubstring: 'workflow new_contact',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 3,
+      mustIncludeLines: [10, 42],
+    },
+  },
+  {
+    name: 'app-v2-agents',
+    astField: 'agentsRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 43,
+    refSubstring: 'spool_assistant',
+    expectedDefSubstring: 'agent spool_assistant',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [14, 43],
+    },
+  },
+  {
+    name: 'app-v2-webhooks',
+    astField: 'webhooksRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 44,
+    refSubstring: 'booking_inquiry',
+    expectedDefSubstring: 'webhook booking_inquiry',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [18, 44],
+    },
+  },
+  {
+    name: 'app-v2-streams',
+    astField: 'streamsRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 45,
+    refSubstring: 'activity',
+    expectedDefSubstring: 'stream activity',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [21, 45],
+    },
+  },
+  {
+    name: 'app-v2-disks',
+    astField: 'disksRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 46,
+    refSubstring: 'attachments',
+    expectedDefSubstring: 'disk attachments',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [32, 46],
+    },
+  },
+  {
+    name: 'app-v2-secrets',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 47,
+    refSubstring: 'vendor_keys',
+    expectedDefSubstring: 'secret vendor_keys',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [0, 47],
     },
   },
   {

@@ -20,7 +20,17 @@ export {
   agentSuggestionsToDeploymentPayload,
   agentWalletToDeploymentPayload,
 } from './agent/validator'
-export { APP_SHELL_PRESETS, isAppShellPreset } from './app/ast'
+export {
+  APP_ACCESS_MODES,
+  APP_FRAMEWORKS,
+  APP_SHELL_PRESETS,
+  hasAppSurfaceFields,
+  hasAppWebFields,
+  isAppAccess,
+  isAppFramework,
+  isAppShellPreset,
+  isV2WebApp,
+} from './app/ast'
 export { APP_THEMES, isAppTheme } from './app/themes'
 export { validateAppBlocks } from './app/validator'
 export type {
@@ -29,13 +39,17 @@ export type {
   AgentProfileDecl,
   AgentSandboxDecl,
   AgentWalletDecl,
+  AppAccess,
   AppBrand,
   AppBrandTokenEntry,
   AppBrandTokenMap,
   AppBrandTokens,
+  AppCronDecl,
   AppDecl,
+  AppFramework,
   AppNav,
   AppPage,
+  AppSecretRef,
   AppShell,
   AppShellPreset,
   AuthDecl,

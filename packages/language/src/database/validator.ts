@@ -207,7 +207,11 @@ export function validateMigrationBlocks(
  * body, and `condition:` (optional) must be a @ts block. Prisma-body
  * correctness stays with the deploy path, like `migration` bodies.
  */
-function validateDatabaseNode(node: NodeDecl, databaseNames: Set<string>): Diagnostic[] {
+function validateDatabaseNode(
+  node: NodeDecl,
+  databaseNames: Set<string>,
+  privateDbAppNames: Set<string>,
+): Diagnostic[] {
   const out: Diagnostic[] = []
   const cf = node.configFields
 
@@ -216,12 +220,21 @@ function validateDatabaseNode(node: NodeDecl, databaseNames: Set<string>): Diagn
   if (!databaseCv || databaseCv.kind !== 'string') {
     out.push(diag('Database node requires a "database" field', node.range))
   } else if (!databaseNames.has(databaseCv.value)) {
-    out.push(
-      diag(
-        `Database node references database "${databaseCv.value}" which is not defined`,
-        databaseCv.range,
-      ),
-    )
+    if (privateDbAppNames.has(databaseCv.value)) {
+      out.push(
+        diag(
+          `Database node cannot access app "${databaseCv.value}"'s privateDatabase directly — app-private databases are isolated from workflow database nodes; call the app's API instead (e.g. via apps.${databaseCv.value}.url)`,
+          databaseCv.range,
+        ),
+      )
+    } else {
+      out.push(
+        diag(
+          `Database node references database "${databaseCv.value}" which is not defined`,
+          databaseCv.range,
+        ),
+      )
+    }
   }
 
   const operationCv = cf.operation
@@ -267,14 +280,34 @@ export function validateDatabaseNodes(
     options?.workspace?.databases,
   )
 
-  for (const graph of ast.workflows) {
-    for (const node of graph.nodes) {
-      if (node.type !== 'database') {
-        continue
+  const privateDbAppNames = new Set<string>()
+
+  for (const app of ast.apps ?? []) {
+    if (app.privateDatabase) {
+      privateDbAppNames.add(app.name)
+    }
+  }
+
+  for (const [name, app] of options?.workspace?.appBlocks ?? []) {
+    if (app.privateDatabase) {
+      privateDbAppNames.add(name)
+    }
+  }
+
+  const visitNodes = (nodes: NodeDecl[]) => {
+    for (const node of nodes) {
+      if (node.type === 'database') {
+        out.push(...validateDatabaseNode(node, databaseNames, privateDbAppNames))
       }
 
-      out.push(...validateDatabaseNode(node, databaseNames))
+      if (node.subgraph?.nodes?.length) {
+        visitNodes(node.subgraph.nodes)
+      }
     }
+  }
+
+  for (const graph of ast.workflows) {
+    visitNodes(graph.nodes)
   }
 
   return out

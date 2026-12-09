@@ -2,6 +2,7 @@ import { join } from 'pathe'
 
 import type { ActionDecl } from '../action/ast'
 import type { AgentDecl } from '../agent/ast'
+import type { AppDecl } from '../app/ast'
 import type { JsonSchemaLiteral } from '../ast'
 import type { SchemaDecl, SourceRange, WorkflowDecl } from '../ast'
 import type { ChannelDecl } from '../channel/ast'
@@ -124,6 +125,8 @@ export type WorkspaceResourceIndex = {
   actionBlocks: Map<string, ActionDecl>
   /** Goal block bodies for cross-file validation and LSP navigation. */
   goalBlocks?: Map<string, GoalDecl>
+  /** App block bodies for cross-file validation (e.g. privateDatabase isolation). */
+  appBlocks?: Map<string, AppDecl>
 }
 
 function pushSite(map: ResourceDeclMap, name: string, site: DeclSite) {
@@ -218,6 +221,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     connectorBlocks: new Map(),
     actionBlocks: new Map(),
     goalBlocks: new Map(),
+    appBlocks: new Map(),
   }
 }
 
@@ -492,6 +496,7 @@ export function buildWorkspaceResourceIndex(args: {
 
     for (const a of ast.apps ?? []) {
       pushSite(idx.apps, a.name, siteFromRange(relativePath, a.range))
+      idx.appBlocks?.set(a.name, a)
     }
 
     for (const g of ast.goals ?? []) {

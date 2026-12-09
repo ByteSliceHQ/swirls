@@ -890,3 +890,108 @@ describe('computer egress with secrets', () => {
     expect(result.success).toBe(false)
   })
 })
+
+describe('parseDeploymentDefinition v2 web apps', () => {
+  const appId = '77777777-7777-4777-8777-777777777778'
+
+  test('accepts a full v2 web app declaration without pages', () => {
+    const parsed = parseDeploymentDefinition({
+      apps: [
+        {
+          id: appId,
+          name: 'crm',
+          label: 'Sales CRM',
+          description: 'Internal pipeline and assistant',
+          kind: 'web',
+          repo: 'acme-crm',
+          path: 'apps/crm',
+          framework: 'tanstack_start',
+          access: 'staff',
+          privateDatabase: true,
+          databases: ['bookings_db'],
+          workflows: ['new_contact', 'enrich_contact'],
+          agents: ['spool_assistant'],
+          webhooks: ['booking_inquiry'],
+          streams: ['activity'],
+          disks: ['attachments'],
+          secrets: [{ block: 'vendor_keys', variable: 'RESEND_API_KEY' }],
+          migrate: 'bun run db:migrate',
+          healthPath: '/healthz',
+          crons: [{ path: '/api/cron/sequences', schedule: '*/5 * * * *' }],
+        },
+      ],
+    })
+
+    expect(parsed.success).toBe(true)
+
+    if (!parsed.success) {
+      throw parsed.error
+    }
+
+    expect(parsed.data.apps?.[0]).toEqual({
+      id: appId,
+      name: 'crm',
+      label: 'Sales CRM',
+      description: 'Internal pipeline and assistant',
+      kind: 'web',
+      repo: 'acme-crm',
+      path: 'apps/crm',
+      framework: 'tanstack_start',
+      access: 'staff',
+      privateDatabase: true,
+      databases: ['bookings_db'],
+      workflows: ['new_contact', 'enrich_contact'],
+      agents: ['spool_assistant'],
+      webhooks: ['booking_inquiry'],
+      streams: ['activity'],
+      disks: ['attachments'],
+      secrets: [{ block: 'vendor_keys', variable: 'RESEND_API_KEY' }],
+      migrate: 'bun run db:migrate',
+      healthPath: '/healthz',
+      crons: [{ path: '/api/cron/sequences', schedule: '*/5 * * * *' }],
+      pages: [],
+    })
+  })
+
+  test('rejects invalid framework, access, secret, and cron shapes', () => {
+    expect(
+      parseDeploymentDefinition({
+        apps: [{ id: appId, name: 'web', label: 'Web', kind: 'web', framework: 'nextjs' }],
+      }).success,
+    ).toBe(false)
+
+    expect(
+      parseDeploymentDefinition({
+        apps: [{ id: appId, name: 'web', label: 'Web', kind: 'web', access: 'internal' }],
+      }).success,
+    ).toBe(false)
+
+    expect(
+      parseDeploymentDefinition({
+        apps: [
+          {
+            id: appId,
+            name: 'web',
+            label: 'Web',
+            kind: 'web',
+            secrets: [{ block: '', variable: 'KEY' }],
+          },
+        ],
+      }).success,
+    ).toBe(false)
+
+    expect(
+      parseDeploymentDefinition({
+        apps: [
+          {
+            id: appId,
+            name: 'web',
+            label: 'Web',
+            kind: 'web',
+            crons: [{ path: '/api/cron/run', schedule: '' }],
+          },
+        ],
+      }).success,
+    ).toBe(false)
+  })
+})

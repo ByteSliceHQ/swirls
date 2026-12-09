@@ -287,6 +287,34 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
       name: a.name,
       label: a.label,
       description: a.description,
+      ...(a.kind !== undefined ? { kind: a.kind } : {}),
+      ...(a.repo !== undefined ? { repo: a.repo } : {}),
+      ...(a.path !== undefined ? { path: a.path } : {}),
+      ...(a.framework !== undefined ? { framework: a.framework } : {}),
+      ...(a.access !== undefined ? { access: a.access } : {}),
+      ...(a.privateDatabase !== undefined ? { privateDatabase: a.privateDatabase } : {}),
+      ...(a.databases !== undefined ? { databases: [...a.databases].sort() } : {}),
+      ...(a.workflows !== undefined ? { workflows: [...a.workflows].sort() } : {}),
+      ...(a.agents !== undefined ? { agents: [...a.agents].sort() } : {}),
+      ...(a.webhooks !== undefined ? { webhooks: [...a.webhooks].sort() } : {}),
+      ...(a.streams !== undefined ? { streams: [...a.streams].sort() } : {}),
+      ...(a.disks !== undefined ? { disks: [...a.disks].sort() } : {}),
+      ...(a.secrets !== undefined
+        ? {
+            secrets: [...a.secrets]
+              .map((s) => ({ block: s.block, variable: s.variable }))
+              .sort((x, y) => `${x.block}.${x.variable}`.localeCompare(`${y.block}.${y.variable}`)),
+          }
+        : {}),
+      ...(a.migrate !== undefined ? { migrate: a.migrate } : {}),
+      ...(a.healthPath !== undefined ? { healthPath: a.healthPath } : {}),
+      ...(a.crons !== undefined
+        ? {
+            crons: [...a.crons]
+              .map((c) => ({ path: c.path, schedule: c.schedule }))
+              .sort((x, y) => x.path.localeCompare(y.path) || x.schedule.localeCompare(y.schedule)),
+          }
+        : {}),
       icon: a.icon,
       brand: a.brand,
       shell: a.shell,

@@ -326,7 +326,102 @@ function tryStandaloneResourceDefinition(
     }
   }
 
+  const tryNamedList = (
+    names: string[] | undefined,
+    ranges: SourceRange[] | undefined,
+    findLocal: (name: string) => { range: SourceRange } | undefined,
+    findSites: (name: string) => DeclSite[] | undefined,
+  ): Location | Location[] | null => {
+    if (!names?.length || !ranges?.length || names.length !== ranges.length) {
+      return null
+    }
+
+    for (let i = 0; i < ranges.length; i++) {
+      if (!inRange(ranges[i])) {
+        continue
+      }
+
+      const name = names[i]
+
+      if (name === undefined) {
+        continue
+      }
+
+      return resolveNamed(findLocal(name), findSites(name), uri, ctx)
+    }
+
+    return null
+  }
+
   for (const app of ast.apps ?? []) {
+    const dbLoc = tryNamedList(
+      app.databases,
+      app.databasesRanges,
+      (name) => (ast.databases ?? []).find((x) => x.name === name),
+      (name) => idx?.databases.get(name),
+    )
+
+    if (dbLoc) {
+      return dbLoc
+    }
+
+    const wfLoc = tryToolsListToGraph(app.workflows, app.workflowsRanges)
+
+    if (wfLoc) {
+      return wfLoc
+    }
+
+    const agentLoc = tryNamedList(
+      app.agents,
+      app.agentsRanges,
+      (name) => (ast.agent ?? []).find((x) => x.name === name),
+      (name) => idx?.agent.get(name),
+    )
+
+    if (agentLoc) {
+      return agentLoc
+    }
+
+    const webhookLoc = tryNamedList(
+      app.webhooks,
+      app.webhooksRanges,
+      (name) => (ast.webhooks ?? []).find((x) => x.name === name),
+      (name) => idx?.webhooks.get(name),
+    )
+
+    if (webhookLoc) {
+      return webhookLoc
+    }
+
+    const streamLoc = tryNamedList(
+      app.streams,
+      app.streamsRanges,
+      (name) => (ast.streams ?? []).find((x) => x.name === name),
+      (name) => idx?.streams.get(name),
+    )
+
+    if (streamLoc) {
+      return streamLoc
+    }
+
+    const diskLoc = tryNamedList(
+      app.disks,
+      app.disksRanges,
+      (name) => (ast.disk ?? []).find((x) => x.name === name),
+      (name) => idx?.disk.get(name),
+    )
+
+    if (diskLoc) {
+      return diskLoc
+    }
+
+    for (const secretRef of app.secrets ?? []) {
+      if (inRange(secretRef.range)) {
+        const target = ast.secrets.find((x) => x.name === secretRef.blockName)
+        return resolveNamed(target, idx?.secrets.get(secretRef.blockName)?.sites, uri, ctx)
+      }
+    }
+
     for (const page of app.pages) {
       if (page.channel && page.channelRange && inRange(page.channelRange)) {
         const target = (ast.channels ?? []).find((x) => x.name === page.channel)

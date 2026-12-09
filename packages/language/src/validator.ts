@@ -1042,8 +1042,13 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
     )
   }
 
+  const appNameLookup = nameLookup(
+    new Set((ast.apps ?? []).map((app) => app.name)),
+    workspace?.apps,
+  )
+
   for (const workflow of ast.workflows) {
-    out.push(...validateTsCaptureRefs(workflow))
+    out.push(...validateTsCaptureRefs(workflow, false, { appNames: appNameLookup }))
     out.push(...validateResourceName(workflow.name, workflow.range, 'Workflow'))
 
     if (
