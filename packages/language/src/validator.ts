@@ -67,6 +67,7 @@ import { validateAgentSkillRefs, validateSkillBlocks } from './skill/validator'
 import { validateStreamFilterValue, validateStreamNodeQuery } from './stream/query'
 import { validateStreamBlocks } from './stream/validator'
 import { isValidStreamVersionId } from './stream/version-id'
+import { validateCaptureLocations, validateTsCaptureRefs } from './ts-captures-validator'
 import { validateViewBlocks } from './view/validator'
 import { validateSwitchFlow } from './workflow/switch-flow'
 import type { WorkspaceResourceIndex } from './workspace/workspace-resources'
@@ -695,6 +696,8 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   const workspace = options?.workspace
   const host = options?.host
 
+  out.push(...validateCaptureLocations(ast))
+
   for (const sd of ast.schemas ?? []) {
     out.push(...validateResourceName(sd.name, sd.range, 'Schema'))
   }
@@ -1040,6 +1043,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   }
 
   for (const workflow of ast.workflows) {
+    out.push(...validateTsCaptureRefs(workflow))
     out.push(...validateResourceName(workflow.name, workflow.range, 'Workflow'))
 
     if (

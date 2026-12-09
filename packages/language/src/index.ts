@@ -106,6 +106,7 @@ export type {
   TriggerDecl,
   TriggerType,
   TsBlock,
+  TsCaptureBinding,
   ViewComputedColumnDecl,
   ViewDecl,
   ViewStreamRef,
@@ -173,13 +174,22 @@ export { validateQueryBlocks } from './query/validator'
 export {
   inlineNamedSchemaRefs,
   type NamedSchemaResolution,
+  parseShape,
   resolveNamedSchemasFromDecls,
+  ShapeSyntaxError,
   type ValidateSchemaFieldRefsOptions,
   validateSchemaFieldRefs,
   webhookSecretRefs,
 } from './schema'
 export { serialize } from './serializer'
 export { validateAgentSkillRefs, validateSkillBlocks } from './skill/validator'
+export {
+  expandTsCaptures,
+  parseTsCaptures,
+  TsCaptureSyntaxError,
+  tsCaptureExpression,
+  tsCapturePrelude,
+} from './ts-captures'
 export { pathEndsWithTsSwirls, resolveTsRefFullPath } from './ts-ref-path'
 export { type ValidateTsFileRefsOptions, validateTsFileRefs } from './validate-ts-file-refs'
 export { RESERVED_WEBHOOK_HEADERS, type ValidateOptions, validate } from './validator'

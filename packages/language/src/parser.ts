@@ -21,6 +21,7 @@ import type {
   SwirlsFile,
   TriggerDecl,
   TriggerType,
+  TsCaptureBinding,
   WebhookDecl,
   WorkflowDecl,
 } from './ast'
@@ -44,8 +45,15 @@ import { parsePlaybookBlock } from './playbook/parser'
 import { parsePostgresBlock } from './postgres/parser'
 import { parseQueryBlock } from './query/parser'
 import { parsePolicyBlock, parseRoleBlock } from './rbac/parser'
+import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+  schemaBlockInfoFromToken,
+} from './schema/schema-block'
 import { parseSkillBlock } from './skill/parser'
 import { parseStreamBlock } from './stream/parser'
+import { parseTsCaptures } from './ts-captures'
 import { parseViewBlock } from './view/parser'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
@@ -962,28 +970,20 @@ class Parser {
       if (key === 'schema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
           let parsed: Record<string, unknown> = {}
 
           try {
-            parsed = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in schema block', tok)
+            const result = parseSchemaBlockToken(tok)
+            parsed = result.schema
+            schemaBlock = result.block
+          } catch (error) {
+            schemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
           }
 
           out.schema = parsed
-
-          if (tok.fencedContentRange) {
-            schemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
-          }
-
           continue
         }
 
@@ -1104,28 +1104,20 @@ class Parser {
       if (key === 'schema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
           let parsed: Record<string, unknown> = {}
 
           try {
-            parsed = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in schema block', tok)
+            const result = parseSchemaBlockToken(tok)
+            parsed = result.schema
+            schemaBlock = result.block
+          } catch (error) {
+            schemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
           }
 
           out.schema = parsed
-
-          if (tok.fencedContentRange) {
-            schemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
-          }
-
           continue
         }
 
@@ -1573,28 +1565,20 @@ class Parser {
       if (key === 'schema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
           let parsed: Record<string, unknown> = {}
 
           try {
-            parsed = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in schema block', tok)
+            const result = parseSchemaBlockToken(tok)
+            parsed = result.schema
+            schemaBlock = result.block
+          } catch (error) {
+            schemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
           }
 
           out.schema = parsed
-
-          if (tok.fencedContentRange) {
-            schemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
-          }
-
           continue
         }
 
@@ -1802,6 +1786,7 @@ class Parser {
     | {
         config: Record<string, unknown>
         kinds?: Record<string, ReviewConfigKind>
+        captures?: Record<string, TsCaptureBinding[]>
         schemaRefRange?: SourceRange
       }
     | undefined {
@@ -1811,6 +1796,7 @@ class Parser {
 
     const out: Record<string, unknown> = {}
     const kinds = new Map<string, ReviewConfigKind>()
+    const captures = new Map<string, TsCaptureBinding[]>()
     let schemaRefRange: SourceRange | undefined
 
     while (!this.eof()) {
@@ -1838,14 +1824,14 @@ class Parser {
       if (key === 'schema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()
 
           if (tok) {
             try {
-              out.schema = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-            } catch {
-              this.error('Invalid JSON in review schema block', tok)
+              out.schema = parseSchemaBlockToken(tok).schema
+            } catch (error) {
+              this.error(schemaBlockErrorMessage(tok, 'review schema', error), tok)
             }
           }
         } else if (next?.kind === 'identifier') {
@@ -1879,8 +1865,9 @@ class Parser {
       if (value !== undefined) {
         out[key] = value
 
-        // A repeated key keeps its last value, so it keeps that value's kind.
+        // A repeated key keeps its last value, so it keeps that value's kind and captures.
         kinds.delete(key)
+        captures.delete(key)
 
         if (
           isReviewCodeField(key) &&
@@ -1888,6 +1875,25 @@ class Parser {
           (valueTok.fencedLang === 'ts' || valueTok.fencedLang === 'sql')
         ) {
           kinds.set(key, valueTok.fencedLang)
+
+          if (valueTok.fencedLang === 'ts' && valueTok.tsCaptureSource !== undefined) {
+            try {
+              captures.set(key, parseTsCaptures(valueTok.tsCaptureSource))
+            } catch (error) {
+              this.error(
+                error instanceof Error
+                  ? `Invalid @ts capture list: ${error.message}`
+                  : 'Invalid @ts capture list',
+                valueTok,
+              )
+            }
+          }
+        } else if (
+          valueTok?.kind === 'fenced_block' &&
+          valueTok.fencedLang === 'ts' &&
+          valueTok.tsCaptureSource !== undefined
+        ) {
+          this.error(`@ts capture lists are not supported on review field "${key}"`, valueTok)
         }
       }
 
@@ -1905,6 +1911,7 @@ class Parser {
     return {
       config: out,
       kinds: kinds.size > 0 ? Object.fromEntries(kinds) : undefined,
+      captures: captures.size > 0 ? Object.fromEntries(captures) : undefined,
       schemaRefRange,
     }
   }
@@ -2547,6 +2554,7 @@ class Parser {
     let outputArtifactSchemaRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
     let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
+    let reviewConfigCaptures: Record<string, TsCaptureBinding[]> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
     let outputFormatVal: string | undefined
     let secretsMap: Record<string, string[]> | undefined
@@ -2636,23 +2644,17 @@ class Parser {
       if (key === 'inputSchema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
 
           try {
-            inputSchema = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in inputSchema block', tok)
-          }
-
-          if (tok.fencedContentRange) {
-            inputSchemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
+            const result = parseSchemaBlockToken(tok)
+            inputSchema = result.schema
+            inputSchemaBlock = result.block
+          } catch (error) {
+            inputSchema = {}
+            inputSchemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'inputSchema', error), tok)
           }
         } else if (next?.kind === 'identifier') {
           const idTok = this.advance()!
@@ -2672,23 +2674,17 @@ class Parser {
       if (key === 'outputSchema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
 
           try {
-            outputSchema = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in outputSchema block', tok)
-          }
-
-          if (tok.fencedContentRange) {
-            outputSchemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
+            const result = parseSchemaBlockToken(tok)
+            outputSchema = result.schema
+            outputSchemaBlock = result.block
+          } catch (error) {
+            outputSchema = {}
+            outputSchemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'outputSchema', error), tok)
           }
         } else if (
           next?.kind === 'identifier' &&
@@ -2734,6 +2730,7 @@ class Parser {
             }
 
             reviewConfigKinds = parsedReview.kinds
+            reviewConfigCaptures = parsedReview.captures
             reviewSchemaRefRange = parsedReview.schemaRefRange
           }
         } else {
@@ -2784,6 +2781,7 @@ class Parser {
       outputArtifactSchemaRange,
       reviewConfig,
       reviewConfigKinds,
+      reviewConfigCaptures,
       reviewSchemaRefRange,
       secretsMap,
       secretsMapBlockRanges,
@@ -2828,6 +2826,7 @@ class Parser {
     let outputArtifactSchemaRange: SourceRange | undefined
     let reviewConfig: Record<string, unknown> | undefined
     let reviewConfigKinds: Record<string, ReviewConfigKind> | undefined
+    let reviewConfigCaptures: Record<string, TsCaptureBinding[]> | undefined
     let reviewSchemaRefRange: SourceRange | undefined
     let outputFormatVal: string | undefined
     let secretsMap: Record<string, string[]> | undefined
@@ -2967,23 +2966,17 @@ class Parser {
       if (key === 'schema') {
         const next = this.peek()
 
-        if (next?.kind === 'fenced_block' && next.fencedLang === 'json') {
+        if (isSchemaBlockToken(next)) {
           const tok = this.advance()!
 
           try {
-            outputSchema = JSON.parse(tok.fencedContent ?? '{}') as Record<string, unknown>
-          } catch {
-            this.error('Invalid JSON in schema block', tok)
-          }
-
-          if (tok.fencedContentRange) {
-            outputSchemaBlock = {
-              code: tok.fencedContent ?? '',
-              innerRange: {
-                start: { ...tok.fencedContentRange.start },
-                end: { ...tok.fencedContentRange.end },
-              },
-            }
+            const result = parseSchemaBlockToken(tok)
+            outputSchema = result.schema
+            outputSchemaBlock = result.block
+          } catch (error) {
+            outputSchema = {}
+            outputSchemaBlock = schemaBlockInfoFromToken(tok)
+            this.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
           }
         } else if (
           next?.kind === 'identifier' &&
@@ -3029,6 +3022,7 @@ class Parser {
             }
 
             reviewConfigKinds = parsedReview.kinds
+            reviewConfigCaptures = parsedReview.captures
             reviewSchemaRefRange = parsedReview.schemaRefRange
           }
         } else {
@@ -3074,6 +3068,7 @@ class Parser {
       outputArtifactSchemaRange,
       reviewConfig,
       reviewConfigKinds,
+      reviewConfigCaptures,
       reviewSchemaRefRange,
       secretsMap,
       secretsMapBlockRanges,
@@ -3169,6 +3164,7 @@ class Parser {
     if (
       t.kind === 'fenced_block' &&
       t.fencedLang !== 'json' &&
+      t.fencedLang !== 'shape' &&
       t.fencedLang !== 'ps' &&
       t.fencedLang !== 'sh'
     ) {
@@ -3176,11 +3172,27 @@ class Parser {
 
       if (tok && tok.kind === 'fenced_block') {
         const kind = tok.fencedLang === 'sql' ? 'sql_block' : 'ts_block'
+        let captures: TsCaptureBinding[] | undefined
+
+        if (kind === 'ts_block' && tok.tsCaptureSource !== undefined) {
+          try {
+            captures = parseTsCaptures(tok.tsCaptureSource)
+          } catch (error) {
+            this.error(
+              error instanceof Error
+                ? `Invalid @ts capture list: ${error.message}`
+                : 'Invalid @ts capture list',
+              tok,
+            )
+          }
+        }
+
         return {
           kind,
           code: tok.fencedContent ?? '',
           range: tok.range,
           innerRange: tok.fencedContentRange ?? tok.range,
+          ...(kind === 'ts_block' && captures ? { captures } : {}),
         }
       }
     }

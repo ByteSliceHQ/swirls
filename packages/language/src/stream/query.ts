@@ -18,6 +18,7 @@ import {
 
 import type { ConfigValue, Diagnostic, SourceRange } from '../ast'
 import { DURATION_SYNTAX_HINT, parseDurationSeconds } from '../duration'
+import { expandTsCaptures } from '../ts-captures'
 
 /** Keys a `type: stream` node reads. `group_by` is `groupBy` in the definition. */
 export const STREAM_NODE_KEYS = [
@@ -484,7 +485,7 @@ export function validateStreamNodeQuery(
 /** The definition's form of a literal `since:` or `until:`; code stays code. */
 export function lowerStreamTimeBound(cv: ConfigValue): StreamTimeBound | undefined {
   if (cv.kind === 'ts_block') {
-    return cv.code
+    return expandTsCaptures(cv.code, cv.captures)
   }
 
   return cv.kind === 'string' ? (streamTimeBoundFromLiteral(cv.value) ?? undefined) : undefined

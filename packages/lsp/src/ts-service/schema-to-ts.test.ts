@@ -145,4 +145,26 @@ describe('jsonSchemaToTsType', () => {
     expect(out).toContain('companyId: number')
     expect(out).toContain(`file: ${SWIRLS_FILE_HANDLE_TS}`)
   })
+
+  test('converts anyOf, oneOf, allOf, and typed additionalProperties', () => {
+    expect(jsonSchemaToTsType({ anyOf: [{ type: 'number' }, { type: 'null' }] })).toBe(
+      'number | null',
+    )
+
+    expect(
+      jsonSchemaToTsType({
+        type: 'object',
+        additionalProperties: { type: 'string' },
+      }),
+    ).toBe('{ [key: string]: string }')
+
+    expect(
+      jsonSchemaToTsType({
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        required: ['id'],
+        additionalProperties: { type: 'number' },
+      }),
+    ).toBe('{ id: string } & { [key: string]: number }')
+  })
 })

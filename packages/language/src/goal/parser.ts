@@ -7,6 +7,12 @@ import { parseDurationSeconds } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+  schemaBlockInfoFromToken,
+} from '../schema/schema-block'
+import {
   GOAL_BUILTIN_OPTIMIZE_METRICS,
   type GoalBudgetDecl,
   type GoalBuiltInOptimizeMetric,
@@ -93,27 +99,15 @@ function parseSchemaField(d: ResourceParserDelegate): {
     return {}
   }
 
-  if (peeked.kind === 'fenced_block' && peeked.fencedLang === 'json') {
+  if (isSchemaBlockToken(peeked)) {
     const tok = d.advance()!
-    const code = tok.fencedContent ?? ''
-
-    const block: JsonBlockInfo = {
-      code,
-      innerRange: tok.fencedContentRange ?? tok.range,
-    }
 
     try {
-      const parsed = JSON.parse(code) as unknown
-
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return { schema: parsed as JsonSchemaLiteral, block }
-      }
-
-      d.error('Goal schema @json block must be a JSON object', block.innerRange ? tok : peeked)
-      return { block }
-    } catch (err) {
-      d.error(`Invalid JSON in schema: ${err instanceof Error ? err.message : String(err)}`, tok)
-      return { block }
+      const result = parseSchemaBlockToken(tok)
+      return { schema: result.schema, block: result.block }
+    } catch (error) {
+      d.error(schemaBlockErrorMessage(tok, 'schema', error), tok)
+      return { block: schemaBlockInfoFromToken(tok) }
     }
   }
 
@@ -128,7 +122,7 @@ function parseSchemaField(d: ResourceParserDelegate): {
     return { schema: val as JsonSchemaLiteral }
   }
 
-  d.error('Expected a schema name or @json { … } object', peeked)
+  d.error('Expected a schema name, @json { … }, or @shape { … } object', peeked)
   return {}
 }
 

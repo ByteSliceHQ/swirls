@@ -798,6 +798,8 @@ export function generateContextTypePreamble(
   return `${dbDeclarations}${typePreamble}type SwirlsContext = {
   nodes: ${nodesType}
   reviews: ${reviewsType}${secretsField}
+  vars: { [key: string]: string }
+  env: string
   meta: { triggerId: string | null; triggerType: string | null }${iterationField}${dbField}
 }
 declare const context: SwirlsContext

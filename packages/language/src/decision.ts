@@ -3,6 +3,11 @@ import { type DecisionDefinition, decisionDefinitionSchema } from '@swirls/defin
 import type { ConfigValue, Diagnostic, SourceRange, SwirlsFile } from './ast'
 import type { ResourceParserDelegate } from './parser-delegate'
 import { resolveNamedSchemasFromDecls } from './schema/named-schema-resolve'
+import {
+  isSchemaBlockToken,
+  parseSchemaBlockToken,
+  schemaBlockErrorMessage,
+} from './schema/schema-block'
 import type { WorkspaceResourceIndex } from './workspace/workspace-resources'
 
 export interface DecisionDecl {
@@ -119,14 +124,20 @@ export function parseDecisionBlock(
     if (value?.kind === 'fenced_block') {
       d.advance()
 
-      if (value.fencedLang !== 'json' || (key !== 'questions' && key !== 'inputSchema')) {
-        d.error(`Decision ${key} must be literal`, value)
-      } else {
+      if (key === 'inputSchema' && isSchemaBlockToken(value)) {
+        try {
+          fields[key] = parseSchemaBlockToken(value).schema
+        } catch (error) {
+          d.error(schemaBlockErrorMessage(value, `decision ${key}`, error), value)
+        }
+      } else if (key === 'questions' && value.fencedLang === 'json') {
         try {
           fields[key] = JSON.parse(value.fencedContent ?? '')
         } catch {
           d.error(`Invalid JSON in decision ${key}`, value)
         }
+      } else {
+        d.error(`Decision ${key} must be literal`, value)
       }
     } else {
       fields[key] = parseLiteral(d)

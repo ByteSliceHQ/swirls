@@ -44,7 +44,7 @@ export function resolveNamedSchemasFromDecls(decls: SchemaDecl[]): NamedSchemaRe
     if (!hasInline && !hasRef) {
       diagnostics.push(
         diag(
-          `Schema "${d.name}" must set schema: with @json, inline object, or schema: <name>`,
+          `Schema "${d.name}" must set schema: with @json, @shape, inline object, or schema: <name>`,
           d.range,
         ),
       )

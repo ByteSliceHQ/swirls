@@ -76,4 +76,37 @@ trigger t { form:f -> g enabled: true }
     expect(virtual.startsWith('/// <reference lib="dom" />\n')).toBe(true)
     expect(virtual).not.toContain('Record<string')
   })
+
+  test('injects @ts capture bindings before user code and skips @shape in collectJsonBlocks', () => {
+    const result = parse(`
+workflow captured {
+  root {
+    type: code
+    inputSchema: @shape {
+      value: string
+      tone?: "friendly" | "formal"
+    }
+    code: @ts(input = root.input) {
+      return { value: input.value }
+    }
+  }
+}
+`)
+
+    expect(result.errors).toHaveLength(0)
+    const block = collectTsBlocks(result.ast)[0]
+    expect(block).toBeDefined()
+
+    const virtual = buildVirtualTsContent(block!)
+    expect(virtual).toContain('const input = context.nodes.root.input;\n')
+
+    expect(virtual.indexOf('const input')).toBeLessThan(
+      virtual.indexOf('return { value: input.value }'),
+    )
+
+    expect(virtual).toContain('"friendly" | "formal"')
+
+    // @shape blocks must not be forwarded to the JSON language service.
+    expect(collectJsonBlocks(result.ast)).toHaveLength(0)
+  })
 })

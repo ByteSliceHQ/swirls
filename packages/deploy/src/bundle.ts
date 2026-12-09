@@ -25,8 +25,10 @@ import {
   agentSuggestionsToDeploymentPayload,
   agentWalletToDeploymentPayload,
   channelResponsePolicyToDeploymentPayload,
+  expandTsCaptures,
   extractSqlParams,
   inlineNamedSchemaRefs,
+  REVIEW_CODE_FIELDS,
   parseDurationSeconds,
   resolveActionInputSchema,
   resolveActionOutputSchema,
@@ -90,7 +92,7 @@ function streamTsBlockCode(cv: ConfigValue | undefined): string | undefined {
     return undefined
   }
 
-  const c = cv.code?.trim()
+  const c = expandTsCaptures(cv.code, cv.captures).trim()
   return c || undefined
 }
 
@@ -100,7 +102,7 @@ function streamTsBlockCode(cv: ConfigValue | undefined): string | undefined {
  */
 function lowerTriggerFilter(triggerName: string, cv: ConfigValue): string | StreamFilter {
   if (cv.kind === 'ts_block') {
-    return cv.code
+    return expandTsCaptures(cv.code, cv.captures)
   }
 
   const parsed = streamFilterSchema.safeParse(unwrapConfigValue(cv))
@@ -137,7 +139,7 @@ function streamPrepareCode(cv: ConfigValue | undefined): string {
  */
 function migrationOperationCode(cv: ConfigValue | undefined, migrationName: string): string {
   if (cv?.kind === 'ts_block') {
-    const code = cv.code?.trim()
+    const code = expandTsCaptures(cv.code, cv.captures).trim()
 
     if (code) {
       return code
@@ -611,6 +613,21 @@ function buildDeploymentWorkflowPayload(
       }
 
       reviewParsed = r.data
+
+      if (n.reviewConfigCaptures) {
+        const expanded: Record<string, unknown> = { ...reviewParsed }
+
+        for (const field of REVIEW_CODE_FIELDS) {
+          const captures = n.reviewConfigCaptures[field]
+          const value = expanded[field]
+
+          if (captures?.length && typeof value === 'string') {
+            expanded[field] = expandTsCaptures(value, captures)
+          }
+        }
+
+        reviewParsed = expanded as z.infer<typeof reviewConfigSchema>
+      }
     }
 
     const authRef = httpAuthRefFromConfigFields(n.type, n.configFields)

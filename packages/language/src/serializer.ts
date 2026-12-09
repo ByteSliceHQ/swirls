@@ -47,6 +47,7 @@ import type {
   StreamDecl,
   SwirlsFile,
   TriggerDecl,
+  TsCaptureBinding,
   ViewDecl,
   WebhookDecl,
   WorkflowDecl,
@@ -114,6 +115,14 @@ function serializeObjectLiteral(obj: Record<string, unknown>, indent: string): s
   return entries.length ? `{\n${entries.join('\n')}\n${indent}}` : '{}'
 }
 
+function formatTsCaptureSuffix(captures: readonly TsCaptureBinding[] | undefined): string {
+  if (!captures || captures.length === 0) {
+    return ''
+  }
+
+  return `(${captures.map((capture) => `${capture.name} = ${capture.path.join('.')}`).join(', ')})`
+}
+
 /**
  * Serialize review config: schema as @json { }, and each code field as
  * @ts { } or @sql { } when `kinds` says it was written that way. A code field
@@ -123,6 +132,7 @@ function serializeReviewConfig(
   rc: Record<string, unknown>,
   indent: string,
   kinds: Record<string, ReviewConfigKind> | undefined,
+  captures?: Record<string, TsCaptureBinding[]>,
 ): string {
   const entries: string[] = []
 
@@ -159,7 +169,8 @@ function serializeReviewConfig(
       const kind = kinds?.[k]
 
       if (kind !== undefined) {
-        entries.push(`${keyIndent}${key}: ${fenced(kind, v, keyIndent)}`)
+        const suffix = kind === 'ts' ? formatTsCaptureSuffix(captures?.[k]) : ''
+        entries.push(`${keyIndent}${key}: ${fenced(kind, v, keyIndent, suffix)}`)
       } else {
         entries.push(`${keyIndent}${key}: ${escapeString(v)}`)
       }
@@ -216,25 +227,26 @@ const VERBATIM = '\u0000'
  * normalised. A body built in code (no leading newline) is laid out on its own
  * lines, or kept inline when it is a single line.
  */
-function fenced(lang: string, code: string | undefined, indent: string): string {
+function fenced(lang: string, code: string | undefined, indent: string, headerSuffix = ''): string {
+  const header = `@${lang}${headerSuffix}`
   const body = (code ?? '').replace(/\s+$/, '')
 
   if (body.trim() === '') {
-    return `@${lang} {\n${indent}}`
+    return `${header} {\n${indent}}`
   }
 
   const sourceShaped = /^[ \t]*\r?\n/.test(body)
 
   if (sourceShaped) {
     const lines = body.replace(/^([ \t]*\r?\n)+/, '').split('\n')
-    return `@${lang} {\n${lines.map((line) => VERBATIM + line).join('\n')}\n${indent}}`
+    return `${header} {\n${lines.map((line) => VERBATIM + line).join('\n')}\n${indent}}`
   }
 
   if (!body.includes('\n')) {
-    return `@${lang} { ${body.trim()} }`
+    return `${header} { ${body.trim()} }`
   }
 
-  return `@${lang} {\n${body}\n${indent}}`
+  return `${header} {\n${body}\n${indent}}`
 }
 
 function serializeConfigValue(value: ConfigValue, indent: string): string {
@@ -266,7 +278,7 @@ function serializeConfigValue(value: ConfigValue, indent: string): string {
     }
 
     case 'ts_block': {
-      return fenced('ts', value.code, indent)
+      return fenced('ts', value.code, indent, formatTsCaptureSuffix(value.captures))
     }
 
     case 'ts_file_ref':
@@ -306,7 +318,7 @@ function serializeForm(f: FormDecl): string {
     lines.push(`  schema: ${f.schemaRef}`)
   } else if (f.schema != null) {
     if (f.schemaBlock != null) {
-      lines.push(`  schema: ${fenced('json', f.schemaBlock.code, '  ')}`)
+      lines.push(`  schema: ${fenced(f.schemaBlock.lang ?? 'json', f.schemaBlock.code, '  ')}`)
     } else {
       lines.push(`  schema: ${serializeObjectLiteral(f.schema, '  ')}`)
     }
@@ -330,7 +342,7 @@ function serializeWebhook(w: WebhookDecl): string {
     lines.push(`  schema: ${w.schemaRef}`)
   } else if (w.schema != null) {
     if (w.schemaBlock != null) {
-      lines.push(`  schema: ${fenced('json', w.schemaBlock.code, '  ')}`)
+      lines.push(`  schema: ${fenced(w.schemaBlock.lang ?? 'json', w.schemaBlock.code, '  ')}`)
     } else {
       lines.push(`  schema: ${serializeObjectLiteral(w.schema, '  ')}`)
     }
@@ -834,7 +846,7 @@ function serializeActionSchemaField(
 
   if (schema != null) {
     if (block != null) {
-      return `${indent}${key}: ${fenced('json', block.code, indent)}`
+      return `${indent}${key}: ${fenced(block.lang ?? 'json', block.code, indent)}`
     }
 
     return `${indent}${key}: ${serializeObjectLiteral(schema, indent)}`
@@ -999,7 +1011,9 @@ function serializeRoot(n: NodeDecl): string {
     lines.push(`    inputSchema: ${n.inputSchemaRef}`)
   } else if (n.inputSchema != null) {
     if (n.inputSchemaBlock != null) {
-      lines.push(`    inputSchema: ${fenced('json', n.inputSchemaBlock.code, '    ')}`)
+      lines.push(
+        `    inputSchema: ${fenced(n.inputSchemaBlock.lang ?? 'json', n.inputSchemaBlock.code, '    ')}`,
+      )
     } else {
       lines.push(`    inputSchema: ${serializeObjectLiteral(n.inputSchema, '    ')}`)
     }
@@ -1011,7 +1025,9 @@ function serializeRoot(n: NodeDecl): string {
     lines.push(`    outputSchema: ${n.outputSchemaRef}`)
   } else if (n.outputSchema != null) {
     if (n.outputSchemaBlock != null) {
-      lines.push(`    outputSchema: ${fenced('json', n.outputSchemaBlock.code, '    ')}`)
+      lines.push(
+        `    outputSchema: ${fenced(n.outputSchemaBlock.lang ?? 'json', n.outputSchemaBlock.code, '    ')}`,
+      )
     } else {
       lines.push(`    outputSchema: ${serializeObjectLiteral(n.outputSchema, '    ')}`)
     }
@@ -1024,7 +1040,9 @@ function serializeRoot(n: NodeDecl): string {
     if (keys.length === 1 && keys[0] === 'enabled' && rc.enabled === true) {
       lines.push('    review: true')
     } else {
-      lines.push(`    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds)}`)
+      lines.push(
+        `    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds, n.reviewConfigCaptures)}`,
+      )
     }
   }
 
@@ -1070,7 +1088,9 @@ function serializeNode(n: NodeDecl): string {
     lines.push(`    schema: ${n.outputSchemaRef}`)
   } else if (n.outputSchema != null) {
     if (n.outputSchemaBlock != null) {
-      lines.push(`    schema: ${fenced('json', n.outputSchemaBlock.code, '    ')}`)
+      lines.push(
+        `    schema: ${fenced(n.outputSchemaBlock.lang ?? 'json', n.outputSchemaBlock.code, '    ')}`,
+      )
     } else {
       lines.push(`    schema: ${serializeObjectLiteral(n.outputSchema, '    ')}`)
     }
@@ -1083,7 +1103,9 @@ function serializeNode(n: NodeDecl): string {
     if (keys.length === 1 && keys[0] === 'enabled' && rc.enabled === true) {
       lines.push('    review: true')
     } else {
-      lines.push(`    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds)}`)
+      lines.push(
+        `    review: ${serializeReviewConfig(rc, '    ', n.reviewConfigKinds, n.reviewConfigCaptures)}`,
+      )
     }
   }
 
@@ -1178,7 +1200,9 @@ function serializePostgres(r: PostgresDecl): string {
     const tableLines: string[] = []
 
     if (t.schemaBlock != null) {
-      tableLines.push(`    schema: ${fenced('json', t.schemaBlock.code, '    ')}`)
+      tableLines.push(
+        `    schema: ${fenced(t.schemaBlock.lang ?? 'json', t.schemaBlock.code, '    ')}`,
+      )
     } else if (t.schema != null) {
       const json = JSON.stringify(t.schema, null, 2)
 
@@ -1666,12 +1690,14 @@ function serializeOperation(operation: OperationDecl): string {
   }
 
   const schemas = [
-    { key: 'inputSchema', schema: operation.inputSchema },
-    { key: 'outputSchema', schema: operation.outputSchema },
+    { key: 'inputSchema', schema: operation.inputSchema, block: operation.inputSchemaBlock },
+    { key: 'outputSchema', schema: operation.outputSchema, block: operation.outputSchemaBlock },
   ]
 
-  for (const { key, schema } of schemas) {
-    if (schema) {
+  for (const { key, schema, block } of schemas) {
+    if (block) {
+      lines.push(`  ${key}: ${fenced(block.lang ?? 'json', block.code, '  ')}`)
+    } else if (schema) {
       const json = JSON.stringify(schema, null, 2)
         .split('\n')
         .map((line) => `    ${line}`)
@@ -1735,7 +1761,7 @@ function serializeSchemaDecl(s: SchemaDecl): string {
     lines.push(`  schema: ${s.schemaRef}`)
   } else if (s.schema != null) {
     if (s.schemaBlock != null) {
-      lines.push(`  schema: ${fenced('json', s.schemaBlock.code, '  ')}`)
+      lines.push(`  schema: ${fenced(s.schemaBlock.lang ?? 'json', s.schemaBlock.code, '  ')}`)
     } else {
       lines.push(`  schema: ${serializeObjectLiteral(s.schema, '  ')}`)
     }
@@ -1815,7 +1841,9 @@ function serializeStream(s: StreamDecl): string {
     if (vv.schemaRef != null && vv.schemaRef !== '') {
       lines.push(`      schema: ${vv.schemaRef}`)
     } else if (vv.schemaBlock != null) {
-      lines.push(`      schema: ${fenced('json', vv.schemaBlock.code, '      ')}`)
+      lines.push(
+        `      schema: ${fenced(vv.schemaBlock.lang ?? 'json', vv.schemaBlock.code, '      ')}`,
+      )
     } else if (vv.schema != null) {
       lines.push(`      schema: ${serializeObjectLiteral(vv.schema, '      ')}`)
     }
@@ -1858,7 +1886,7 @@ function serializeView(v: ViewDecl): string {
   if (v.schemaRef != null && v.schemaRef !== '') {
     lines.push(`  schema: ${v.schemaRef}`)
   } else if (v.schemaBlock != null) {
-    lines.push(`  schema: ${fenced('json', v.schemaBlock.code, '  ')}`)
+    lines.push(`  schema: ${fenced(v.schemaBlock.lang ?? 'json', v.schemaBlock.code, '  ')}`)
   } else if (v.schema != null) {
     lines.push(`  schema: ${serializeObjectLiteral(v.schema, '  ')}`)
   }
@@ -2296,7 +2324,9 @@ function serializeGoal(g: GoalDecl): string {
   if (g.inputSchemaRef) {
     lines.push(`  input: ${g.inputSchemaRef}`)
   } else if (g.inputSchemaBlock) {
-    lines.push(`  input: ${fenced('json', g.inputSchemaBlock.code, '  ')}`)
+    lines.push(
+      `  input: ${fenced(g.inputSchemaBlock.lang ?? 'json', g.inputSchemaBlock.code, '  ')}`,
+    )
   } else if (g.inputSchema) {
     lines.push(`  input: ${fenced('json', JSON.stringify(g.inputSchema, null, 2), '  ')}`)
   }
@@ -2304,7 +2334,9 @@ function serializeGoal(g: GoalDecl): string {
   if (g.outputSchemaRef) {
     lines.push(`  output: ${g.outputSchemaRef}`)
   } else if (g.outputSchemaBlock) {
-    lines.push(`  output: ${fenced('json', g.outputSchemaBlock.code, '  ')}`)
+    lines.push(
+      `  output: ${fenced(g.outputSchemaBlock.lang ?? 'json', g.outputSchemaBlock.code, '  ')}`,
+    )
   } else if (g.outputSchema) {
     lines.push(`  output: ${fenced('json', JSON.stringify(g.outputSchema, null, 2), '  ')}`)
   }
