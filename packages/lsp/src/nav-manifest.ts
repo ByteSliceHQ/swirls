@@ -43,6 +43,7 @@ export const NAV_REF_ALLOWLIST = new Set([
   'innerRange',
   'networkRefRange',
   'channelsRanges',
+  'writersRanges',
   'range',
 ])
 

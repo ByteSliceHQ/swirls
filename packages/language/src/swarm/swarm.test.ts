@@ -573,4 +573,129 @@ workflow notify {
       code: 'return "Ping @scout"',
     })
   })
+
+  test('parses, validates, and round-trips typed channel blocks with channel physics', () => {
+    const source = `${BASE_FIXTURE}
+swarm guest_ops {
+  label: "Guest Ops"
+
+  channel facts {
+    mode: knowledge
+    description: "Canonical rates and cabin policies."
+    writers: [collector, "escalation-lead"]
+    wake_on_human_write: true
+  }
+
+  channel "needs-owner" {
+    mode: human_only
+    description: "Escalations requiring the host."
+    max_peer_hops: 1
+  }
+
+  channel inquiries {
+    mode: threads
+    description: "Incoming guest inquiries."
+    max_peer_hops: 4
+    max_wake: 2
+  }
+
+  channel activity {
+    mode: log
+    description: "Quiet operational ledger."
+  }
+
+  member collector {
+    agent: ar_specialist
+    description: "Handles inquiries."
+    channels: [inquiries, facts]
+  }
+
+  member "escalation-lead" {
+    agent: ar_specialist
+    description: "Handles pricing."
+    channels: [facts]
+  }
+}
+`
+
+    const parsed = parse(source)
+    expect(parsed.errors).toEqual([])
+
+    const diags = validate(parsed.ast)
+    expect(diags).toEqual([])
+
+    const swarm = parsed.ast.swarms?.[0]
+    expect(swarm?.channelDecls).toHaveLength(4)
+
+    expect(swarm?.channelDecls?.[0]).toMatchObject({
+      name: 'facts',
+      mode: 'knowledge',
+      writers: ['collector', 'escalation-lead'],
+      wakeOnHumanWrite: true,
+    })
+
+    expect(swarm?.channelDecls?.[1]).toMatchObject({
+      name: 'needs-owner',
+      mode: 'human_only',
+      maxPeerHops: 1,
+    })
+
+    const serialized = serialize(parsed.ast)
+    const reparsed = parse(serialized)
+    expect(reparsed.errors).toEqual([])
+    expect(validate(reparsed.ast)).toEqual([])
+
+    expect(reparsed.ast.swarms?.[0]?.channelDecls?.map((c) => [c.name, c.mode])).toEqual([
+      ['facts', 'knowledge'],
+      ['needs-owner', 'human_only'],
+      ['inquiries', 'threads'],
+      ['activity', 'log'],
+    ])
+  })
+
+  test('rejects invalid channel physics declarations and log subscriptions', () => {
+    const source = `${BASE_FIXTURE}
+swarm bad_physics {
+  channels: [facts]
+
+  channel facts {
+    mode: knowledge
+    max_peer_hops: 3
+    writers: [ghost]
+  }
+
+  channel activity {
+    mode: log
+    max_wake: 1
+    wake_on_human_write: true
+  }
+
+  member collector {
+    agent: ar_specialist
+    description: "Bad subscriber."
+    channels: [activity]
+  }
+}
+
+trigger bad_task {
+  webhook: stripe_overdue -> swarm bad_physics.facts
+  as: task
+}
+`
+
+    const parsed = parse(source)
+    expect(parsed.errors).toEqual([])
+
+    const errors = validate(parsed.ast)
+      .filter((d) => d.severity === 'error')
+      .map((d) => d.message)
+
+    expect(errors.some((m) => m.includes('declares duplicate channel "facts"'))).toBe(true)
+    expect(errors.some((m) => m.includes('does not support max_peer_hops'))).toBe(true)
+    expect(errors.some((m) => m.includes('unknown member "ghost"'))).toBe(true)
+    expect(errors.some((m) => m.includes('does not support max_wake'))).toBe(true)
+    expect(errors.some((m) => m.includes('does not support wake_on_human_write'))).toBe(true)
+    expect(errors.some((m) => m.includes('cannot subscribe to log channel "activity"'))).toBe(true)
+    expect(errors.some((m) => m.includes('cannot create tasks in "facts"'))).toBe(true)
+  })
 })

@@ -1,6 +1,7 @@
 import {
   type DeploymentDefinitionSwarm,
   type DeploymentDefinitionSwarmBudget,
+  type DeploymentDefinitionSwarmChannel,
   type DeploymentDefinitionSwarmMember,
   SWARM_LIMITS,
 } from '@swirls/definition/swarm'
@@ -139,6 +140,35 @@ export function compileSwarmBlock(
     }
   })
 
+  const channels: string[] = []
+  const channelConfigs: DeploymentDefinitionSwarmChannel[] = []
+  const seenChannels = new Set<string>()
+
+  for (const name of swarm.channels ?? []) {
+    if (!seenChannels.has(name)) {
+      seenChannels.add(name)
+      channels.push(name)
+      channelConfigs.push({ name, mode: 'threads' })
+    }
+  }
+
+  for (const ch of swarm.channelDecls ?? []) {
+    if (!seenChannels.has(ch.name)) {
+      seenChannels.add(ch.name)
+      channels.push(ch.name)
+
+      channelConfigs.push({
+        name: ch.name,
+        mode: ch.mode,
+        ...(ch.description !== undefined ? { description: ch.description } : {}),
+        ...(ch.maxPeerHops !== undefined ? { maxPeerHops: ch.maxPeerHops } : {}),
+        ...(ch.maxWake !== undefined ? { maxWake: ch.maxWake } : {}),
+        ...(ch.writers !== undefined ? { writers: ch.writers } : {}),
+        ...(ch.wakeOnHumanWrite !== undefined ? { wakeOnHumanWrite: ch.wakeOnHumanWrite } : {}),
+      })
+    }
+  }
+
   return {
     id: deps.id,
     name: swarm.name,
@@ -147,7 +177,8 @@ export function compileSwarmBlock(
     ...(swarm.objective !== undefined ? { objective: swarm.objective } : {}),
     goalNames: swarm.goals ?? [],
     ...instructions,
-    channels: swarm.channels ?? [],
+    channels,
+    channelConfigs,
     tasks: swarm.tasks ?? true,
     pollIntervalMs,
     enabled: swarm.enabled ?? true,

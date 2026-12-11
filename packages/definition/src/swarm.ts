@@ -19,7 +19,35 @@ export const SWARM_LIMITS = {
   defaultRetries: 2,
   minBudgetActivations: 1,
   maxBudgetActivations: 10_000,
+  minPeerHops: 1,
+  maxThreadsPeerHops: 12,
+  maxHumanOnlyPeerHops: 2,
+  minWake: 0,
+  maxWake: 5,
 } as const
+
+export const swarmChannelModeSchema = z.enum(['threads', 'knowledge', 'human_only', 'log'])
+export type SwarmChannelMode = z.infer<typeof swarmChannelModeSchema>
+
+export const swarmChannelWritersSchema = z.union([
+  z.literal('any'),
+  z.literal('human'),
+  z.array(z.string().min(1)).min(1),
+])
+export type SwarmChannelWriters = z.infer<typeof swarmChannelWritersSchema>
+
+export const deploymentDefinitionSwarmChannelSchema = z.object({
+  name: z.string().min(1),
+  mode: swarmChannelModeSchema.default('threads'),
+  description: z.string().optional(),
+  maxPeerHops: z.number().int().min(0).max(SWARM_LIMITS.maxThreadsPeerHops).optional(),
+  maxWake: z.number().int().min(SWARM_LIMITS.minWake).max(SWARM_LIMITS.maxWake).optional(),
+  writers: swarmChannelWritersSchema.optional(),
+  wakeOnHumanWrite: z.boolean().optional(),
+})
+export type DeploymentDefinitionSwarmChannel = z.infer<
+  typeof deploymentDefinitionSwarmChannelSchema
+>
 
 export const swarmBudgetCadenceSchema = z.enum(['daily', 'weekly'])
 export type SwarmBudgetCadence = z.infer<typeof swarmBudgetCadenceSchema>
@@ -78,6 +106,7 @@ export const deploymentDefinitionSwarmSchema = z
     instructionsCode: z.string().optional(),
     instructionsKind: swarmInstructionsKindSchema.optional(),
     channels: z.array(z.string().min(1)).default([]),
+    channelConfigs: z.array(deploymentDefinitionSwarmChannelSchema).default([]),
     tasks: z.boolean().default(true),
     pollIntervalMs: z.number().int().min(SWARM_LIMITS.minPollMs).nullable().default(null),
     enabled: z.boolean().default(true),
@@ -100,6 +129,20 @@ export const deploymentDefinitionSwarmSchema = z
       }
 
       seenMembers.add(member.name)
+    }
+
+    const seenChannels = new Set<string>()
+
+    for (const [index, channel] of swarm.channelConfigs.entries()) {
+      if (seenChannels.has(channel.name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['channelConfigs', index, 'name'],
+          message: `Duplicate channel config "${channel.name}"`,
+        })
+      }
+
+      seenChannels.add(channel.name)
     }
 
     if (swarm.instructionsCode !== undefined && swarm.instructionsKind === undefined) {

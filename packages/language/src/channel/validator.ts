@@ -3,7 +3,11 @@ import { CHANNEL_RESPONSE_POLICY_LIMITS } from '@swirls/definition/deployment-de
 import type { Diagnostic, SwirlsFile } from '../ast'
 import { DURATION_SYNTAX_HINT, parseDurationSeconds } from '../duration'
 import { resolveNamedSchemasFromDecls } from '../schema'
-import { channelMatchesDeclared, swarmBlockMap } from '../swarm/validator'
+import {
+  channelMatchesDeclared,
+  declaredSwarmChannelNames,
+  swarmBlockMap,
+} from '../swarm/validator'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import { type ChannelDecl, isSurfaceChannelPlatform } from './ast'
@@ -212,14 +216,12 @@ export function validateChannelBlocks(
         )
       } else {
         const targetSwarm = swarmsByName.get(ch.swarm)
+        const targetDeclared = targetSwarm ? declaredSwarmChannelNames(targetSwarm) : []
 
-        if (
-          targetSwarm?.channels?.length &&
-          !channelMatchesDeclared(targetSwarm.channels, ch.swarmChannel)
-        ) {
+        if (targetDeclared.length > 0 && !channelMatchesDeclared(targetDeclared, ch.swarmChannel)) {
           out.push(
             diag(
-              `Channel "${ch.name}" targets undeclared channel "${ch.swarmChannel}" on swarm "${targetSwarm.name}" (declared channels: ${targetSwarm.channels.join(', ')})`,
+              `Channel "${ch.name}" targets undeclared channel "${ch.swarmChannel}" on swarm "${targetSwarm!.name}" (declared channels: ${targetDeclared.join(', ')})`,
               ch.swarmChannelRange ?? ch.range,
             ),
           )

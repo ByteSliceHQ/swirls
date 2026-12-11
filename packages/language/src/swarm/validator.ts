@@ -10,7 +10,56 @@ import type { Diagnostic, NodeDecl, SourceRange, SwirlsFile } from '../ast'
 import { DURATION_SYNTAX_HINT } from '../duration'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
-import type { SwarmDecl } from './ast'
+import type { SwarmChannelMode, SwarmDecl } from './ast'
+
+/** All declared channel names on a swarm (from shorthand `channels: [...]` and `channel <name> { … }`). */
+export function declaredSwarmChannelNames(swarm: SwarmDecl): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+
+  for (const ch of swarm.channels ?? []) {
+    if (!seen.has(ch)) {
+      seen.add(ch)
+      names.push(ch)
+    }
+  }
+
+  for (const ch of swarm.channelDecls ?? []) {
+    if (!seen.has(ch.name)) {
+      seen.add(ch.name)
+      names.push(ch.name)
+    }
+  }
+
+  return names
+}
+
+/** Resolve the declared mode of a concrete channel or filter on `swarm` (defaults to `threads`). */
+export function resolveSwarmChannelMode(swarm: SwarmDecl, candidate: string): SwarmChannelMode {
+  const trimmed = candidate.trim()
+  let bestMode: SwarmChannelMode = 'threads'
+  let bestPrefixLen = -1
+
+  for (const decl of swarm.channelDecls ?? []) {
+    if (decl.name === trimmed) {
+      return decl.mode
+    }
+
+    if (decl.name.endsWith('/')) {
+      const prefix = decl.name.slice(0, -1)
+
+      if (
+        (trimmed === prefix || trimmed.startsWith(decl.name)) &&
+        decl.name.length > bestPrefixLen
+      ) {
+        bestPrefixLen = decl.name.length
+        bestMode = decl.mode
+      }
+    }
+  }
+
+  return bestMode
+}
 
 function diag(
   message: string,
@@ -147,12 +196,13 @@ export function validateSwarmBlocks(
       )
     }
 
-    // Validate top-level channels list.
-    const declaredChannels = swarm.channels ?? []
+    // Validate top-level shorthand channels list & nested `channel <name> { … }` blocks.
+    const declaredChannels = declaredSwarmChannelNames(swarm)
     const seenDeclaredChannels = new Set<string>()
+    const memberNames = new Set(swarm.members.map((m) => m.name))
 
-    for (let ci = 0; ci < declaredChannels.length; ci++) {
-      const ch = declaredChannels[ci]!
+    for (let ci = 0; ci < (swarm.channels?.length ?? 0); ci++) {
+      const ch = swarm.channels![ci]!
       const chRange = swarm.channelsRanges?.[ci] ?? swarm.range
 
       if (!ch.trim()) {
@@ -165,6 +215,106 @@ export function validateSwarmBlocks(
       }
 
       seenDeclaredChannels.add(ch)
+    }
+
+    for (const ch of swarm.channelDecls ?? []) {
+      if (!ch.name.trim()) {
+        diagnostics.push(diag(`Swarm "${swarm.name}" channel name cannot be empty`, ch.nameRange))
+        continue
+      }
+
+      if (seenDeclaredChannels.has(ch.name)) {
+        diagnostics.push(
+          diag(`Swarm "${swarm.name}" declares duplicate channel "${ch.name}"`, ch.nameRange),
+        )
+      }
+
+      seenDeclaredChannels.add(ch.name)
+
+      if (ch.maxPeerHops !== undefined) {
+        if (ch.mode === 'knowledge' || ch.mode === 'log') {
+          diagnostics.push(
+            diag(
+              `Swarm "${swarm.name}" channel "${ch.name}" (${ch.mode}) does not support max_peer_hops`,
+              ch.maxPeerHopsRange ?? ch.range,
+            ),
+          )
+        } else {
+          const maxAllowed =
+            ch.mode === 'human_only'
+              ? SWARM_LIMITS.maxHumanOnlyPeerHops
+              : SWARM_LIMITS.maxThreadsPeerHops
+
+          if (
+            !Number.isInteger(ch.maxPeerHops) ||
+            ch.maxPeerHops < SWARM_LIMITS.minPeerHops ||
+            ch.maxPeerHops > maxAllowed
+          ) {
+            diagnostics.push(
+              diag(
+                `Swarm "${swarm.name}" channel "${ch.name}" max_peer_hops must be an integer between ${SWARM_LIMITS.minPeerHops} and ${maxAllowed}`,
+                ch.maxPeerHopsRange ?? ch.range,
+              ),
+            )
+          }
+        }
+      }
+
+      if (ch.maxWake !== undefined) {
+        if (ch.mode !== 'threads') {
+          diagnostics.push(
+            diag(
+              `Swarm "${swarm.name}" channel "${ch.name}" (${ch.mode}) does not support max_wake`,
+              ch.maxWakeRange ?? ch.range,
+            ),
+          )
+        } else if (
+          !Number.isInteger(ch.maxWake) ||
+          ch.maxWake < SWARM_LIMITS.minWake ||
+          ch.maxWake > SWARM_LIMITS.maxWake
+        ) {
+          diagnostics.push(
+            diag(
+              `Swarm "${swarm.name}" channel "${ch.name}" max_wake must be an integer between ${SWARM_LIMITS.minWake} and ${SWARM_LIMITS.maxWake}`,
+              ch.maxWakeRange ?? ch.range,
+            ),
+          )
+        }
+      }
+
+      if (ch.wakeOnHumanWrite !== undefined && ch.mode !== 'knowledge') {
+        diagnostics.push(
+          diag(
+            `Swarm "${swarm.name}" channel "${ch.name}" (${ch.mode}) does not support wake_on_human_write`,
+            ch.wakeOnHumanWriteRange ?? ch.range,
+          ),
+        )
+      }
+
+      if (Array.isArray(ch.writers)) {
+        if (ch.writers.length === 0) {
+          diagnostics.push(
+            diag(
+              `Swarm "${swarm.name}" channel "${ch.name}" writers list cannot be empty`,
+              ch.writersRange ?? ch.range,
+            ),
+          )
+        }
+
+        for (let wi = 0; wi < ch.writers.length; wi++) {
+          const writer = ch.writers[wi]!
+          const writerRange = ch.writersRanges?.[wi] ?? ch.writersRange ?? ch.range
+
+          if (!memberNames.has(writer)) {
+            diagnostics.push(
+              diag(
+                `Swarm "${swarm.name}" channel "${ch.name}" writers references unknown member "${writer}"`,
+                writerRange,
+              ),
+            )
+          }
+        }
+      }
     }
 
     // Validate poll cadence.
@@ -348,11 +498,20 @@ export function validateSwarmBlocks(
               chRange,
             ),
           )
+        } else if (resolveSwarmChannelMode(swarm, ch) === 'log') {
+          diagnostics.push(
+            diag(
+              `Swarm "${swarm.name}" member "${member.name}" cannot subscribe to log channel "${ch}" (log channels never wake members)`,
+              chRange,
+            ),
+          )
         }
 
-        const subs = channelSubscribers.get(ch) ?? []
-        subs.push({ name: member.name, range: chRange })
-        channelSubscribers.set(ch, subs)
+        if (resolveSwarmChannelMode(swarm, ch) !== 'knowledge') {
+          const subs = channelSubscribers.get(ch) ?? []
+          subs.push({ name: member.name, range: chRange })
+          channelSubscribers.set(ch, subs)
+        }
       }
     }
 
@@ -421,6 +580,8 @@ function validateSwarmNodeList(
         } else {
           const ch = channelCv.value.trim()
 
+          const targetDeclared = targetSwarm ? declaredSwarmChannelNames(targetSwarm) : []
+
           if (ch.endsWith('/')) {
             out.push(
               diag(
@@ -428,13 +589,10 @@ function validateSwarmNodeList(
                 channelCv.range,
               ),
             )
-          } else if (
-            targetSwarm?.channels?.length &&
-            !channelMatchesDeclared(targetSwarm.channels, ch)
-          ) {
+          } else if (targetDeclared.length > 0 && !channelMatchesDeclared(targetDeclared, ch)) {
             out.push(
               diag(
-                `Swarm node "${node.name}" targets undeclared channel "${ch}" on swarm "${targetSwarm.name}" (declared channels: ${targetSwarm.channels.join(', ')})`,
+                `Swarm node "${node.name}" targets undeclared channel "${ch}" on swarm "${targetSwarm!.name}" (declared channels: ${targetDeclared.join(', ')})`,
                 channelCv.range,
               ),
             )
@@ -455,6 +613,24 @@ function validateSwarmNodeList(
             diag(
               `Swarm node "${node.name}" "action" must be "post" or "create_task"`,
               actionCv.range,
+            ),
+          )
+        }
+      }
+
+      if (
+        action === 'create_task' &&
+        targetSwarm &&
+        channelCv?.kind === 'string' &&
+        channelCv.value.trim()
+      ) {
+        const mode = resolveSwarmChannelMode(targetSwarm, channelCv.value.trim())
+
+        if (mode !== 'threads') {
+          out.push(
+            diag(
+              `Swarm node "${node.name}" cannot create tasks in "${channelCv.value.trim()}" (${mode} channel; tasks require a threads channel)`,
+              actionCv?.range ?? channelCv.range,
             ),
           )
         }

@@ -69,6 +69,8 @@ import { validateStreamBlocks } from './stream/validator'
 import { isValidStreamVersionId } from './stream/version-id'
 import {
   channelMatchesDeclared,
+  declaredSwarmChannelNames,
+  resolveSwarmChannelMode,
   swarmBlockMap,
   validateSwarmBlocks,
   validateSwarmNodes,
@@ -1734,14 +1736,23 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         )
       } else {
         const targetSwarm = swarmsByName.get(t.swarmName)
+        const targetDeclared = targetSwarm ? declaredSwarmChannelNames(targetSwarm) : []
 
-        if (
-          targetSwarm?.channels?.length &&
-          !channelMatchesDeclared(targetSwarm.channels, t.swarmChannel)
+        if (targetDeclared.length > 0 && !channelMatchesDeclared(targetDeclared, t.swarmChannel)) {
+          out.push(
+            diag(
+              `Trigger "${t.name}" targets undeclared channel "${t.swarmChannel}" on swarm "${targetSwarm!.name}" (declared channels: ${targetDeclared.join(', ')})`,
+              t.swarmChannelRange ?? t.range,
+            ),
+          )
+        } else if (
+          targetSwarm &&
+          t.swarmAction === 'task' &&
+          resolveSwarmChannelMode(targetSwarm, t.swarmChannel) !== 'threads'
         ) {
           out.push(
             diag(
-              `Trigger "${t.name}" targets undeclared channel "${t.swarmChannel}" on swarm "${targetSwarm.name}" (declared channels: ${targetSwarm.channels.join(', ')})`,
+              `Trigger "${t.name}" cannot create tasks in "${t.swarmChannel}" (${resolveSwarmChannelMode(targetSwarm, t.swarmChannel)} channel; tasks require a threads channel)`,
               t.swarmChannelRange ?? t.range,
             ),
           )
