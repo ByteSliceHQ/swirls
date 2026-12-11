@@ -66,7 +66,7 @@ trigger nightly_ship {
     )
 
     expect(errors.map((error) => error.message)).toEqual([
-      'Unknown trigger property "retries"; expected form:, webhook:, schedule: or stream: and a binding, enabled or filter',
+      'Unknown trigger property "retries"; expected form:, webhook:, schedule: or stream: and a binding, enabled, filter, or as',
     ])
 
     expect(ast.triggers[0]).toMatchObject({

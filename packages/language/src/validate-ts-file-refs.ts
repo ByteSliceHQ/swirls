@@ -122,6 +122,10 @@ export function validateTsFileRefs(ast: SwirlsFile, opts: ValidateTsFileRefsOpti
     }
   }
 
+  for (const swarm of ast.swarms ?? []) {
+    checkTsRef(swarm.instructions)
+  }
+
   for (const mock of ast.mocks ?? []) {
     checkTsRef(mock.handler)
   }

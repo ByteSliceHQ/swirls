@@ -66,7 +66,21 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'migrateRange' ||
         key === 'healthPathRange' ||
         key === 'cronsRange' ||
-        key === 'scheduleRange'
+        key === 'scheduleRange' ||
+        key === 'goalsRanges' ||
+        key === 'channelsRanges' ||
+        key === 'tasksRange' ||
+        key === 'pollRange' ||
+        key === 'enabledRange' ||
+        key === 'activationsRange' ||
+        key === 'cadenceRange' ||
+        key === 'profileRange' ||
+        key === 'restRange' ||
+        key === 'retriesRange' ||
+        key === 'swarmRange' ||
+        key === 'swarmNameRange' ||
+        key === 'swarmChannelRange' ||
+        key === 'swarmActionRange'
       ) {
         continue
       }

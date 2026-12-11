@@ -3,6 +3,7 @@ import { CHANNEL_RESPONSE_POLICY_LIMITS } from '@swirls/definition/deployment-de
 import type { Diagnostic, SwirlsFile } from '../ast'
 import { DURATION_SYNTAX_HINT, parseDurationSeconds } from '../duration'
 import { resolveNamedSchemasFromDecls } from '../schema'
+import { channelMatchesDeclared, swarmBlockMap } from '../swarm/validator'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import { type ChannelDecl, isSurfaceChannelPlatform } from './ast'
@@ -138,6 +139,9 @@ export function validateChannelBlocks(
   const workspace = opts?.workspace
   const localAgents = new Set((ast.agent ?? []).map((a) => a.name))
   const agentNames = nameLookup(localAgents, workspace?.agent)
+  const localSwarms = new Set((ast.swarms ?? []).map((s) => s.name))
+  const swarmNames = nameLookup(localSwarms, workspace?.swarms)
+  const swarmsByName = swarmBlockMap(ast, workspace)
 
   const connectionsByName = new Map((ast.connections ?? []).map((c) => [c.name, c]))
 
@@ -160,15 +164,72 @@ export function validateChannelBlocks(
   const enabledManagedByPlatformModeAgent = new Map<string, ChannelDecl[]>()
 
   for (const ch of ast.channels ?? []) {
-    if (ch.platform !== 'mcp' && !ch.agent) {
+    if (ch.agent && ch.swarm) {
       out.push(
-        diag(`Channel "${ch.name}" with platform "${ch.platform}" must declare an agent`, ch.range),
+        diag(`Channel "${ch.name}" cannot declare both agent and swarm`, ch.swarmRange ?? ch.range),
+      )
+    }
+
+    if (ch.platform !== 'mcp' && !ch.agent && !ch.swarm) {
+      out.push(
+        diag(
+          `Channel "${ch.name}" with platform "${ch.platform}" must declare an agent or swarm`,
+          ch.range,
+        ),
       )
     } else if (ch.agent && !agentNames.has(ch.agent)) {
       out.push(
         diag(
           `Channel "${ch.name}" references unknown agent "${ch.agent}"`,
           ch.agentRange ?? ch.range,
+        ),
+      )
+    }
+
+    if (ch.swarm) {
+      if (!swarmNames.has(ch.swarm)) {
+        out.push(
+          diag(
+            `Channel "${ch.name}" references unknown swarm "${ch.swarm}"`,
+            ch.swarmRange ?? ch.range,
+          ),
+        )
+      }
+
+      if (!ch.swarmChannel?.trim()) {
+        out.push(
+          diag(
+            `Channel "${ch.name}" targeting swarm "${ch.swarm}" must declare channel: <board_channel>`,
+            ch.swarmChannelRange ?? ch.swarmRange ?? ch.range,
+          ),
+        )
+      } else if (ch.swarmChannel.trim().endsWith('/')) {
+        out.push(
+          diag(
+            `Channel "${ch.name}" board channel "${ch.swarmChannel}" cannot end with "/"`,
+            ch.swarmChannelRange ?? ch.range,
+          ),
+        )
+      } else {
+        const targetSwarm = swarmsByName.get(ch.swarm)
+
+        if (
+          targetSwarm?.channels?.length &&
+          !channelMatchesDeclared(targetSwarm.channels, ch.swarmChannel)
+        ) {
+          out.push(
+            diag(
+              `Channel "${ch.name}" targets undeclared channel "${ch.swarmChannel}" on swarm "${targetSwarm.name}" (declared channels: ${targetSwarm.channels.join(', ')})`,
+              ch.swarmChannelRange ?? ch.range,
+            ),
+          )
+        }
+      }
+    } else if (ch.swarmChannel !== undefined) {
+      out.push(
+        diag(
+          `Channel "${ch.name}" "channel:" is only valid when targeting a swarm`,
+          ch.swarmChannelRange ?? ch.range,
         ),
       )
     }
@@ -199,9 +260,12 @@ export function validateChannelBlocks(
     }
 
     if (ch.platform === 'mcp') {
-      if (!ch.agent && !ch.workflows?.length) {
+      if (!ch.agent && !ch.swarm && !ch.workflows?.length) {
         out.push(
-          diag(`Channel "${ch.name}" must declare an agent or non-empty workflows`, ch.range),
+          diag(
+            `Channel "${ch.name}" must declare an agent or swarm, or non-empty workflows`,
+            ch.range,
+          ),
         )
       }
 
@@ -344,7 +408,8 @@ export function validateChannelBlocks(
         list.push(ch)
         enabledChannelNames.set(ch.name, list)
       } else {
-        const key = `${ch.platform}:${ch.mode ?? 'mention'}:${ch.agent}`
+        const targetKey = ch.swarm ? `swarm:${ch.swarm}:${ch.swarmChannel ?? ''}` : (ch.agent ?? '')
+        const key = `${ch.platform}:${ch.mode ?? 'mention'}:${targetKey}`
         const list = enabledManagedByPlatformModeAgent.get(key) ?? []
         list.push(ch)
         enabledManagedByPlatformModeAgent.set(key, list)

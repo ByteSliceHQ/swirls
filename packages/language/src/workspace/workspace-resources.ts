@@ -21,6 +21,7 @@ import type { QueryDecl } from '../query/ast'
 import { resolveNamedSchemasFromDecls } from '../schema'
 import type { SkillDecl } from '../skill/ast'
 import type { StreamDecl } from '../stream/ast'
+import type { SwarmDecl } from '../swarm/ast'
 import { collectSwirlsFiles } from './collect'
 import { nodeWorkspaceFileSystem, type SwirlsWorkspaceFileSystem } from './sandbox'
 
@@ -85,6 +86,8 @@ export type WorkspaceResourceIndex = {
   apps: ResourceDeclMap
   /** Top-level `goal` block declaration sites. */
   goals?: ResourceDeclMap
+  /** Top-level `swarm` block declaration sites. */
+  swarms?: ResourceDeclMap
   /** Top-level `mock` block declaration sites. */
   mocks: ResourceDeclMap
   /** Top-level `playbook` block declaration sites. */
@@ -125,6 +128,8 @@ export type WorkspaceResourceIndex = {
   actionBlocks: Map<string, ActionDecl>
   /** Goal block bodies for cross-file validation and LSP navigation. */
   goalBlocks?: Map<string, GoalDecl>
+  /** Swarm block bodies for cross-file validation and LSP navigation. */
+  swarmBlocks?: Map<string, SwarmDecl>
   /** App block bodies for cross-file validation (e.g. privateDatabase isolation). */
   appBlocks?: Map<string, AppDecl>
 }
@@ -200,6 +205,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     connector: emptyDeclMap(),
     apps: emptyDeclMap(),
     goals: emptyDeclMap(),
+    swarms: emptyDeclMap(),
     mocks: emptyDeclMap(),
     playbooks: emptyDeclMap(),
     schemas: emptyDeclMap(),
@@ -221,6 +227,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     connectorBlocks: new Map(),
     actionBlocks: new Map(),
     goalBlocks: new Map(),
+    swarmBlocks: new Map(),
     appBlocks: new Map(),
   }
 }
@@ -287,6 +294,7 @@ const RESOURCE_MAP_KINDS: Array<{
     | 'connector'
     | 'apps'
     | 'goals'
+    | 'swarms'
     | 'mocks'
     | 'playbooks'
     | 'schemas'
@@ -317,6 +325,7 @@ const RESOURCE_MAP_KINDS: Array<{
   { key: 'connector', label: 'connector' },
   { key: 'apps', label: 'app' },
   { key: 'goals', label: 'goal' },
+  { key: 'swarms', label: 'swarm' },
   { key: 'mocks', label: 'mock' },
   { key: 'playbooks', label: 'playbook' },
   { key: 'schemas', label: 'schema' },
@@ -502,6 +511,11 @@ export function buildWorkspaceResourceIndex(args: {
     for (const g of ast.goals ?? []) {
       pushSite(idx.goals!, g.name, siteFromRange(relativePath, g.range))
       idx.goalBlocks!.set(g.name, g)
+    }
+
+    for (const s of ast.swarms ?? []) {
+      pushSite(idx.swarms!, s.name, siteFromRange(relativePath, s.range))
+      idx.swarmBlocks!.set(s.name, s)
     }
 
     for (const m of ast.mocks ?? []) {

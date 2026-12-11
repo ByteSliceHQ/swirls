@@ -6,6 +6,7 @@ import type { SourceRange } from '../ast'
 import { DURATION_SYNTAX_HINT, DURATION_UNIT_SECONDS } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
+import { parseChannelRefToken } from '../swarm/parser'
 import type { ChannelDecl, ChannelMode, ChannelPlatform } from './ast'
 import { CHANNEL_MODES, CHANNEL_PLATFORMS } from './ast'
 
@@ -119,6 +120,10 @@ export function parseChannelBlock(
   let platformRange: SourceRange | undefined
   let agent: string | undefined
   let agentRange: SourceRange | undefined
+  let swarm: string | undefined
+  let swarmRange: SourceRange | undefined
+  let swarmChannel: string | undefined
+  let swarmChannelRange: SourceRange | undefined
   let workflows: string[] | undefined
   let workflowsRange: SourceRange | undefined
   let workflowsRanges: SourceRange[] | undefined
@@ -202,6 +207,32 @@ export function parseChannelBlock(
       if (parsed) {
         agent = parsed.value
         agentRange = parsed.range
+      }
+
+      continue
+    }
+
+    if (key === 'swarm') {
+      const parsed = parseEnumOrStringValue(d)
+
+      if (parsed) {
+        swarm = parsed.value
+        swarmRange = parsed.range
+      } else {
+        d.error('channel swarm must be a swarm block name', d.peek())
+      }
+
+      continue
+    }
+
+    if (key === 'channel') {
+      const parsed = parseChannelRefToken(d)
+
+      if (parsed) {
+        swarmChannel = parsed.value
+        swarmChannelRange = parsed.range
+      } else {
+        d.error('channel board channel name must be an identifier or string', d.peek())
       }
 
       continue
@@ -346,12 +377,12 @@ export function parseChannelBlock(
     d.error('channel must declare platform', start)
   }
 
-  if (!agent && platform !== 'mcp') {
-    d.error('channel must declare agent', start)
+  if (!agent && !swarm && platform !== 'mcp') {
+    d.error('channel must declare agent or swarm', start)
   }
 
-  if (platform === 'mcp' && !agent && !workflows?.length) {
-    d.error('MCP channel must declare an agent or a non-empty workflows list', start)
+  if (platform === 'mcp' && !agent && !swarm && !workflows?.length) {
+    d.error('MCP channel must declare an agent or swarm, or a non-empty workflows list', start)
   }
 
   return {
@@ -363,6 +394,8 @@ export function parseChannelBlock(
     platformRange,
     agent,
     agentRange,
+    ...(swarm !== undefined ? { swarm, swarmRange } : {}),
+    ...(swarmChannel !== undefined ? { swarmChannel, swarmChannelRange } : {}),
     workflows,
     workflowsRange,
     workflowsRanges,

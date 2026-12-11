@@ -201,6 +201,7 @@ const RESOURCE_MANIFEST_ENTRIES = [
   ['connector', 'connectorBlocks', 'connector'],
   ['action', 'actionBlocks', 'actions'],
   ['goal', 'goals', 'goals'],
+  ['swarm', 'swarms', 'swarms'],
   ['app', 'apps', 'apps'],
 ] as const satisfies ReadonlyArray<
   readonly [DeploymentSourceResourceKind, keyof DeploymentDefinition, keyof SwirlsFile]

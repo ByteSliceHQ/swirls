@@ -71,6 +71,7 @@ export { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint
 export type { DeployBundleDirent, DeployBundleFs } from './fs'
 export { deployBundleToWorkspaceFileSystem } from './fs'
 export { compileGoalBlock, computeGoalContractHash } from './goal'
+export { compileSwarmBlock } from './swarm'
 export { uuidv7 } from './ids'
 export {
   type LowerDiagnostic,

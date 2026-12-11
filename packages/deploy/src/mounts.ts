@@ -236,6 +236,12 @@ function fileReferences(ast: SwirlsFile): Array<{ ref: string; range: SourceRang
     }
   }
 
+  for (const swarm of ast.swarms ?? []) {
+    if (swarm.instructions?.kind === 'ts_file_ref') {
+      refs.push({ ref: swarm.instructions.path, range: swarm.instructions.pathRange })
+    }
+  }
+
   return refs.filter((entry) => entry.ref.trim() !== '')
 }
 

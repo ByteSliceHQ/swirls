@@ -18,6 +18,11 @@ import {
   workflowNodeConfigSchema,
 } from './schemas'
 import { STREAM_MAX_RETENTION_SECONDS, streamFilterSchema } from './stream-query'
+import {
+  deploymentDefinitionSwarmSchema,
+  swarmAccessLevelSchema,
+  swarmTriggerActionSchema,
+} from './swarm'
 
 const uuidLike = z.uuid()
 
@@ -223,6 +228,8 @@ export const deploymentDefinitionChannelBlockSchema = z
       channelPlatformSchema,
     ),
     agent: z.string().optional(),
+    swarm: z.string().min(1).optional(),
+    swarmChannel: z.string().min(1).optional(),
     workflows: z.array(z.string().min(1)).optional(),
     enabled: z.boolean().optional(),
     /** Name of a top-level `connection` block supplying the OAuth credential. */
@@ -254,11 +261,34 @@ export const deploymentDefinitionChannelBlockSchema = z
     maxUnpromptedPerHour: z.number().int().nonnegative().optional(),
   })
   .superRefine((channel, ctx) => {
+    if (channel.agent && channel.swarm) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Channel cannot declare both agent and swarm',
+      })
+    }
+
+    if (channel.swarm && !channel.swarmChannel) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['swarmChannel'],
+        message: 'Channel targeting a swarm requires swarmChannel',
+      })
+    }
+
+    if (!channel.swarm && channel.swarmChannel !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['swarmChannel'],
+        message: 'Channel swarmChannel requires swarm',
+      })
+    }
+
     if (channel.platform === 'mcp') {
-      if (!channel.agent && !channel.workflows?.length) {
+      if (!channel.agent && !channel.swarm && !channel.workflows?.length) {
         ctx.addIssue({
           code: 'custom',
-          message: 'MCP channel requires an agent or workflows',
+          message: 'MCP channel requires an agent, swarm, or workflows',
         })
       }
 
@@ -269,8 +299,8 @@ export const deploymentDefinitionChannelBlockSchema = z
         })
       }
     } else {
-      if (!channel.agent) {
-        ctx.addIssue({ code: 'custom', message: 'Channel requires an agent' })
+      if (!channel.agent && !channel.swarm) {
+        ctx.addIssue({ code: 'custom', message: 'Channel requires an agent or swarm' })
       }
 
       if (channel.workflows !== undefined) {
@@ -942,6 +972,10 @@ export const deploymentDefinitionTriggerSchema = z
     resourceId: uuidLike,
     workflowId: uuidLike.optional(),
     goalId: uuidLike.optional(),
+    swarmId: uuidLike.optional(),
+    swarmName: z.string().min(1).optional(),
+    swarmChannel: z.string().min(1).optional(),
+    swarmAction: swarmTriggerActionSchema.optional(),
     enabled: z.boolean().optional(),
     /**
      * Stream triggers only: which records fire it. An object is a filter
@@ -951,10 +985,43 @@ export const deploymentDefinitionTriggerSchema = z
     filter: z.union([z.string(), streamFilterSchema]).optional(),
   })
   .superRefine((trigger, ctx) => {
-    if ((trigger.workflowId === undefined) === (trigger.goalId === undefined)) {
+    const targetCount = [
+      trigger.workflowId !== undefined,
+      trigger.goalId !== undefined,
+      trigger.swarmId !== undefined,
+    ].filter(Boolean).length
+
+    if (targetCount !== 1) {
       ctx.addIssue({
         code: 'custom',
-        message: 'Trigger must set exactly one of workflowId or goalId',
+        message: 'Trigger must set exactly one of workflowId, goalId, or swarmId',
+      })
+    }
+
+    if (trigger.swarmId !== undefined) {
+      if (!trigger.swarmName) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['swarmName'],
+          message: 'Swarm trigger requires swarmName',
+        })
+      }
+
+      if (!trigger.swarmChannel) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['swarmChannel'],
+          message: 'Swarm trigger requires swarmChannel',
+        })
+      }
+    } else if (
+      trigger.swarmName !== undefined ||
+      trigger.swarmChannel !== undefined ||
+      trigger.swarmAction !== undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'swarmName, swarmChannel, and swarmAction are only valid when swarmId is set',
       })
     }
 
@@ -992,6 +1059,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     agent: z.string(),
     workflow: z.never().optional(),
     goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
     workflows: z.array(z.string()).optional(),
     tools: z.array(z.string()).optional(),
   }),
@@ -1002,6 +1071,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
       .refine((name) => name !== '*'),
     agent: z.never().optional(),
     goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
   }),
@@ -1012,6 +1083,20 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
       .refine((name) => name !== '*'),
     agent: z.never().optional(),
     workflow: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+  }),
+  policyGrantBase.extend({
+    swarm: z
+      .string()
+      .min(1)
+      .refine((name) => name !== '*'),
+    access: swarmAccessLevelSchema.default('post'),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
+    goal: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
   }),
@@ -1087,6 +1172,8 @@ export const deploymentDefinitionSchema = z
     policies: z.array(deploymentDefinitionPolicySchema).optional(),
     /** Operational goal contracts (`goal name { … }`). */
     goals: z.array(deploymentDefinitionGoalSchema).optional(),
+    /** Persistent peer-to-peer agent teams on managed message boards (`swarm name { … }`). */
+    swarms: z.array(deploymentDefinitionSwarmSchema).default([]),
     /** Hosted test harness mock declarations, retained as jsonb-friendly data. */
     mockBlocks: z.array(deploymentDefinitionMockBlockSchema).optional(),
     /** Hosted test harness playbook declarations, retained as jsonb-friendly data. */
@@ -1129,6 +1216,7 @@ export const deploymentDefinitionSchema = z
       (val.roles?.length ?? 0) +
       (val.policies?.length ?? 0) +
       (val.goals?.length ?? 0) +
+      val.swarms.length +
       (val.mockBlocks?.length ?? 0) +
       (val.playbookBlocks?.length ?? 0)
 
@@ -1331,6 +1419,60 @@ export const deploymentDefinitionSchema = z
       }
     }
 
+    const agentBlockById = new Map((val.agentBlocks ?? []).map((a) => [a.id, a]))
+    const swarmNames = new Set<string>()
+    const swarmById = new Map<string, string>()
+    const swarmMembersByName = new Map<string, Set<string>>()
+
+    for (const [si, swarm] of val.swarms.entries()) {
+      if (swarmNames.has(swarm.name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['swarms', si, 'name'],
+          message: `Duplicate swarm name "${swarm.name}"`,
+        })
+      }
+
+      swarmNames.add(swarm.name)
+      swarmById.set(swarm.id, swarm.name)
+      swarmMembersByName.set(swarm.name, new Set(swarm.members.map((m) => m.name)))
+
+      for (const [gi, goalName] of swarm.goalNames.entries()) {
+        if (!goalNames.has(goalName)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['swarms', si, 'goalNames', gi],
+            message: `Swarm "${swarm.name}" references unknown goal "${goalName}"`,
+          })
+        }
+      }
+
+      for (const [mi, member] of swarm.members.entries()) {
+        const agentBlock = agentBlockById.get(member.agentId)
+
+        if (!agentBlock || agentBlock.name !== member.agentName) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['swarms', si, 'members', mi, 'agentId'],
+            message: `Swarm "${swarm.name}" member "${member.name}" references unknown agent "${member.agentName}"`,
+          })
+
+          continue
+        }
+
+        if (
+          member.profileName !== undefined &&
+          !(agentBlock.roles ?? []).some((role) => role.name === member.profileName)
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['swarms', si, 'members', mi, 'profileName'],
+            message: `Swarm "${swarm.name}" member "${member.name}" references unknown profile "${member.profileName}" on agent "${member.agentName}"`,
+          })
+        }
+      }
+    }
+
     for (const [ti, trigger] of (val.triggers ?? []).entries()) {
       if (trigger.goalId && !goalIds.has(trigger.goalId)) {
         ctx.addIssue({
@@ -1338,6 +1480,80 @@ export const deploymentDefinitionSchema = z
           path: ['triggers', ti, 'goalId'],
           message: `Trigger "${trigger.name}" references unknown goalId "${trigger.goalId}"`,
         })
+      }
+
+      if (trigger.swarmId) {
+        const resolvedSwarmName = swarmById.get(trigger.swarmId)
+
+        if (!resolvedSwarmName || resolvedSwarmName !== trigger.swarmName) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['triggers', ti, 'swarmId'],
+            message: `Trigger "${trigger.name}" references unknown swarm "${trigger.swarmName ?? trigger.swarmId}"`,
+          })
+        }
+      }
+    }
+
+    for (const [ci, channel] of (val.channelBlocks ?? []).entries()) {
+      if (channel.swarm && !swarmNames.has(channel.swarm)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['channelBlocks', ci, 'swarm'],
+          message: `Channel "${channel.name}" references unknown swarm "${channel.swarm}"`,
+        })
+      }
+    }
+
+    for (const [pi, policy] of (val.policies ?? []).entries()) {
+      for (const [gi, grant] of policy.grants.entries()) {
+        if ('swarm' in grant && grant.swarm && !swarmNames.has(grant.swarm)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['policies', pi, 'grants', gi, 'swarm'],
+            message: `Policy references unknown swarm "${grant.swarm}"`,
+          })
+        }
+      }
+    }
+
+    for (const [wi, w] of workflows.entries()) {
+      for (const [ni, node] of w.nodes.entries()) {
+        const config = node.config
+
+        if (config.type !== 'swarm') {
+          continue
+        }
+
+        const path = ['workflows', wi, 'nodes', ni, 'config']
+
+        if (!swarmNames.has(config.swarm)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...path, 'swarm'],
+            message: `Swarm node references unknown swarm "${config.swarm}"`,
+          })
+
+          continue
+        }
+
+        if (config.for !== undefined) {
+          if (config.action !== 'create_task') {
+            ctx.addIssue({
+              code: 'custom',
+              path: [...path, 'for'],
+              message: 'Swarm node "for" is only valid when action is "create_task"',
+            })
+          }
+
+          if (!swarmMembersByName.get(config.swarm)?.has(config.for)) {
+            ctx.addIssue({
+              code: 'custom',
+              path: [...path, 'for'],
+              message: `Swarm node references unknown member "${config.for}" on swarm "${config.swarm}"`,
+            })
+          }
+        }
       }
     }
   })
@@ -1354,6 +1570,26 @@ export {
   type GoalOptimizeDirection,
   type GoalOptimizeObjective,
 } from './goal'
+export {
+  deploymentDefinitionSwarmBudgetSchema,
+  deploymentDefinitionSwarmMemberSchema,
+  deploymentDefinitionSwarmSchema,
+  SWARM_LIMITS,
+  SWARM_MEMBER_NAME_PATTERN,
+  swarmAccessLevelSchema,
+  swarmBudgetCadenceSchema,
+  swarmInstructionsKindSchema,
+  swarmNodeActionSchema,
+  swarmTriggerActionSchema,
+  type DeploymentDefinitionSwarm,
+  type DeploymentDefinitionSwarmBudget,
+  type DeploymentDefinitionSwarmMember,
+  type SwarmAccessLevel,
+  type SwarmBudgetCadence,
+  type SwarmInstructionsKind,
+  type SwarmNodeAction,
+  type SwarmTriggerAction,
+} from './swarm'
 
 export type DeploymentDefinition = z.infer<typeof deploymentDefinitionSchema>
 export type DeploymentDefinitionView = z.infer<typeof deploymentDefinitionViewSchema>

@@ -42,6 +42,7 @@ export const NAV_REF_ALLOWLIST = new Set([
   'sourcePathRange',
   'innerRange',
   'networkRefRange',
+  'channelsRanges',
   'range',
 ])
 
@@ -159,6 +160,29 @@ goal generate_quote {
   }
   ensure {
     ok { check: @ts { return true } }
+  }
+}
+`
+
+const INLINE_SWARM_GOALS = `secret s { vars: [OPENROUTER_API_KEY] }
+agent ar_specialist {
+  secrets: s
+  model: "anthropic/claude-sonnet-4.6"
+}
+goal recover_invoice {
+  description: "Recover overdue invoices"
+  by: ar_specialist
+  ensure {
+    ok { check: @ts { return true } }
+  }
+}
+swarm collections_team {
+  goals: [recover_invoice]
+  channels: [overdue]
+  member collector {
+    agent: ar_specialist
+    description: "Follows up on overdue invoices"
+    channels: [overdue]
   }
 }
 `
@@ -736,6 +760,19 @@ connection c {
     line: 13,
     refSubstring: 'send_quote',
     expectedDefSubstring: 'workflow send_quote',
+  },
+  {
+    name: 'swarm-goals',
+    astField: 'goalsRanges',
+    inline: INLINE_SWARM_GOALS,
+    line: 13,
+    refSubstring: 'recover_invoice',
+    expectedDefSubstring: 'goal recover_invoice',
+    refs: {
+      refSubstring: 'recover_invoice',
+      minLocations: 2,
+      mustIncludeLines: [5, 13],
+    },
   },
   // Structural-only: composite config keys not discovered by AST scan
   { name: 'struct-config-profile', astField: 'configFields.profile' },

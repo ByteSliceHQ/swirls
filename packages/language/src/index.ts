@@ -116,6 +116,14 @@ export type {
   StreamDecl,
   StreamRetentionDecl,
   StreamVersionDecl,
+  SwarmAccessLevel,
+  SwarmBudgetCadence,
+  SwarmBudgetDecl,
+  SwarmDecl,
+  SwarmInstructionsKind,
+  SwarmMemberDecl,
+  SwarmNodeAction,
+  SwarmTriggerAction,
   SwirlsFile,
   TriggerDecl,
   TriggerType,
@@ -159,6 +167,13 @@ export {
 export { GOAL_BUILTIN_OPTIMIZE_METRICS } from './goal/ast'
 export { parseGoalBlock } from './goal/parser'
 export { validateGoalBlocks } from './goal/validator'
+export { parseChannelRefToken, parseSwarmBlock } from './swarm/parser'
+export {
+  channelMatchesDeclared,
+  swarmBlockMap,
+  validateSwarmBlocks,
+  validateSwarmNodes,
+} from './swarm/validator'
 export {
   configStringValue,
   connectionProviderForNode,

@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 
-import type { DeploymentDefinition } from '@swirls/definition/deployment-definition'
-
 import { computeDeploymentDefinitionFingerprint } from './deployment-fingerprint'
+
+type DeploymentDefinition = Parameters<typeof computeDeploymentDefinitionFingerprint>[0]
 
 const id = {
   g: '10000000-0000-4000-8000-000000000001',

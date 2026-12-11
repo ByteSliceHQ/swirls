@@ -58,6 +58,7 @@ import {
   nodeSite,
   type SiteIds,
   sourceMountOf,
+  swarmMemberSite,
 } from './ids-sites'
 import {
   buildActionSchemaLiterals,
@@ -74,6 +75,7 @@ import { normalizeHeaderName } from './normalize-header-name'
 import { compileOperationBlock } from './operation'
 import { sha256Hex } from './sha256'
 import { stripEditorMetadata } from './strip-metadata'
+import { compileSwarmBlock } from './swarm'
 
 function configValueToDeploymentString(cv: ConfigValue): string | undefined {
   switch (cv.kind) {
@@ -376,6 +378,7 @@ function emptySwirlsFile(): SwirlsFile {
     roles: [],
     policies: [],
     goals: [],
+    swarms: [],
     apps: [],
     mocks: [],
     playbooks: [],
@@ -507,6 +510,7 @@ export function mergeMounts(
       }
 
       take('goal', ast.goals, merged.goals!)
+      take('swarm', ast.swarms, merged.swarms!)
       take('app', ast.apps, merged.apps)
       take('mock', ast.mocks, merged.mocks)
       take('playbook', ast.playbooks, merged.playbooks)
@@ -917,6 +921,10 @@ export function buildDefinitionPayloadWithSites(
     (stripped.goals ?? []).map((g) => [g.name, blockId('goal', merged.goals, g.name)]),
   )
 
+  const swarmIdByName = new Map(
+    (stripped.swarms ?? []).map((s) => [s.name, blockId('swarm', merged.swarms, s.name)]),
+  )
+
   const triggers: Array<{
     id: string
     name: string
@@ -924,6 +932,10 @@ export function buildDefinitionPayloadWithSites(
     resourceId: string
     workflowId?: string
     goalId?: string
+    swarmId?: string
+    swarmName?: string
+    swarmChannel?: string
+    swarmAction?: 'message' | 'task'
     enabled?: boolean
     filter?: string | StreamFilter
   }> = []
@@ -938,6 +950,10 @@ export function buildDefinitionPayloadWithSites(
   for (const t of stripped.triggers) {
     let workflowId: string | undefined
     let goalId: string | undefined
+    let swarmId: string | undefined
+    let swarmName: string | undefined
+    let swarmChannel: string | undefined
+    let swarmAction: 'message' | 'task' | undefined
 
     if (t.targetKind === 'goal') {
       goalId = t.goalName ? goalIdByName.get(t.goalName) : undefined
@@ -945,6 +961,20 @@ export function buildDefinitionPayloadWithSites(
       if (!goalId) {
         throw new Error(`Trigger "${t.name}": references unknown goal "${t.goalName ?? ''}"`)
       }
+    } else if (t.targetKind === 'swarm') {
+      swarmId = t.swarmName ? swarmIdByName.get(t.swarmName) : undefined
+
+      if (!swarmId || !t.swarmName) {
+        throw new Error(`Trigger "${t.name}": references unknown swarm "${t.swarmName ?? ''}"`)
+      }
+
+      if (!t.swarmChannel) {
+        throw new Error(`Trigger "${t.name}": swarm target requires a channel`)
+      }
+
+      swarmName = t.swarmName
+      swarmChannel = t.swarmChannel
+      swarmAction = t.swarmAction ?? 'message'
     } else if (t.targetKind === 'workflow') {
       workflowId = workflowByName.get(t.workflowName)
 
@@ -1002,6 +1032,7 @@ export function buildDefinitionPayloadWithSites(
       resourceId,
       ...(workflowId !== undefined ? { workflowId } : {}),
       ...(goalId !== undefined ? { goalId } : {}),
+      ...(swarmId !== undefined ? { swarmId, swarmName, swarmChannel, swarmAction } : {}),
       enabled: t.enabled,
       ...(t.filter ? { filter: lowerTriggerFilter(t.name, t.filter) } : {}),
     })
@@ -1161,6 +1192,26 @@ export function buildDefinitionPayloadWithSites(
       agentByName,
     }),
   )
+
+  const agentInfoByName = new Map(
+    agentBlocks.map((a) => [
+      a.name,
+      { id: a.id, profileNames: new Set((a.roles ?? []).map((r) => r.name)) },
+    ]),
+  )
+
+  const declaredGoalNames = new Set(goals.map((g) => g.name))
+
+  const swarms = (stripped.swarms ?? []).map((swarm) => {
+    const mount = mountIn(merged.swarms, swarm.name)
+
+    return compileSwarmBlock(swarm, {
+      id: swarmIdByName.get(swarm.name) ?? blockId('swarm', merged.swarms, swarm.name),
+      memberId: (memberName) => ids(swarmMemberSite(swarm.name, memberName), mount),
+      agentByName: agentInfoByName,
+      goalNames: declaredGoalNames,
+    })
+  })
 
   const computerBlocks = (stripped.computer ?? []).map((computer) => {
     const compiled = compileComputerRecipe({
@@ -1537,6 +1588,8 @@ export function buildDefinitionPayloadWithSites(
     description: c.description,
     platform: c.platform,
     agent: c.agent,
+    ...(c.swarm !== undefined ? { swarm: c.swarm } : {}),
+    ...(c.swarmChannel !== undefined ? { swarmChannel: c.swarmChannel } : {}),
     workflows: c.workflows,
     enabled: c.enabled,
     ...(c.connection !== undefined ? { connectionRef: c.connection } : {}),
@@ -1632,7 +1685,9 @@ export function buildDefinitionPayloadWithSites(
         ? { workflow: g.workflow }
         : g.goal !== undefined
           ? { goal: g.goal }
-          : { agent: g.agent }),
+          : g.swarm !== undefined
+            ? { swarm: g.swarm, access: g.access ?? 'post' }
+            : { agent: g.agent }),
       ...(g.workflows !== undefined ? { workflows: g.workflows } : {}),
       ...(g.tools !== undefined ? { tools: g.tools } : {}),
     })),
@@ -1690,6 +1745,7 @@ export function buildDefinitionPayloadWithSites(
     roles,
     policies,
     ...(goals.length > 0 ? { goals } : {}),
+    ...(swarms.length > 0 ? { swarms } : {}),
     mockBlocks,
     playbookBlocks,
   }

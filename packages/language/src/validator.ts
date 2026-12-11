@@ -67,6 +67,12 @@ import { validateAgentSkillRefs, validateSkillBlocks } from './skill/validator'
 import { validateStreamFilterValue, validateStreamNodeQuery } from './stream/query'
 import { validateStreamBlocks } from './stream/validator'
 import { isValidStreamVersionId } from './stream/version-id'
+import {
+  channelMatchesDeclared,
+  swarmBlockMap,
+  validateSwarmBlocks,
+  validateSwarmNodes,
+} from './swarm/validator'
 import { validateCaptureLocations, validateTsCaptureRefs } from './ts-captures-validator'
 import { validateViewBlocks } from './view/validator'
 import { validateSwitchFlow } from './workflow/switch-flow'
@@ -212,6 +218,7 @@ const NODE_TYPE_REQUIRED_FIELDS: Record<string, string[]> = {
   email: ['from', 'to', 'subject'],
   parallel: ['operation', 'objective'],
   artifact: [],
+  swarm: ['swarm', 'channel', 'text'],
 }
 
 /** Upstream APIs define response shape; user `schema:` is not allowed. */
@@ -1624,6 +1631,13 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
   const goalNameLookup = nameLookup(new Set((ast.goals ?? []).map((g) => g.name)), workspace?.goals)
 
+  const swarmNameLookup = nameLookup(
+    new Set((ast.swarms ?? []).map((s) => s.name)),
+    workspace?.swarms,
+  )
+
+  const swarmsByName = swarmBlockMap(ast, workspace)
+
   for (const t of ast.triggers) {
     out.push(...validateResourceName(t.name, t.range, 'Trigger'))
 
@@ -1658,7 +1672,21 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
       }
     }
 
-    if (t.resourceType === 'stream' && t.targetKind !== 'goal' && t.workflowName) {
+    if (t.swarmAction !== undefined && t.targetKind !== 'swarm') {
+      out.push(
+        diag(
+          `Trigger "${t.name}" "as:" is only valid when targeting a swarm (-> swarm <name>.<channel>)`,
+          t.swarmActionRange ?? t.range,
+        ),
+      )
+    }
+
+    if (
+      t.resourceType === 'stream' &&
+      t.targetKind !== 'goal' &&
+      t.targetKind !== 'swarm' &&
+      t.workflowName
+    ) {
       const source =
         (ast.streams ?? []).find((stream) => stream.name === t.resourceName) ??
         workspace?.streamBlocks?.get(t.resourceName)
@@ -1681,6 +1709,43 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             t.goalNameRange ?? t.range,
           ),
         )
+      }
+    } else if (t.targetKind === 'swarm') {
+      if (!t.swarmName || !swarmNameLookup.has(t.swarmName)) {
+        out.push(
+          diag(
+            `Trigger references swarm "${t.swarmName ?? ''}" which is not defined`,
+            t.swarmNameRange ?? t.range,
+          ),
+        )
+      } else if (!t.swarmChannel?.trim()) {
+        out.push(
+          diag(
+            `Trigger "${t.name}" targeting swarm "${t.swarmName}" requires a channel (e.g. swarm ${t.swarmName}.intake)`,
+            t.swarmChannelRange ?? t.range,
+          ),
+        )
+      } else if (t.swarmChannel.trim().endsWith('/')) {
+        out.push(
+          diag(
+            `Trigger "${t.name}" channel "${t.swarmChannel}" cannot end with "/"`,
+            t.swarmChannelRange ?? t.range,
+          ),
+        )
+      } else {
+        const targetSwarm = swarmsByName.get(t.swarmName)
+
+        if (
+          targetSwarm?.channels?.length &&
+          !channelMatchesDeclared(targetSwarm.channels, t.swarmChannel)
+        ) {
+          out.push(
+            diag(
+              `Trigger "${t.name}" targets undeclared channel "${t.swarmChannel}" on swarm "${targetSwarm.name}" (declared channels: ${targetSwarm.channels.join(', ')})`,
+              t.swarmChannelRange ?? t.range,
+            ),
+          )
+        }
       }
     } else if (t.targetKind === 'workflow') {
       if (!workflowNameLookup.has(t.workflowName)) {
@@ -1738,6 +1803,8 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   out.push(...validateAgentNodes(ast, { workspace }))
   out.push(...validateDecisions(ast, workspace))
   out.push(...validateGoalBlocks(ast, { workspace }))
+  out.push(...validateSwarmBlocks(ast, { workspace }))
+  out.push(...validateSwarmNodes(ast, { workspace }))
 
   const roleNamesSeen = new Set<string>()
 
@@ -1773,6 +1840,10 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
       if (grant.goal && !goalNameLookup.has(grant.goal)) {
         out.push(diag(`Policy references unknown goal "${grant.goal}"`, grant.agentRange))
+      }
+
+      if (grant.swarm && !swarmNameLookup.has(grant.swarm)) {
+        out.push(diag(`Policy references unknown swarm "${grant.swarm}"`, grant.agentRange))
       }
     }
   }

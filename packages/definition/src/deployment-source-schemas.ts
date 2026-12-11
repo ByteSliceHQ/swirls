@@ -50,6 +50,7 @@ export const deploymentSourceResourceKindSchema = z.enum([
   'connector',
   'action',
   'goal',
+  'swarm',
   /** Bespoke OpenUI-backed interfaces (`app`, RFC 0022). Also present on
    * historical manifests from the short-lived RFC 0015 generative app. */
   'app',

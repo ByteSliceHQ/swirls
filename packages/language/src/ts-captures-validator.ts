@@ -700,6 +700,10 @@ export function validateCaptureLocations(ast: SwirlsFile): Diagnostic[] {
     }
   }
 
+  for (const swarm of ast.swarms ?? []) {
+    reject(swarm.instructions, `swarm "${swarm.name}" instructions`)
+  }
+
   for (const mock of ast.mocks ?? []) {
     reject(mock.handler, `mock "${mock.name}" handler`)
   }

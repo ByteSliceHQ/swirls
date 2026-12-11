@@ -16,6 +16,7 @@ import type {
   DiskDecl,
   FormDecl,
   GoalDecl,
+  SwarmDecl,
   McpDecl,
   MockDecl,
   NodeDecl,
@@ -110,6 +111,7 @@ type SwirlsDeclaration =
   | { type: 'connector'; decl: ConnectorDecl }
   | { type: 'action'; decl: ActionDecl }
   | { type: 'goal'; decl: GoalDecl }
+  | { type: 'swarm'; decl: SwarmDecl }
   | { type: 'mock'; decl: MockDecl }
   | { type: 'playbook'; decl: PlaybookDecl }
   | { type: 'role'; decl: RoleDecl }
@@ -397,6 +399,16 @@ export function getDeclarationAtPosition(
 
     if (goal) {
       return { type: 'goal', decl: goal }
+    }
+  }
+
+  const swarmMatch = trimmed.match(/^\s*swarm\s+([a-zA-Z0-9_]+)/)
+
+  if (swarmMatch && (word === 'swarm' || word === swarmMatch[1])) {
+    const swarm = ast.swarms?.find((s) => s.name === swarmMatch[1])
+
+    if (swarm) {
+      return { type: 'swarm', decl: swarm }
     }
   }
 

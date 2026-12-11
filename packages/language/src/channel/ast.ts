@@ -26,6 +26,12 @@ export interface ChannelDecl {
   platformRange?: SourceRange
   agent?: string
   agentRange?: SourceRange
+  /** Target swarm block name (mutually exclusive with `agent`). */
+  swarm?: string
+  swarmRange?: SourceRange
+  /** Board channel on `swarm` (`channel: <board_channel>`). */
+  swarmChannel?: string
+  swarmChannelRange?: SourceRange
   /** Workflows published as individual tools, only on MCP channels. */
   workflows?: string[]
   workflowsRange?: SourceRange

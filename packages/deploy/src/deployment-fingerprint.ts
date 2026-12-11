@@ -10,13 +10,17 @@ import { canonicalizeForStableJson } from './canonical-json'
  * project produce the same hash even when `buildDeploymentDefinitionPayload` assigns
  * new ids.
  */
-export function computeDeploymentDefinitionFingerprint(def: DeploymentDefinition): string {
+type FingerprintableDefinition = Omit<DeploymentDefinition, 'swarms'> & {
+  swarms?: DeploymentDefinition['swarms']
+}
+
+export function computeDeploymentDefinitionFingerprint(def: FingerprintableDefinition): string {
   const normalized = normalizeDeploymentDefinition(def)
   const json = JSON.stringify(canonicalizeForStableJson(normalized))
   return createHash('sha256').update(json, 'utf8').digest('hex')
 }
 
-function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
+function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown {
   const schemas = [...(def.schemas ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((s) => ({
@@ -62,6 +66,7 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
   const scheduleById = new Map((def.schedules ?? []).map((s) => [s.id, s.name]))
   const workflowById = new Map((def.workflows ?? []).map((g) => [g.id, g.name]))
   const goalById = new Map((def.goals ?? []).map((g) => [g.id, g.name]))
+  const swarmById = new Map((def.swarms ?? []).map((s) => [s.id, s.name]))
 
   const workflows = [...(def.workflows ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -131,6 +136,7 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
     .map((t) => {
       const workflowName = t.workflowId ? workflowById.get(t.workflowId) : undefined
       const goalName = t.goalId ? goalById.get(t.goalId) : undefined
+      const swarmName = t.swarmId ? (swarmById.get(t.swarmId) ?? t.swarmName) : undefined
       let resourceName: string | undefined
 
       switch (t.resourceType) {
@@ -156,7 +162,13 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
         resourceName: resourceName ?? t.resourceId,
         ...(t.goalId !== undefined
           ? { goalName: goalName ?? t.goalId }
-          : { workflowName: workflowName ?? t.workflowId }),
+          : t.swarmId !== undefined
+            ? {
+                swarmName: swarmName ?? t.swarmId,
+                swarmChannel: t.swarmChannel,
+                swarmAction: t.swarmAction ?? 'message',
+              }
+            : { workflowName: workflowName ?? t.workflowId }),
         enabled: t.enabled,
         ...(t.filter !== undefined ? { filter: t.filter } : {}),
       }
@@ -375,6 +387,8 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
       description: c.description,
       platform: c.platform,
       agent: c.agent,
+      ...(c.swarm !== undefined ? { swarm: c.swarm } : {}),
+      ...(c.swarmChannel !== undefined ? { swarmChannel: c.swarmChannel } : {}),
       workflows: c.workflows ? [...c.workflows].sort() : undefined,
       enabled: c.enabled,
       connectionRef: c.connectionRef,
@@ -523,6 +537,39 @@ function normalizeDeploymentDefinition(def: DeploymentDefinition): unknown {
 
   if (goals.length > 0) {
     out.goals = goals
+  }
+
+  const swarms = [...(def.swarms ?? [])]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((s) => ({
+      name: s.name,
+      label: s.label,
+      description: s.description,
+      objective: s.objective,
+      goalNames: [...s.goalNames].sort(),
+      instructionsCode: s.instructionsCode,
+      instructionsKind: s.instructionsKind,
+      channels: [...s.channels].sort(),
+      tasks: s.tasks,
+      pollIntervalMs: s.pollIntervalMs,
+      enabled: s.enabled,
+      budget: s.budget,
+      members: [...s.members]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((m) => ({
+          name: m.name,
+          agentName: m.agentName,
+          profileName: m.profileName,
+          description: m.description,
+          channels: [...m.channels].sort(),
+          restMs: m.restMs,
+          retries: m.retries,
+          tasks: m.tasks,
+        })),
+    }))
+
+  if (swarms.length > 0) {
+    out.swarms = swarms
   }
 
   return computerHarnesses.length > 0 ? { ...out, computerHarnesses } : out

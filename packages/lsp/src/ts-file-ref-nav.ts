@@ -92,6 +92,22 @@ export function getTsFileRefDefinition(
     }
   }
 
+  for (const swarm of result.ast.swarms ?? []) {
+    const cv = swarm.instructions
+
+    if (cv?.kind === 'ts_file_ref' && positionInRange(line, character, cv.range)) {
+      const abs = resolveTsRefFullPath(parentPath, cv.path.trim())
+      const href = pathToFileURL(abs).href
+      return {
+        uri: href,
+        range: {
+          start: { line: 0, character: 0 },
+          end: { line: 0, character: 0 },
+        },
+      }
+    }
+  }
+
   return null
 }
 
@@ -146,6 +162,19 @@ export function getTsFileRefDocumentLinks(document: TextDocument, uri: string): 
           target: pathToFileURL(abs).href,
         })
       }
+    }
+  }
+
+  for (const swarm of result.ast.swarms ?? []) {
+    const cv = swarm.instructions
+
+    if (cv?.kind === 'ts_file_ref') {
+      const abs = resolveTsRefFullPath(parentPath, cv.path.trim())
+
+      links.push({
+        range: sourceRangeToLspRange(cv.range),
+        target: pathToFileURL(abs).href,
+      })
     }
   }
 

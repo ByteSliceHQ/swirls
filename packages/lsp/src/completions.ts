@@ -133,6 +133,11 @@ const TOP_LEVEL_KEYWORDS: CompletionItem[] = [
     detail: 'Define a verifiable operational goal contract',
   },
   {
+    label: 'swarm',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Define a persistent peer-to-peer agent team on a managed message board',
+  },
+  {
     label: 'trigger',
     kind: CompletionItemKind.Keyword,
     detail: 'Define a trigger',
@@ -306,6 +311,11 @@ const NODE_TYPES: CompletionItem[] = [
     label: 'agent',
     kind: CompletionItemKind.Constant,
     detail: 'LLM agent node: bind to top-level agent block, optional tools + roles',
+  },
+  {
+    label: 'swarm',
+    kind: CompletionItemKind.Constant,
+    detail: 'Swarm board node: post a message or create a task on a swarm channel',
   },
 ]
 
@@ -1313,6 +1323,7 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
   agent: ['agent', 'prompt', 'profile', 'role', 'tools', 'system', 'model'],
   decision: ['decision', 'state', 'model'],
   artifact: ['artifact', 'data', 'meta', 'items', 'validate', 'onViolation'],
+  swarm: ['swarm', 'channel', 'action', 'for', 'text'],
 }
 
 function getNodePropertiesForType(nodeType: string): CompletionItem[] {
@@ -1347,6 +1358,8 @@ type BlockContextType =
   | 'operation'
   | 'skill'
   | 'agent'
+  | 'swarm'
+  | 'swarm_member'
   | 'decision'
   | 'agent_role'
   | 'mcp'
@@ -1385,6 +1398,8 @@ const BLOCK_PATTERNS: { type: BlockContextType; regex: RegExp }[] = [
   },
   { type: 'decision', regex: /\bdecision\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'agent', regex: /\bagent\s+[a-zA-Z0-9_]+\s*\{/g },
+  { type: 'swarm_member', regex: /\bmember\s+(?:[a-zA-Z0-9_]+|"[^"]+")\s*\{/g },
+  { type: 'swarm', regex: /\bswarm\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'mcp', regex: /\bmcp\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'channel', regex: /\bchannel\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'connector', regex: /\bconnector\s+[a-zA-Z0-9_]+\s*\{/g },
@@ -1571,6 +1586,24 @@ export function getCompletions(
         return agentBodyCompletions(text, offset)
       case 'agent_role':
         return AGENT_ROLE_BODY_PROPERTIES
+      case 'swarm':
+        return [
+          'label',
+          'description',
+          'objective',
+          'goals',
+          'instructions',
+          'channels',
+          'tasks',
+          'poll',
+          'enabled',
+          'budget',
+          'member',
+        ].map((label) => ({ label, kind: CompletionItemKind.Property }))
+      case 'swarm_member':
+        return ['agent', 'profile', 'description', 'channels', 'rest', 'retries', 'tasks'].map(
+          (label) => ({ label, kind: CompletionItemKind.Property }),
+        )
       case 'mcp':
         return MCP_BLOCK_PROPERTIES
       case 'channel':
@@ -1579,6 +1612,8 @@ export function getCompletions(
           'description',
           'platform',
           'agent',
+          'swarm',
+          'channel',
           'workflows',
           'connector',
           'connection',
@@ -1609,7 +1644,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|mcp|connector|network)\s+[a-zA-Z0-9_]*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network)\s+[a-zA-Z0-9_]*$/.test(
       trimmed,
     )
   ) {
@@ -1617,7 +1652,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|mcp|connector|network)\s*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network)\s*$/.test(
       trimmed,
     )
   ) {
@@ -1828,6 +1863,24 @@ export function getCompletions(
         return agentBodyCompletions(text, offset)
       case 'agent_role':
         return AGENT_ROLE_BODY_PROPERTIES
+      case 'swarm':
+        return [
+          'label',
+          'description',
+          'objective',
+          'goals',
+          'instructions',
+          'channels',
+          'tasks',
+          'poll',
+          'enabled',
+          'budget',
+          'member',
+        ].map((label) => ({ label, kind: CompletionItemKind.Property }))
+      case 'swarm_member':
+        return ['agent', 'profile', 'description', 'channels', 'rest', 'retries', 'tasks'].map(
+          (label) => ({ label, kind: CompletionItemKind.Property }),
+        )
       case 'mcp':
         return MCP_BLOCK_PROPERTIES
       case 'connector':
