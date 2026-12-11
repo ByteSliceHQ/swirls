@@ -204,7 +204,13 @@ function tryStandaloneResourceDefinition(
       }
 
       const target = ast.workflows.find((x) => x.name === name)
-      return resolveNamed(target, idx?.workflows.get(name), uri, ctx)
+
+      if (target || idx?.workflows.has(name)) {
+        return resolveNamed(target, idx?.workflows.get(name), uri, ctx)
+      }
+
+      const goalTarget = (ast.goals ?? []).find((x) => x.name === name)
+      return resolveNamed(goalTarget, idx?.goals?.get(name), uri, ctx)
     }
 
     return null
@@ -313,6 +319,11 @@ function tryStandaloneResourceDefinition(
     if (ch.agent && ch.agentRange && inRange(ch.agentRange)) {
       const target = (ast.agent ?? []).find((x) => x.name === ch.agent)
       return resolveNamed(target, idx?.agent.get(ch.agent), uri, ctx)
+    }
+
+    if (ch.swarm && ch.swarmRange && inRange(ch.swarmRange)) {
+      const target = (ast.swarms ?? []).find((x) => x.name === ch.swarm)
+      return resolveNamed(target, idx?.swarms?.get(ch.swarm), uri, ctx)
     }
 
     if (ch.connection && ch.connectionRange && inRange(ch.connectionRange)) {
@@ -469,6 +480,11 @@ function tryStandaloneResourceDefinition(
       if (grant.goal && inRange(grant.agentRange)) {
         const target = (ast.goals ?? []).find((x) => x.name === grant.goal)
         return resolveNamed(target, idx?.goals?.get(grant.goal), uri, ctx)
+      }
+
+      if (grant.swarm && inRange(grant.agentRange)) {
+        const target = (ast.swarms ?? []).find((x) => x.name === grant.swarm)
+        return resolveNamed(target, idx?.swarms?.get(grant.swarm), uri, ctx)
       }
 
       if (grant.agent && grant.agent !== '*' && inRange(grant.agentRange)) {
@@ -723,6 +739,26 @@ function tryStandaloneResourceDefinition(
       return resolveNamed(target, idx?.agent.get(agentField.value), uri, ctx)
     }
 
+    const swarmField = n.configFields.swarm
+
+    if (n.type === 'swarm' && swarmField?.kind === 'string' && inRange(swarmField.range)) {
+      const target = (ast.swarms ?? []).find((x) => x.name === swarmField.value)
+      return resolveNamed(target, idx?.swarms?.get(swarmField.value), uri, ctx)
+    }
+
+    const forField = n.configFields.for
+
+    if (
+      n.type === 'swarm' &&
+      forField?.kind === 'string' &&
+      inRange(forField.range) &&
+      swarmField?.kind === 'string'
+    ) {
+      const swarmDecl = (ast.swarms ?? []).find((x) => x.name === swarmField.value)
+      const member = swarmDecl?.members.find((m) => m.name === forField.value)
+      return member ? location(uri, member.range) : null
+    }
+
     // Profiles are nested under agent; no workspace index map — local-only.
     const profileField = n.configFields.profile
 
@@ -895,10 +931,41 @@ function tryStandaloneResourceDefinition(
     }
   }
 
+  for (const swarm of ast.swarms ?? []) {
+    const goalLoc = tryNamedList(
+      swarm.goals,
+      swarm.goalsRanges,
+      (name) => (ast.goals ?? []).find((x) => x.name === name),
+      (name) => idx?.goals?.get(name),
+    )
+
+    if (goalLoc) {
+      return goalLoc
+    }
+
+    for (const member of swarm.members) {
+      if (member.agent && member.agentRange && inRange(member.agentRange)) {
+        const target = (ast.agent ?? []).find((x) => x.name === member.agent)
+        return resolveNamed(target, idx?.agent.get(member.agent), uri, ctx)
+      }
+
+      if (member.profile && member.profileRange && inRange(member.profileRange)) {
+        const agentDecl = (ast.agent ?? []).find((x) => x.name === member.agent)
+        const profile = agentDecl?.profiles.find((p) => p.name === member.profile)
+        return profile ? location(uri, profile.range) : null
+      }
+    }
+  }
+
   for (const trig of ast.triggers ?? []) {
     if (trig.goalName && trig.goalNameRange && inRange(trig.goalNameRange)) {
       const target = (ast.goals ?? []).find((x) => x.name === trig.goalName)
       return resolveNamed(target, idx?.goals?.get(trig.goalName), uri, ctx)
+    }
+
+    if (trig.swarmName && trig.swarmNameRange && inRange(trig.swarmNameRange)) {
+      const target = (ast.swarms ?? []).find((x) => x.name === trig.swarmName)
+      return resolveNamed(target, idx?.swarms?.get(trig.swarmName), uri, ctx)
     }
   }
 

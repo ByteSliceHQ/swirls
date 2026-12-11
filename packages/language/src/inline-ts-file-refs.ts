@@ -154,6 +154,14 @@ export function inlineTsFileRefs(ast: SwirlsFile, opts: InlineTsFileRefsOptions)
     }
   }
 
+  for (const swarm of ast.swarms ?? []) {
+    const inlined = inlineSingle(swarm.instructions)
+
+    if (inlined) {
+      swarm.instructions = inlined
+    }
+  }
+
   for (const mock of ast.mocks ?? []) {
     const inlined = inlineSingle(mock.handler)
 

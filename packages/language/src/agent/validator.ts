@@ -15,6 +15,7 @@ import type {
 } from '../ast'
 import type { ComputerDecl } from '../computer/ast'
 import type { DiskDecl } from '../disk/ast'
+import type { GoalDecl } from '../goal/ast'
 import { resolveNamedSchemasFromDecls } from '../schema'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import type {
@@ -401,6 +402,44 @@ function validateToolWorkflowShape(
   return out
 }
 
+function validateToolGoalShape(
+  goalName: string,
+  g: GoalDecl,
+  at: SourceRange,
+  resolveSchemaRef: (name: string) => JsonSchemaLiteral | undefined,
+): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const hasDesc = Boolean(g.description?.trim() || g.objective?.trim())
+
+  if (!hasDesc) {
+    out.push(
+      diag(
+        `Goal "${goalName}" is used as an agent tool but neither description nor objective is set`,
+        at,
+      ),
+    )
+  }
+
+  if (g.inputSchema || g.inputSchemaRef) {
+    const effective = g.inputSchema
+      ? g.inputSchema
+      : g.inputSchemaRef
+        ? resolveSchemaRef(g.inputSchemaRef)
+        : undefined
+
+    if (effective !== undefined && toolInputSchemaPropsInvalid(effective)) {
+      out.push(
+        diag(
+          `Agent tool goal "${goalName}" input schema must declare a non-empty properties object. Add at least one input property so the agent can call the tool.`,
+          g.range ?? at,
+        ),
+      )
+    }
+  }
+
+  return out
+}
+
 function validateAgentSuggestions(
   suggestions: AgentSuggestionDecl[] | undefined,
   agentName: string,
@@ -487,6 +526,16 @@ export function validateAgentBlocks(
     }
 
     return options?.workspace?.workflowBlocks.get(name) ?? null
+  }
+
+  function goalByName(name: string): GoalDecl | null {
+    const local = ast.goals?.find((g) => g.name === name)
+
+    if (local) {
+      return local
+    }
+
+    return options?.workspace?.goalBlocks?.get(name) ?? null
   }
 
   // Resolve named schema blocks for inputSchemaRef validation. Local file
@@ -642,11 +691,12 @@ export function validateAgentBlocks(
       const toolName = agentTools[ti]!
       const listRange = a.toolsRanges?.[ti] ?? a.range
       const tg = workflowByName(toolName)
+      const goal = goalByName(toolName)
 
-      if (!tg) {
+      if (tg && goal) {
         out.push(
           diag(
-            `Agent "${a.name}" tool workflow "${toolName}" is not defined in the workspace`,
+            `Agent "${a.name}" tool "${toolName}" matches both a workflow and a goal; use distinct names`,
             listRange,
           ),
         )
@@ -654,7 +704,22 @@ export function validateAgentBlocks(
         continue
       }
 
-      out.push(...validateToolWorkflowShape(toolName, tg, listRange, resolveSchemaRef))
+      if (tg) {
+        out.push(...validateToolWorkflowShape(toolName, tg, listRange, resolveSchemaRef))
+        continue
+      }
+
+      if (goal) {
+        out.push(...validateToolGoalShape(toolName, goal, listRange, resolveSchemaRef))
+        continue
+      }
+
+      out.push(
+        diag(
+          `Agent "${a.name}" tool "${toolName}" is not defined as a workflow or goal in the workspace`,
+          listRange,
+        ),
+      )
     }
 
     for (const profile of a.profiles ?? []) {
@@ -676,11 +741,12 @@ export function validateAgentBlocks(
         }
 
         const tg = workflowByName(toolName)
+        const goal = goalByName(toolName)
 
-        if (!tg) {
+        if (tg && goal) {
           out.push(
             diag(
-              `Profile "${profile.name}" (agent "${a.name}") tool workflow "${toolName}" is not defined`,
+              `Profile "${profile.name}" (agent "${a.name}") tool "${toolName}" matches both a workflow and a goal; use distinct names`,
               listRange,
             ),
           )
@@ -688,7 +754,22 @@ export function validateAgentBlocks(
           continue
         }
 
-        out.push(...validateToolWorkflowShape(toolName, tg, listRange, resolveSchemaRef))
+        if (tg) {
+          out.push(...validateToolWorkflowShape(toolName, tg, listRange, resolveSchemaRef))
+          continue
+        }
+
+        if (goal) {
+          out.push(...validateToolGoalShape(toolName, goal, listRange, resolveSchemaRef))
+          continue
+        }
+
+        out.push(
+          diag(
+            `Profile "${profile.name}" (agent "${a.name}") tool "${toolName}" is not defined as a workflow or goal`,
+            listRange,
+          ),
+        )
       }
     }
 

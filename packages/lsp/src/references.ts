@@ -274,6 +274,14 @@ export function getReferences(
       pushNamedRanges(locations, uri, app.agents, app.agentsRanges, agentDecl.name)
     }
 
+    for (const swarm of ast.swarms ?? []) {
+      for (const member of swarm.members) {
+        if (member.agent === agentDecl.name) {
+          pushRange(locations, uri, member.agentRange)
+        }
+      }
+    }
+
     return locations
   }
 
@@ -456,6 +464,16 @@ export function getReferences(
       if (ag.achieves === goalDecl.name) {
         pushRange(locations, uri, ag.achievesRange)
       }
+
+      pushNamedRanges(locations, uri, ag.tools, ag.toolsRanges, goalDecl.name)
+
+      for (const prof of ag.profiles) {
+        pushNamedRanges(locations, uri, prof.tools, prof.toolsRanges, goalDecl.name)
+      }
+    }
+
+    for (const swarm of ast.swarms ?? []) {
+      pushNamedRanges(locations, uri, swarm.goals, swarm.goalsRanges, goalDecl.name)
     }
 
     for (const trig of ast.triggers ?? []) {
@@ -479,6 +497,48 @@ export function getReferences(
         if (caseDecl.goal === goalDecl.name) {
           pushRange(locations, uri, caseDecl.goalRange)
         }
+      }
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'swarm') {
+    const swarmDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, swarmDecl.range)
+    }
+
+    for (const trig of ast.triggers ?? []) {
+      if (trig.swarmName === swarmDecl.name) {
+        pushRange(locations, uri, trig.swarmNameRange ?? trig.range)
+      }
+    }
+
+    for (const ch of ast.channels ?? []) {
+      if (ch.swarm === swarmDecl.name) {
+        pushRange(locations, uri, ch.swarmRange)
+      }
+    }
+
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.swarm === swarmDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
+    for (const node of allGraphNodes(ast)) {
+      const swarmField = node.configFields.swarm
+
+      if (
+        node.type === 'swarm' &&
+        swarmField?.kind === 'string' &&
+        swarmField.value === swarmDecl.name
+      ) {
+        pushRange(locations, uri, swarmField.range)
       }
     }
 

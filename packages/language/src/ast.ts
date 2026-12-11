@@ -23,6 +23,7 @@ import type { QueryDecl } from './query/ast'
 import type { PolicyDecl, RoleDecl } from './rbac/ast'
 import type { SkillDecl } from './skill/ast'
 import type { StreamDecl, StreamRetentionDecl, StreamVersionDecl } from './stream/ast'
+import type { SwarmDecl } from './swarm/ast'
 import type { ViewComputedColumnDecl, ViewDecl, ViewStreamRef } from './view/ast'
 
 export type {
@@ -68,6 +69,16 @@ export type { ClaimCondition, PolicyDecl, PolicyGrant, RoleDecl } from './rbac/a
 export type { SkillDecl } from './skill/ast'
 
 export type { StreamDecl, StreamRetentionDecl, StreamVersionDecl }
+export type {
+  SwarmAccessLevel,
+  SwarmBudgetCadence,
+  SwarmBudgetDecl,
+  SwarmDecl,
+  SwarmInstructionsKind,
+  SwarmMemberDecl,
+  SwarmNodeAction,
+  SwarmTriggerAction,
+} from './swarm/ast'
 export type { ViewComputedColumnDecl, ViewDecl, ViewStreamRef }
 
 export interface SourcePosition {
@@ -410,12 +421,21 @@ export interface TriggerDecl {
   /** Explicit or resolved goal target (`form: req -> goal generate_quote` or bare goal name). */
   goalName?: string
   goalNameRange?: SourceRange
-  /** Explicitly written target kind when author wrote `-> goal <name>` or `-> workflow <name>`. */
-  targetKind?: 'workflow' | 'goal'
+  /** Swarm target (`stream: overdue -> swarm collections_team.overdue`). */
+  swarmName?: string
+  swarmNameRange?: SourceRange
+  swarmChannel?: string
+  swarmChannelRange?: SourceRange
+  /** Optional swarm ingress action (`as: message | task`, default `'message'`). */
+  swarmAction?: 'message' | 'task'
+  swarmActionRange?: SourceRange
+  /** Explicitly written target kind when author wrote `-> goal`, `-> workflow`, or `-> swarm`. */
+  targetKind?: 'workflow' | 'goal' | 'swarm'
   /** Resolved UUIDs for deploy payloads; not produced by the parser. */
   resourceId?: string
   workflowId?: string
   goalId?: string
+  swarmId?: string
   /** Doc comment (block-comment style) immediately above this declaration; shown on hover. */
   docComment?: string
   enabled?: boolean
@@ -509,6 +529,8 @@ export interface SwirlsFile {
   policies: PolicyDecl[]
   /** Operational goal contracts (`goal name { … }`). */
   goals?: GoalDecl[]
+  /** Persistent peer-to-peer agent teams on managed message boards (`swarm name { … }`). */
+  swarms?: SwarmDecl[]
   /** Bespoke OpenUI-backed interfaces (`app name { shell, nav, page … }`). */
   apps: AppDecl[]
   /** Side-effect stubs for playbook runs (`mock name { … }`). */

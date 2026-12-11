@@ -5,6 +5,7 @@
  */
 
 import type { FileRetention } from '@swirls/definition/file-values'
+import type { SwarmAccessLevel } from '@swirls/definition/swarm'
 
 import type { SourceRange } from '../ast'
 
@@ -64,9 +65,38 @@ interface PolicyGrantBase {
 
 export type PolicyGrant = PolicyGrantBase &
   (
-    | { agent: string; workflow?: never; goal?: never }
-    | { workflow: string; agent?: never; goal?: never }
-    | { goal: string; agent?: never; workflow?: never }
+    | {
+        agent: string
+        workflow?: never
+        goal?: never
+        swarm?: never
+        access?: never
+        accessRange?: never
+      }
+    | {
+        workflow: string
+        agent?: never
+        goal?: never
+        swarm?: never
+        access?: never
+        accessRange?: never
+      }
+    | {
+        goal: string
+        agent?: never
+        workflow?: never
+        swarm?: never
+        access?: never
+        accessRange?: never
+      }
+    | {
+        swarm: string
+        access?: SwarmAccessLevel
+        accessRange?: SourceRange
+        agent?: never
+        workflow?: never
+        goal?: never
+      }
   )
 
 /** File retention settings inside `policy { files { … } }`. */

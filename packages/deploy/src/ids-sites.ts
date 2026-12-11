@@ -9,6 +9,7 @@
  * | A workflow's edge            | `workflow:<workflow>/edge:<source>-><target>`     |
  * | A synthetic subgraph workflow| `workflow:<synthesized name>` (nodes, edges above)|
  * | A database's connection      | `database:<database>/connection:<connection>`     |
+ * | A swarm's member             | `swarm:<swarm>/member:<member>`                   |
  *
  * A site that would repeat within one call gets `#2`, `#3`, … in call order.
  */
@@ -52,6 +53,10 @@ export function edgeSite(workflow: string, source: string, target: string): stri
 
 export function connectionSite(database: string, connection: string): string {
   return `database:${database}/connection:${connection}`
+}
+
+export function swarmMemberSite(swarm: string, member: string): string {
+  return `swarm:${swarm}/member:${member}`
 }
 
 /** The mount a declaration was marked with while merging, or `''`. */

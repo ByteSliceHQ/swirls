@@ -53,6 +53,7 @@ import {
 } from './schema/schema-block'
 import { parseSkillBlock } from './skill/parser'
 import { parseStreamBlock } from './stream/parser'
+import { parseChannelRefToken, parseSwarmBlock } from './swarm/parser'
 import { parseTsCaptures } from './ts-captures'
 import { parseViewBlock } from './view/parser'
 
@@ -145,6 +146,7 @@ const TOP_LEVEL_DECL_KEYWORDS = [
   'role',
   'policy',
   'goal',
+  'swarm',
   'mock',
   'playbook',
   'query',
@@ -356,6 +358,7 @@ class Parser {
       roles: [],
       policies: [],
       goals: [],
+      swarms: [],
       apps: [],
       mocks: [],
       playbooks: [],
@@ -755,6 +758,18 @@ class Parser {
 
           if (decl) {
             ast.goals!.push(decl)
+          }
+
+          continue
+        }
+
+        if (kw === 'swarm') {
+          const dc = this.lastBlockComment
+          this.lastBlockComment = undefined
+          const decl = parseSwarmBlock(this.delegate(), dc)
+
+          if (decl) {
+            ast.swarms!.push(decl)
           }
 
           continue
@@ -2751,6 +2766,27 @@ class Parser {
         continue
       }
 
+      if (typeVal === 'swarm' && key === 'channel') {
+        const parsed = parseChannelRefToken(this.delegate())
+
+        if (parsed) {
+          this.storeConfigField(configFields, key, {
+            kind: 'string',
+            value: parsed.value,
+            range: parsed.range,
+          })
+        } else {
+          const valueToken = this.peek()
+          const value = valueToken ? this.parseConfigValue(valueToken) : undefined
+
+          if (value) {
+            this.storeConfigField(configFields, key, value)
+          }
+        }
+
+        continue
+      }
+
       const valueToken = this.peek()
       const value = valueToken ? this.parseConfigValue(valueToken) : undefined
 
@@ -3037,6 +3073,27 @@ class Parser {
               ...obj,
               enabled: obj.enabled !== undefined ? obj.enabled : true,
             }
+          }
+        }
+
+        continue
+      }
+
+      if (typeVal === 'swarm' && key === 'channel') {
+        const parsed = parseChannelRefToken(this.delegate())
+
+        if (parsed) {
+          this.storeConfigField(configFields, key, {
+            kind: 'string',
+            value: parsed.value,
+            range: parsed.range,
+          })
+        } else {
+          const valueToken = this.peek()
+          const value = valueToken ? this.parseConfigValue(valueToken) : undefined
+
+          if (value) {
+            this.storeConfigField(configFields, key, value)
           }
         }
 
@@ -3386,7 +3443,13 @@ class Parser {
     let workflowNameRange: SourceRange | undefined
     let goalName: string | undefined
     let goalNameRange: SourceRange | undefined
-    let targetKind: 'workflow' | 'goal' | undefined
+    let swarmName: string | undefined
+    let swarmNameRange: SourceRange | undefined
+    let swarmChannel: string | undefined
+    let swarmChannelRange: SourceRange | undefined
+    let swarmAction: 'message' | 'task' | undefined
+    let swarmActionRange: SourceRange | undefined
+    let targetKind: 'workflow' | 'goal' | 'swarm' | undefined
     let enabled: boolean | undefined
     let filter: ConfigValue | undefined
     let bindingSeen = false
@@ -3408,7 +3471,7 @@ class Parser {
 
       if (key === null || colon?.kind !== 'colon') {
         this.error(
-          'Expected a trigger binding such as form:<name> -> <workflow>, or enabled: or filter:',
+          'Expected a trigger binding such as form:<name> -> <workflow>, or enabled:, filter:, or as:',
           t,
         )
 
@@ -3441,6 +3504,10 @@ class Parser {
           workflowNameRange = binding.workflowNameRange
           goalName = binding.goalName
           goalNameRange = binding.goalNameRange
+          swarmName = binding.swarmName
+          swarmNameRange = binding.swarmNameRange
+          swarmChannel = binding.swarmChannel
+          swarmChannelRange = binding.swarmChannelRange
           targetKind = binding.targetKind
         }
 
@@ -3455,6 +3522,30 @@ class Parser {
           enabled = v
         } else {
           this.error('Trigger enabled must be true or false', valueTok)
+        }
+
+        continue
+      }
+
+      if (key === 'as') {
+        const valueTok = this.peek()
+
+        if (
+          valueTok &&
+          (valueTok.kind === 'identifier' ||
+            valueTok.kind === 'keyword' ||
+            valueTok.kind === 'string') &&
+          (valueTok.value === 'message' || valueTok.value === 'task')
+        ) {
+          this.advance()
+          swarmAction = valueTok.value
+          swarmActionRange = { ...valueTok.range }
+        } else {
+          this.error('Trigger "as:" must be message or task', valueTok)
+
+          if (valueTok && valueTok.kind !== 'rbrace') {
+            this.parseValue()
+          }
         }
 
         continue
@@ -3478,7 +3569,7 @@ class Parser {
       }
 
       this.error(
-        `Unknown trigger property "${key}"; expected form:, webhook:, schedule: or stream: and a binding, enabled or filter`,
+        `Unknown trigger property "${key}"; expected form:, webhook:, schedule: or stream: and a binding, enabled, filter, or as`,
         t,
       )
 
@@ -3500,6 +3591,9 @@ class Parser {
       ...(workflowNameRange ? { workflowNameRange } : {}),
       goalName,
       goalNameRange,
+      ...(swarmName !== undefined ? { swarmName, swarmNameRange } : {}),
+      ...(swarmChannel !== undefined ? { swarmChannel, swarmChannelRange } : {}),
+      ...(swarmAction !== undefined ? { swarmAction, swarmActionRange } : {}),
       targetKind,
       docComment,
       enabled,
@@ -3509,7 +3603,7 @@ class Parser {
   }
 
   /**
-   * The rest of `<kind>: <name> -> [workflow|goal] <target>` after the colon.
+   * The rest of `<kind>: <name> -> [workflow|goal|swarm] <target>` after the colon.
    * Reports a malformed binding and consumes only the tokens that belong to
    * it, so the key after it still parses.
    */
@@ -3520,7 +3614,11 @@ class Parser {
     workflowNameRange?: SourceRange
     goalName?: string
     goalNameRange?: SourceRange
-    targetKind?: 'workflow' | 'goal'
+    swarmName?: string
+    swarmNameRange?: SourceRange
+    swarmChannel?: string
+    swarmChannelRange?: SourceRange
+    targetKind?: 'workflow' | 'goal' | 'swarm'
   } | null {
     const resTok = this.peek()
 
@@ -3538,6 +3636,52 @@ class Parser {
 
     const first = this.peek()
     const second = this.tokens[this.index + 1]
+
+    if (first?.kind === 'keyword' && first.value === 'swarm') {
+      this.advance()
+      const swarmNameTok = this.peek()
+
+      if (
+        !swarmNameTok ||
+        (swarmNameTok.kind !== 'identifier' && swarmNameTok.kind !== 'keyword')
+      ) {
+        this.error('Expected swarm name after "swarm"', swarmNameTok)
+        return null
+      }
+
+      this.advance()
+
+      if (!this.expect('dot')) {
+        this.error(
+          `Expected ".<channel>" after swarm "${String(swarmNameTok.value)}" (e.g. swarm ${String(swarmNameTok.value)}.intake)`,
+          this.peek(),
+        )
+
+        return null
+      }
+
+      const parsedChannel = parseChannelRefToken(this.delegate())
+
+      if (!parsedChannel || !parsedChannel.value.trim()) {
+        this.error(
+          `Expected channel name after "swarm ${String(swarmNameTok.value)}."`,
+          this.peek(),
+        )
+
+        return null
+      }
+
+      return {
+        resourceName: String(resTok.value),
+        resourceNameRange: { ...resTok.range },
+        workflowName: '',
+        swarmName: String(swarmNameTok.value),
+        swarmNameRange: { ...swarmNameTok.range },
+        swarmChannel: parsedChannel.value,
+        swarmChannelRange: parsedChannel.range,
+        targetKind: 'swarm',
+      }
+    }
 
     const qualified =
       first?.kind === 'keyword' &&
@@ -3579,7 +3723,7 @@ class Parser {
       }
     }
 
-    this.error('Expected a workflow or goal name after ->', first)
+    this.error('Expected a workflow, goal, or swarm target after ->', first)
     return null
   }
 }

@@ -87,6 +87,7 @@ export const nodeTypeMap = {
   while: 'while',
   agent: 'agent',
   artifact: 'artifact',
+  swarm: 'swarm',
 } as const
 
 export const nodeTypeSchema = z
@@ -717,6 +718,23 @@ export const artifactNodeConfigSchema = z.object({
   onViolation: artifactOnViolationSchema.optional(),
 })
 
+export const swarmNodeActionSchema = z.enum(['post', 'create_task'])
+export type SwarmNodeAction = z.infer<typeof swarmNodeActionSchema>
+
+export const swarmNodeConfigSchema = z.object({
+  type: z.literal(nodeTypeMap.swarm),
+  /** Name of a top-level `swarm` block in the deployment. */
+  swarm: z.string().min(1),
+  /** Target board channel on the swarm. */
+  channel: z.string().min(1),
+  /** Board action: post a message (default) or create a claimable task. */
+  action: swarmNodeActionSchema.default('post'),
+  /** Optional target member name (only valid when `action` is `'create_task'`). */
+  for: z.string().min(1).optional(),
+  /** Message/task body (literal string or `@ts` code recorded in `configValueKinds`). */
+  text: z.string(),
+})
+
 export const reviewOutcomeSchema = z.enum(['approve', 'revise', 'reject'])
 
 export const reviewActionSchema = z.object({
@@ -783,6 +801,7 @@ export const workflowNodeConfigSchema = z.intersection(
     switchNodeConfigSchema,
     waitNodeConfigSchema,
     artifactNodeConfigSchema,
+    swarmNodeConfigSchema,
   ]),
   z.object({
     failurePolicy: failurePolicySchema.optional(),
@@ -859,6 +878,7 @@ export type SwitchNodeConfig = z.infer<typeof switchNodeConfigSchema>
 export type WaitNodeConfig = z.infer<typeof waitNodeConfigSchema>
 export type ArtifactOnViolation = z.infer<typeof artifactOnViolationSchema>
 export type ArtifactNodeConfig = z.infer<typeof artifactNodeConfigSchema>
+export type SwarmNodeConfig = z.infer<typeof swarmNodeConfigSchema>
 export type FailurePolicy = z.infer<typeof failurePolicySchema>
 export type ReviewOutcome = z.infer<typeof reviewOutcomeSchema>
 export type ReviewAction = z.infer<typeof reviewActionSchema>
@@ -956,6 +976,7 @@ export const NODE_CREDIT_POLICIES: Record<NodeType, NodeCreditPolicy> = {
   switch: { kind: 'flat', credits: 0 },
   wait: { kind: 'flat', credits: 0 },
   artifact: { kind: 'flat', credits: 1 },
+  swarm: { kind: 'flat', credits: 1 },
 }
 
 /**

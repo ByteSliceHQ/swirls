@@ -133,6 +133,7 @@ const ENTRIES = [
   ['connector', 'connectorBlocks', 'connector'],
   ['action', 'actionBlocks', 'actions'],
   ['goal', 'goals', 'goals'],
+  ['swarm', 'swarms', 'swarms'],
   ['app', 'apps', 'apps'],
   ['computer', 'computerBlocks', 'computer'],
   ['query', 'queryBlocks', 'queries'],

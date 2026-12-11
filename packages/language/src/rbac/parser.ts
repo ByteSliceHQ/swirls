@@ -8,6 +8,7 @@ import {
   type FileRetention,
   parseFileRetentionLiteral,
 } from '@swirls/definition/file-values'
+import type { SwarmAccessLevel } from '@swirls/definition/swarm'
 
 import type { SourceRange } from '../ast'
 import type { Token } from '../lexer'
@@ -385,14 +386,17 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
     !(
       agentKw &&
       agentKw.kind === 'keyword' &&
-      (agentKw.value === 'agent' || agentKw.value === 'workflow' || agentKw.value === 'goal')
+      (agentKw.value === 'agent' ||
+        agentKw.value === 'workflow' ||
+        agentKw.value === 'goal' ||
+        agentKw.value === 'swarm')
     )
   ) {
-    d.error('Expected `agent`, `workflow`, or `goal` after `->`', agentKw)
+    d.error('Expected `agent`, `workflow`, `goal`, or `swarm` after `->`', agentKw)
     return null
   }
 
-  const targetKind = agentKw.value as 'agent' | 'workflow' | 'goal'
+  const targetKind = agentKw.value as 'agent' | 'workflow' | 'goal' | 'swarm'
   d.advance()
 
   const agentTok = d.advance()
@@ -404,6 +408,8 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       d.error('Workflow grants must name one workflow; wildcard grants are not supported', agentTok)
     } else if (targetKind === 'goal') {
       d.error('Goal grants must name one goal; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'swarm') {
+      d.error('Swarm grants must name one swarm; wildcard grants are not supported', agentTok)
     }
 
     agent = '*'
@@ -424,6 +430,8 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
   let workflowsRanges: SourceRange[] | undefined
   let tools: string[] | undefined
   let toolsRanges: SourceRange[] | undefined
+  let access: SwarmAccessLevel | undefined
+  let accessRange: SourceRange | undefined
   let endTok: Token = agentTok ?? effectTok
 
   if (d.peek()?.kind === 'lbrace') {
@@ -442,11 +450,12 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
         break
       }
 
-      if (t.kind === 'block_comment') {
+      if (t.kind === 'block_comment' || t.kind === 'comma') {
         d.advance()
         continue
       }
 
+      const keyTok = t
       const key = d.parsePropertyKey()
 
       if (!key) {
@@ -456,6 +465,34 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       if (!d.expect('colon')) {
         d.error('Expected : after grant key', d.peek())
         break
+      }
+
+      if (targetKind === 'swarm') {
+        if (key === 'access') {
+          const vt = d.peek()
+
+          if (
+            vt &&
+            (vt.kind === 'identifier' || vt.kind === 'keyword' || vt.kind === 'string') &&
+            (vt.value === 'read' || vt.value === 'post' || vt.value === 'manage')
+          ) {
+            d.advance()
+            access = vt.value as SwarmAccessLevel
+            accessRange = { ...vt.range }
+          } else {
+            d.error('Swarm grant access must be read, post, or manage', vt)
+
+            if (vt && vt.kind !== 'rbrace') {
+              d.parseValue()
+            }
+          }
+
+          continue
+        }
+
+        d.error(`Unknown swarm grant property "${key}"; expected access`, keyTok)
+        d.parseValue()
+        continue
       }
 
       if (key === 'workflows') {
@@ -491,7 +528,9 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       ? { workflow: agent }
       : targetKind === 'goal'
         ? { goal: agent }
-        : { agent }
+        : targetKind === 'swarm'
+          ? { swarm: agent, ...(access !== undefined ? { access, accessRange } : {}) }
+          : { agent }
 
   return {
     effect,

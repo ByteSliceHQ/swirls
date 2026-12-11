@@ -45,6 +45,8 @@ import type {
   SecretsDecl,
   SkillDecl,
   StreamDecl,
+  SwarmDecl,
+  SwarmMemberDecl,
   SwirlsFile,
   TriggerDecl,
   TsCaptureBinding,
@@ -1002,6 +1004,16 @@ function serializeChannel(c: ChannelDecl): string {
 
   if (c.agent) {
     lines.push(`  agent: ${c.agent}`)
+  }
+
+  if (c.swarm) {
+    lines.push(`  swarm: ${c.swarm}`)
+  }
+
+  if (c.swarmChannel) {
+    lines.push(
+      `  channel: ${/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(c.swarmChannel) ? c.swarmChannel : escapeString(c.swarmChannel)}`,
+    )
   }
 
   if (c.workflows) {
@@ -2009,15 +2021,27 @@ function serializeView(v: ViewDecl): string {
 }
 
 function serializeTrigger(t: TriggerDecl): string {
+  const swarmCh = t.swarmChannel
+    ? /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(t.swarmChannel)
+      ? t.swarmChannel
+      : escapeString(t.swarmChannel)
+    : ''
+
   const target =
     t.targetKind === 'goal' && t.goalName
       ? `goal ${t.goalName}`
-      : t.targetKind === 'workflow'
-        ? `workflow ${t.workflowName}`
-        : t.workflowName
+      : t.targetKind === 'swarm' && t.swarmName
+        ? `swarm ${t.swarmName}.${swarmCh}`
+        : t.targetKind === 'workflow'
+          ? `workflow ${t.workflowName}`
+          : t.workflowName
 
   const binding = `${t.resourceType}:${t.resourceName} -> ${target}`
   const lines = [`  ${binding}`]
+
+  if (t.swarmAction != null) {
+    lines.push(`  as: ${t.swarmAction}`)
+  }
 
   if (t.enabled != null) {
     lines.push(`  enabled: ${t.enabled}`)
@@ -2060,10 +2084,16 @@ function serializeGrant(g: PolicyGrant): string {
       ? `workflow ${g.workflow}`
       : g.goal !== undefined
         ? `goal ${g.goal}`
-        : `agent ${g.agent}`
+        : g.swarm !== undefined
+          ? `swarm ${g.swarm}`
+          : `agent ${g.agent}`
 
   const head = `  ${g.effect} ${g.role} -> ${target}`
   const body: string[] = []
+
+  if (g.swarm !== undefined && g.access !== undefined) {
+    body.push(`    access: ${g.access}`)
+  }
 
   if (g.workflows && g.workflows.length > 0) {
     body.push(`    workflows: [ ${g.workflows.join(', ')} ]`)
@@ -2387,6 +2417,104 @@ function serializeTsConfigValue(cv: ConfigValue | undefined, indent: string): st
   return null
 }
 
+function formatSwarmChannelToken(channel: string): string {
+  return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(channel) ? channel : escapeString(channel)
+}
+
+function serializeSwarmMember(m: SwarmMemberDecl): string {
+  const memberIdent = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(m.name) ? m.name : escapeString(m.name)
+  const lines: string[] = [`  member ${memberIdent} {`]
+
+  lines.push(`    agent: ${m.agent}`)
+
+  if (m.profile !== undefined) {
+    lines.push(`    profile: ${m.profile}`)
+  }
+
+  lines.push(`    description: ${escapeString(m.description)}`)
+
+  if (m.channels && m.channels.length > 0) {
+    lines.push(`    channels: [${m.channels.map(formatSwarmChannelToken).join(', ')}]`)
+  }
+
+  if (m.rest !== undefined) {
+    lines.push(`    rest: ${escapeString(m.rest)}`)
+  }
+
+  if (m.retries !== undefined) {
+    lines.push(`    retries: ${m.retries}`)
+  }
+
+  if (m.tasks !== undefined) {
+    lines.push(`    tasks: ${m.tasks}`)
+  }
+
+  lines.push('  }')
+  return lines.join('\n')
+}
+
+function serializeSwarm(s: SwarmDecl): string {
+  const lines: string[] = [`swarm ${s.name} {`]
+
+  if (s.label !== s.name) {
+    lines.push(`  label: ${escapeString(s.label)}`)
+  }
+
+  if (s.description !== undefined) {
+    lines.push(`  description: ${escapeString(s.description)}`)
+  }
+
+  if (s.objective !== undefined) {
+    lines.push(`  objective: ${escapeString(s.objective)}`)
+  }
+
+  if (s.goals && s.goals.length > 0) {
+    lines.push(`  goals: [${s.goals.join(', ')}]`)
+  }
+
+  if (s.instructions) {
+    lines.push(`  instructions: ${serializeConfigValue(s.instructions, '  ')}`)
+  }
+
+  if (s.channels && s.channels.length > 0) {
+    lines.push(`  channels: [${s.channels.map(formatSwarmChannelToken).join(', ')}]`)
+  }
+
+  if (s.tasks !== undefined) {
+    lines.push(`  tasks: ${s.tasks}`)
+  }
+
+  if (s.poll !== undefined) {
+    lines.push(`  poll: ${s.poll === 'manual' ? 'manual' : escapeString(s.poll)}`)
+  }
+
+  if (s.enabled !== undefined) {
+    lines.push(`  enabled: ${s.enabled}`)
+  }
+
+  if (s.budget) {
+    const budgetLines: string[] = ['  budget {']
+
+    if (s.budget.activations !== undefined) {
+      budgetLines.push(`    activations: ${s.budget.activations}`)
+    }
+
+    if (s.budget.cadence !== undefined) {
+      budgetLines.push(`    cadence: ${s.budget.cadence}`)
+    }
+
+    budgetLines.push('  }')
+    lines.push(budgetLines.join('\n'))
+  }
+
+  for (const m of s.members) {
+    lines.push(serializeSwarmMember(m))
+  }
+
+  lines.push('}')
+  return `${lines.join('\n')}\n`
+}
+
 function serializeGoal(g: GoalDecl): string {
   const lines: string[] = [`goal ${g.name} {`]
 
@@ -2640,6 +2768,10 @@ export function serialize(ast: SwirlsFile): string {
 
   for (const goal of ast.goals ?? []) {
     parts.push(withDoc(goal, serializeGoal(goal)))
+  }
+
+  for (const swarm of ast.swarms ?? []) {
+    parts.push(withDoc(swarm, serializeSwarm(swarm)))
   }
 
   for (const st of ast.streams ?? []) {

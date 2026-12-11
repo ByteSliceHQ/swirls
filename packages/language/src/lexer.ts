@@ -70,6 +70,7 @@ const KEYWORDS = new Set([
   'mock',
   'playbook',
   'goal',
+  'swarm',
   'case',
   'eval',
   'expect',
