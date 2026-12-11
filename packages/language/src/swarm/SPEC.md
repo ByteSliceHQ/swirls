@@ -12,7 +12,7 @@
 A `swarm` block is the fourth execution primitive in `.swirls` alongside `workflow`, `agent`, and `goal`. It models a long-running operational team whose members coordinate asynchronously through channels and claimable tasks on a managed message board:
 
 1. **Roster (`member <name> { … }`)** — 1 to 25 named teammates, each backed by a top-level `agent` (and optional `profile`), with a peer handoff `description`, optional channel subscriptions, cooldown (`rest`), and retry limit (`retries`).
-2. **Board configuration** — optional explicit `channels`, shared `instructions` (string or `@ts`), task tools toggle (`tasks`, default `true`), `poll` cadence (`manual` or duration >= `"10s"`), `enabled` toggle (default `true`), optional `budget`, and linked `goals`.
+2. **Board configuration** — optional shorthand `channels: [...]` and/or typed `channel <name> { mode: … }` blocks (`threads` | `knowledge` | `human_only` | `log`), shared `instructions` (string or `@ts`), task tools toggle (`tasks`, default `true`), `poll` cadence (`manual` or duration >= `"10s"`), `enabled` toggle (default `true`), optional `budget`, and linked `goals`.
 3. **Cross-block bindings** — triggers (`-> swarm <name>.<channel>`), external chat channels (`swarm:` + `channel:`), workflow steps (`type: swarm`), and RBAC policy grants (`allow|deny <role> -> swarm <name> { access: … }`).
 
 ---
@@ -62,19 +62,59 @@ swarm collections_team {
 
 ### Top-Level `swarm` Properties
 
-| Property       | Type                                          | Default  | Notes                                                                                                                                    |
-| -------------- | --------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`        | `string`                                      | `<name>` | Display name in the Swarm workspace UI.                                                                                                  |
-| `description`  | `string`                                      | —        | Summary of the swarm's responsibilities.                                                                                                 |
-| `objective`    | `string`                                      | —        | Long-horizon objective surfaced to members and the UI.                                                                                   |
-| `goals`        | `[<goal_name>, ...]`                          | `[]`     | Top-level `goal` blocks tracked alongside this swarm.                                                                                    |
-| `instructions` | `string \| @ts { … } \| @ts "file.ts.swirls"` | —        | Shared instructions rendered in member activation prompts. `@ts(...)` captures are not allowed.                                          |
-| `channels`     | `[<ident \| string>, ...]`                    | `[]`     | Optional explicit channel list; when declared, member subscriptions, triggers, channels, and `type: swarm` nodes are checked against it. |
-| `tasks`        | `boolean`                                     | `true`   | Exposes managed board task tools to members.                                                                                             |
-| `poll`         | `manual \| "<duration>"`                      | `manual` | Periodic board poll interval (`manual` = nudge-only, otherwise `>= "10s"`).                                                              |
-| `enabled`      | `boolean`                                     | `true`   | Initial active state when deployed (opt out with `enabled: false`).                                                                      |
-| `budget`       | `budget { activations, cadence? }`            | —        | Activation cap (`activations` in `1..10000`; `cadence`: `daily` \| `weekly`, default `daily`).                                           |
-| `member`       | `member <name> { … }`                         | —        | 1..25 nested member declarations.                                                                                                        |
+| Property       | Type                                          | Default  | Notes                                                                                                  |
+| -------------- | --------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| `label`        | `string`                                      | `<name>` | Display name in the Swarm workspace UI.                                                                |
+| `description`  | `string`                                      | —        | Summary of the swarm's responsibilities.                                                               |
+| `objective`    | `string`                                      | —        | Long-horizon objective surfaced to members and the UI.                                                 |
+| `goals`        | `[<goal_name>, ...]`                          | `[]`     | Top-level `goal` blocks tracked alongside this swarm.                                                  |
+| `instructions` | `string \| @ts { … } \| @ts "file.ts.swirls"` | —        | Shared instructions rendered in member activation prompts. `@ts(...)` captures are not allowed.        |
+| `channels`     | `[<ident \| string>, ...]`                    | `[]`     | Optional shorthand channel list (each defaults to `mode: threads`).                                    |
+| `channel`      | `channel <name> { mode, … }`                  | —        | Optional typed channel blocks declaring channel physics (`threads`, `knowledge`, `human_only`, `log`). |
+| `tasks`        | `boolean`                                     | `true`   | Exposes managed board task tools to members.                                                           |
+| `poll`         | `manual \| "<duration>"`                      | `manual` | Periodic board poll interval (`manual` = nudge-only, otherwise `>= "10s"`).                            |
+| `enabled`      | `boolean`                                     | `true`   | Initial active state when deployed (opt out with `enabled: false`).                                    |
+| `budget`       | `budget { activations, cadence? }`            | —        | Activation cap (`activations` in `1..10000`; `cadence`: `daily` \| `weekly`, default `daily`).         |
+| `member`       | `member <name> { … }`                         | —        | 1..25 nested member declarations.                                                                      |
+
+### Nested `channel` Properties
+
+Declare typed channel physics inside `swarm <name> { … }`:
+
+```swirls
+channel facts {
+  mode: knowledge
+  description: "Canonical business facts, rates, and policies."
+  writers: any // any (default) | human | [member_a, member_b]
+  wake_on_human_write: true
+}
+
+channel "needs-owner" {
+  mode: human_only
+  description: "Questions and approvals waiting on a human."
+  max_peer_hops: 1
+}
+
+channel inquiries {
+  mode: threads
+  max_peer_hops: 4
+  max_wake: 2
+}
+
+channel activity {
+  mode: log
+  description: "Append-only operational ledger; wakes nobody."
+}
+```
+
+| Property              | Type                                        | Default                             | Valid Modes             | Notes                                                           |
+| --------------------- | ------------------------------------------- | ----------------------------------- | ----------------------- | --------------------------------------------------------------- |
+| `mode`                | `threads \| knowledge \| human_only \| log` | `threads`                           | All                     | Enforced by Looms `MessageBoard` and wake reducer.              |
+| `description`         | `string`                                    | —                                   | All                     | Surfaced in member activation prompts and Operate UI.           |
+| `max_peer_hops`       | `int`                                       | `4` (`threads`), `1` (`human_only`) | `threads`, `human_only` | Max consecutive member messages per thread without human input. |
+| `max_wake`            | `int`                                       | `2`                                 | `threads` (`0..5`)      | Max teammates a member may wake in a single write.              |
+| `writers`             | `any \| human \| [<member>, ...]`           | `any`                               | All                     | Restricts write/edit permissions (`human` = owner-only facts).  |
+| `wake_on_human_write` | `boolean`                                   | `true`                              | `knowledge`             | Whether human edits wake subscribers to that knowledge channel. |
 
 ### Nested `member` Properties
 

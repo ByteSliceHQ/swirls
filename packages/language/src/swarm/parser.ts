@@ -6,7 +6,15 @@ import type { ConfigValue, SourceRange } from '../ast'
 import { readDurationValue } from '../duration'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
-import type { SwarmBudgetCadence, SwarmBudgetDecl, SwarmDecl, SwarmMemberDecl } from './ast'
+import type {
+  SwarmBudgetCadence,
+  SwarmBudgetDecl,
+  SwarmChannelDecl,
+  SwarmChannelMode,
+  SwarmChannelWriters,
+  SwarmDecl,
+  SwarmMemberDecl,
+} from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
   return {
@@ -247,6 +255,236 @@ function parseBudgetBlock(d: ResourceParserDelegate, startTok: Token): SwarmBudg
   }
 }
 
+const VALID_SWARM_CHANNEL_MODES = new Set<string>(['threads', 'knowledge', 'human_only', 'log'])
+
+function parseWritersList(
+  d: ResourceParserDelegate,
+): { names: string[]; ranges: SourceRange[] } | null {
+  if (!d.expect('lbracket')) {
+    d.error('Expected [', d.peek())
+    return null
+  }
+
+  const names: string[] = []
+  const ranges: SourceRange[] = []
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbracket') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const ref = parseIdentOrString(d)
+
+    if (ref) {
+      names.push(ref.value)
+      ranges.push(ref.range)
+      continue
+    }
+
+    d.error('Expected member name in writers list', t)
+    d.parseValue()
+  }
+
+  d.expect('rbracket')
+  return { names, ranges }
+}
+
+function parseChannelBlock(
+  d: ResourceParserDelegate,
+  channelKw: Token,
+  docComment?: string,
+): SwarmChannelDecl | null {
+  const nameRef = parseChannelRefToken(d)
+
+  if (!nameRef) {
+    d.error('Expected channel name', d.peek())
+    d.skipToNextBlock()
+    return null
+  }
+
+  if (!d.expect('lbrace')) {
+    d.error('Expected { after channel name', d.peek())
+    d.skipToNextBlock()
+    return null
+  }
+
+  let mode: SwarmChannelMode = 'threads'
+  let modeRange: SourceRange | undefined
+  let description: string | undefined
+  let descriptionRange: SourceRange | undefined
+  let maxPeerHops: number | undefined
+  let maxPeerHopsRange: SourceRange | undefined
+  let maxWake: number | undefined
+  let maxWakeRange: SourceRange | undefined
+  let writers: SwarmChannelWriters | undefined
+  let writersRange: SourceRange | undefined
+  let writersRanges: SourceRange[] | undefined
+  let wakeOnHumanWrite: boolean | undefined
+  let wakeOnHumanWriteRange: SourceRange | undefined
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    const keyTok = t
+    const key = d.parsePropertyKey()
+
+    if (!key) {
+      break
+    }
+
+    if (!d.expect('colon')) {
+      d.error(`Expected : after channel.${key}`, d.peek())
+      break
+    }
+
+    if (key === 'mode') {
+      const ref = parseIdentOrString(d)
+
+      if (ref && VALID_SWARM_CHANNEL_MODES.has(ref.value)) {
+        mode = ref.value as SwarmChannelMode
+        modeRange = ref.range
+      } else {
+        d.error(
+          'channel mode must be threads, knowledge, human_only, or log',
+          ref ? undefined : d.peek(),
+        )
+
+        if (!ref) {
+          d.parseValue()
+        }
+      }
+
+      continue
+    }
+
+    if (key === 'description') {
+      const vt = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'string') {
+        description = val
+        descriptionRange = vt?.range
+      } else {
+        d.error('channel description must be a string', vt ?? keyTok)
+      }
+
+      continue
+    }
+
+    if (key === 'max_peer_hops') {
+      const vt = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'number') {
+        maxPeerHops = val
+        maxPeerHopsRange = vt?.range
+      } else {
+        d.error('channel max_peer_hops must be an integer', vt ?? keyTok)
+      }
+
+      continue
+    }
+
+    if (key === 'max_wake') {
+      const vt = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'number') {
+        maxWake = val
+        maxWakeRange = vt?.range
+      } else {
+        d.error('channel max_wake must be an integer', vt ?? keyTok)
+      }
+
+      continue
+    }
+
+    if (key === 'writers') {
+      const vt = d.peek()
+
+      if (vt?.kind === 'lbracket') {
+        const list = parseWritersList(d)
+
+        if (list) {
+          writers = list.names
+          writersRange = vt.range
+          writersRanges = list.ranges
+        }
+      } else {
+        const ref = parseIdentOrString(d)
+
+        if (ref && (ref.value === 'any' || ref.value === 'human')) {
+          writers = ref.value
+          writersRange = ref.range
+        } else {
+          d.error('channel writers must be any, human, or a list of member names', vt ?? keyTok)
+
+          if (!ref) {
+            d.parseValue()
+          }
+        }
+      }
+
+      continue
+    }
+
+    if (key === 'wake_on_human_write') {
+      const vt = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'boolean') {
+        wakeOnHumanWrite = val
+        wakeOnHumanWriteRange = vt?.range
+      } else {
+        d.error('channel wake_on_human_write must be true or false', vt ?? keyTok)
+      }
+
+      continue
+    }
+
+    d.error(`Unknown channel property "${key}"`, keyTok)
+    d.parseValue()
+  }
+
+  const end = d.expect('rbrace') ?? d.peek() ?? channelKw
+
+  return {
+    name: nameRef.value,
+    nameRange: nameRef.range,
+    mode,
+    modeRange,
+    description,
+    descriptionRange,
+    maxPeerHops,
+    maxPeerHopsRange,
+    maxWake,
+    maxWakeRange,
+    writers,
+    writersRange,
+    writersRanges,
+    wakeOnHumanWrite,
+    wakeOnHumanWriteRange,
+    docComment,
+    range: rangeFromTokens(channelKw, end),
+  }
+}
+
 function parseMemberBlock(
   d: ResourceParserDelegate,
   memberKw: Token,
@@ -468,6 +706,7 @@ export function parseSwarmBlock(d: ResourceParserDelegate, docComment?: string):
   let enabled: boolean | undefined
   let enabledRange: SourceRange | undefined
   let budget: SwarmBudgetDecl | undefined
+  const channelDecls: SwarmChannelDecl[] = []
   const members: SwarmMemberDecl[] = []
   let pendingMemberDoc: string | undefined
 
@@ -486,6 +725,19 @@ export function parseSwarmBlock(d: ResourceParserDelegate, docComment?: string):
 
     if (t.kind === 'comma') {
       d.advance()
+      continue
+    }
+
+    if ((t.kind === 'identifier' || t.kind === 'keyword') && t.value === 'channel') {
+      const channelDoc = pendingMemberDoc
+      pendingMemberDoc = undefined
+      d.advance()
+      const channel = parseChannelBlock(d, t, channelDoc)
+
+      if (channel) {
+        channelDecls.push(channel)
+      }
+
       continue
     }
 
@@ -675,6 +927,7 @@ export function parseSwarmBlock(d: ResourceParserDelegate, docComment?: string):
     instructions,
     channels,
     channelsRanges,
+    ...(channelDecls.length > 0 ? { channelDecls } : {}),
     tasks,
     tasksRange,
     poll,

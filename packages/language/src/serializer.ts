@@ -45,6 +45,7 @@ import type {
   SecretsDecl,
   SkillDecl,
   StreamDecl,
+  SwarmChannelDecl,
   SwarmDecl,
   SwarmMemberDecl,
   SwirlsFile,
@@ -2421,6 +2422,44 @@ function formatSwarmChannelToken(channel: string): string {
   return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(channel) ? channel : escapeString(channel)
 }
 
+function serializeSwarmChannel(c: SwarmChannelDecl): string {
+  const channelIdent = formatSwarmChannelToken(c.name)
+  const lines: string[] = [`  channel ${channelIdent} {`]
+
+  lines.push(`    mode: ${c.mode}`)
+
+  if (c.description !== undefined) {
+    lines.push(`    description: ${escapeString(c.description)}`)
+  }
+
+  if (c.maxPeerHops !== undefined) {
+    lines.push(`    max_peer_hops: ${c.maxPeerHops}`)
+  }
+
+  if (c.maxWake !== undefined) {
+    lines.push(`    max_wake: ${c.maxWake}`)
+  }
+
+  if (c.writers !== undefined) {
+    if (Array.isArray(c.writers)) {
+      const formatted = c.writers.map((w) =>
+        /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(w) ? w : escapeString(w),
+      )
+
+      lines.push(`    writers: [${formatted.join(', ')}]`)
+    } else {
+      lines.push(`    writers: ${c.writers}`)
+    }
+  }
+
+  if (c.wakeOnHumanWrite !== undefined) {
+    lines.push(`    wake_on_human_write: ${c.wakeOnHumanWrite}`)
+  }
+
+  lines.push('  }')
+  return lines.join('\n')
+}
+
 function serializeSwarmMember(m: SwarmMemberDecl): string {
   const memberIdent = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(m.name) ? m.name : escapeString(m.name)
   const lines: string[] = [`  member ${memberIdent} {`]
@@ -2505,6 +2544,10 @@ function serializeSwarm(s: SwarmDecl): string {
 
     budgetLines.push('  }')
     lines.push(budgetLines.join('\n'))
+  }
+
+  for (const c of s.channelDecls ?? []) {
+    lines.push(serializeSwarmChannel(c))
   }
 
   for (const m of s.members) {

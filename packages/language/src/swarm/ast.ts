@@ -5,6 +5,8 @@
 import type {
   SwarmAccessLevel,
   SwarmBudgetCadence,
+  SwarmChannelMode,
+  SwarmChannelWriters,
   SwarmInstructionsKind,
   SwarmNodeAction,
   SwarmTriggerAction,
@@ -15,9 +17,32 @@ import type { ConfigValue, SourceRange } from '../ast'
 export type {
   SwarmAccessLevel,
   SwarmBudgetCadence,
+  SwarmChannelMode,
+  SwarmChannelWriters,
   SwarmInstructionsKind,
   SwarmNodeAction,
   SwarmTriggerAction,
+}
+
+/** One typed channel declaration inside `swarm <name> { channel <channel_name> { … } }`. */
+export interface SwarmChannelDecl {
+  name: string
+  nameRange: SourceRange
+  mode: SwarmChannelMode
+  modeRange?: SourceRange
+  description?: string
+  descriptionRange?: SourceRange
+  maxPeerHops?: number
+  maxPeerHopsRange?: SourceRange
+  maxWake?: number
+  maxWakeRange?: SourceRange
+  writers?: SwarmChannelWriters
+  writersRange?: SourceRange
+  writersRanges?: SourceRange[]
+  wakeOnHumanWrite?: boolean
+  wakeOnHumanWriteRange?: SourceRange
+  docComment?: string
+  range: SourceRange
 }
 
 /** Activation budget envelope inside `swarm.budget { … }`. */
@@ -74,9 +99,11 @@ export interface SwarmDecl {
   goalsRanges?: SourceRange[]
   /** Shared instructions: literal string, `@ts { … }`, or `@ts "path.ts.swirls"`. */
   instructions?: ConfigValue
-  /** Optional explicit board channel list. */
+  /** Optional shorthand board channel list (`channels: [a, b]`, defaults to `mode: threads`). */
   channels?: string[]
   channelsRanges?: SourceRange[]
+  /** Optional typed board channel declarations (`channel <name> { mode: … }`). */
+  channelDecls?: SwarmChannelDecl[]
   /** Whether board task tools are exposed to members (default `true`). */
   tasks?: boolean
   tasksRange?: SourceRange

@@ -298,4 +298,63 @@ swarm shared { member m2 { agent: helper description: "B" } }
       dup.diagnostics.some((d) => d.stage === 'merge' && d.message.includes('Duplicate swarm')),
     ).toBe(true)
   })
+
+  test('lowers typed channel blocks and shorthand channels into channelConfigs', () => {
+    const res = lowerSwirlsSources({
+      'main.swirls': `
+secret llm_keys { vars: [OPENROUTER_API_KEY] }
+agent helper { secrets: llm_keys model: "anthropic/claude-sonnet-4.6" }
+
+swarm guest_ops {
+  label: "Guest Ops"
+  channels: [general]
+
+  channel facts {
+    mode: knowledge
+    description: "Canonical property facts"
+    writers: human
+  }
+
+  channel "needs-owner" {
+    mode: human_only
+    max_peer_hops: 1
+  }
+
+  channel activity {
+    mode: log
+  }
+
+  member concierge {
+    agent: helper
+    description: "Greets guests"
+    channels: [general, facts]
+  }
+}
+`,
+    })
+
+    expect(res.ok).toBe(true)
+    const parsed = parseDeploymentDefinition(res.definition)
+    expect(parsed.success).toBe(true)
+
+    if (!parsed.success) {
+      return
+    }
+
+    const swarm = parsed.data.swarms[0]
+
+    expect(swarm?.channels).toEqual(['general', 'facts', 'needs-owner', 'activity'])
+
+    expect(swarm?.channelConfigs).toEqual([
+      { name: 'general', mode: 'threads' },
+      {
+        name: 'facts',
+        mode: 'knowledge',
+        description: 'Canonical property facts',
+        writers: 'human',
+      },
+      { name: 'needs-owner', mode: 'human_only', maxPeerHops: 1 },
+      { name: 'activity', mode: 'log' },
+    ])
+  })
 })
