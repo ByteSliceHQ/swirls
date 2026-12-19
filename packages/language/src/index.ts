@@ -65,14 +65,27 @@ export type {
   ComputerHarnessDecl,
   ComputerRepoDecl,
   ComputerRepoValue,
+  ConditionDecl,
+  ConditionFieldDecl,
+  ConditionScalar,
+  ConditionScalarDecl,
+  ConditionTestDecl,
   ConfigValue,
   ConnectionDecl,
   ConnectionProvider,
   ConnectorDecl,
   DatabaseDecl,
+  DatabaseGrantFields,
+  DatabaseGrantModelsDecl,
+  DatabaseGrantWhereDecl,
+  DatabaseLockDecl,
+  DatabaseModelSettingsDecl,
+  DatabaseUniqueRuleDecl,
+  DataTriggerOp,
   Diagnostic,
   DiskDecl,
   EdgeDecl,
+  FieldListDecl,
   FormDecl,
   FormVisibility,
   GoalBudgetDecl,
@@ -150,8 +163,27 @@ export {
 } from './computer/validator'
 export { swirlsHost } from './hosts/swirls'
 export { validateConnectorBlocks } from './connector/validator'
+export { parseCondition } from './condition/parser'
+export { CONDITION_MAX_TESTS, validateCondition } from './condition/validator'
+export { validateDataTrigger } from './database/data-trigger'
 export { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
-export { validateDatabaseBlocks, validateMigrationBlocks } from './database/validator'
+export {
+  PRISMA_SCALAR_TYPES,
+  type PrismaSchemaEnum,
+  type PrismaSchemaEnumValue,
+  type PrismaSchemaField,
+  type PrismaSchemaInfo,
+  type PrismaSchemaModel,
+  type PrismaSchemaPosition,
+  readPrismaSchema,
+} from './database/prisma-schema'
+export {
+  RESERVED_DATABASE_MODEL_PREFIX,
+  schemaDeclRange,
+  validateDatabaseBlocks,
+  validateMigrationBlocks,
+} from './database/validator'
+export { findDatabaseDecl, validateBackendGrants } from './rbac/validator'
 export {
   DURATION_SYNTAX_HINT,
   DURATION_UNIT_SECONDS,
@@ -183,7 +215,7 @@ export {
   mergeActionDecls,
   mergeConnectionDecls,
 } from './integration/node-config'
-export { type FencedBlockLang, Lexer, type Token, type TokenKind, tokenize } from './lexer'
+export { AT_ME, type FencedBlockLang, Lexer, type Token, type TokenKind, tokenize } from './lexer'
 export { isInteractiveMcpAuth, isStaticMcpAuth } from './mcp/ast'
 export { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
 export type { MockAiConfig, MockDecl, MockMode, MockReviewConfig } from './mock/ast'

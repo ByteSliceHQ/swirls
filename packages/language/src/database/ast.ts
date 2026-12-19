@@ -4,6 +4,7 @@
  */
 
 import type { ConfigValue, SourceRange } from '../ast'
+import type { ConditionDecl } from '../condition/ast'
 
 /**
  * Info for the `@prisma { ... }` island (for LSP forwarding into the Prisma
@@ -30,6 +31,59 @@ export interface DatabaseConnectionDecl {
   range: SourceRange
 }
 
+/** A list of field names with the range of each (`search: [title, ref]`). */
+export interface FieldListDecl {
+  names: string[]
+  ranges: SourceRange[]
+  range: SourceRange
+}
+
+/** `unique <name> { fields, where?, message? }`: a partial unique index plus a 409 naming it. */
+export interface DatabaseUniqueRuleDecl {
+  name: string
+  nameRange: SourceRange
+  fields?: FieldListDecl
+  where?: ConditionDecl
+  message?: string
+  messageRange?: SourceRange
+  range: SourceRange
+}
+
+/** `lock { when, except? }`: once the stored row meets `when`, only `except` fields change. */
+export interface DatabaseLockDecl {
+  when?: ConditionDecl
+  except?: FieldListDecl
+  range: SourceRange
+}
+
+/**
+ * `model <Name> { … }` inside a `database` block: how the platform treats the
+ * rows of one model of the block's `@prisma` schema.
+ */
+export interface DatabaseModelSettingsDecl {
+  model: string
+  modelRange: SourceRange
+  /** Field shown as the row's name in titles, pickers and timeline lines. */
+  title?: string
+  titleRange?: SourceRange
+  /** Fields matched by title search. */
+  search?: FieldListDecl
+  /** Write a timeline line for every create, change and delete. */
+  timeline?: boolean
+  timelineRange?: SourceRange
+  unique: DatabaseUniqueRuleDecl[]
+  /** Fixed at create, for every writer. */
+  immutable?: FieldListDecl
+  /** Refused from people; workflows may write them. */
+  readonly?: FieldListDecl
+  lock?: DatabaseLockDecl
+  /** `append_only: true`: create and delete, never update. */
+  appendOnly?: boolean
+  appendOnlyRange?: SourceRange
+  docComment?: string
+  range: SourceRange
+}
+
 /**
  * Top-level `database` block: a Swirls-managed Postgres whose schema is declared
  * in the Prisma schema language inside an `@prisma` island. Distinct from the
@@ -50,6 +104,8 @@ export interface DatabaseDecl {
   schemaBlock?: PrismaBlockInfo
   /** Nested named connections declared inside this database block. */
   connections: DatabaseConnectionDecl[]
+  /** `model <Name> { … }` settings for models of the schema. */
+  models?: DatabaseModelSettingsDecl[]
   range: SourceRange
 }
 

@@ -44,6 +44,9 @@ export const NAV_REF_ALLOWLIST = new Set([
   'networkRefRange',
   'channelsRanges',
   'writersRanges',
+  // Deny grants name models inside the database's @prisma island; Prisma's
+  // language service owns navigation there.
+  'modelsRanges',
   'range',
 ])
 
@@ -236,6 +239,15 @@ app crm {
   streams: [activity]
   disks: [attachments]
   secrets: [vendor_keys.RESEND_API_KEY]
+  actions: [post_note]
+}
+connection team_chat {
+  provider: slack
+}
+action post_note {
+  provider: slack
+  method: POST
+  path: "/chat.postMessage"
 }
 `
 
@@ -551,6 +563,17 @@ connection c {
       includeDeclaration: true,
       minLocations: 2,
       mustIncludeLines: [3, 41],
+    },
+  },
+  {
+    name: 'app-v2-actions',
+    astField: 'actionsRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    refSubstring: 'post_note',
+    expectedDefSubstring: 'action post_note',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
     },
   },
   {

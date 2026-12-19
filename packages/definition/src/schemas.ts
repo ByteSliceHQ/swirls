@@ -813,6 +813,7 @@ export const triggerTypeMap = {
   webhook: 'webhook',
   schedule: 'schedule',
   stream: 'stream',
+  data: 'data',
 } as const
 
 export const triggerTypeSchema = z.enum(Object.values(triggerTypeMap))
@@ -836,11 +837,17 @@ export const streamTriggerConfigSchema = z.object({
   type: z.literal(triggerTypeMap.stream),
 })
 
+/** A change to a managed database's rows (`data: crm.Job.updated`). */
+export const dataTriggerConfigSchema = z.object({
+  type: z.literal(triggerTypeMap.data),
+})
+
 export const triggerConfigSchema = z.discriminatedUnion('type', [
   formTriggerConfigSchema,
   webhookTriggerConfigSchema,
   scheduleTriggerConfigSchema,
   streamTriggerConfigSchema,
+  dataTriggerConfigSchema,
 ])
 
 export type {
@@ -887,6 +894,7 @@ export type FormTriggerConfig = z.infer<typeof formTriggerConfigSchema>
 export type WebhookTriggerConfig = z.infer<typeof webhookTriggerConfigSchema>
 export type ScheduleTriggerConfig = z.infer<typeof scheduleTriggerConfigSchema>
 export type StreamTriggerConfig = z.infer<typeof streamTriggerConfigSchema>
+export type DataTriggerConfig = z.infer<typeof dataTriggerConfigSchema>
 export type TriggerConfig = z.infer<typeof triggerConfigSchema>
 export type Position = z.infer<typeof positionSchema>
 

@@ -8,6 +8,7 @@ import type { FileRetention } from '@swirls/definition/file-values'
 import type { SwarmAccessLevel } from '@swirls/definition/swarm'
 
 import type { SourceRange } from '../ast'
+import type { ConditionDecl } from '../condition/ast'
 
 /**
  * One condition inside a role's `match { }` block. A scalar value is an
@@ -35,14 +36,20 @@ export interface RoleDecl {
   name: string
   description?: string
   descriptionRange?: SourceRange
-  /** Conditions AND together. A role with no conditions matches no one. */
+  /**
+   * Conditions AND together. A role with no conditions is assigned: people
+   * hold it because it was given to them, not because of their claims.
+   */
   match: ClaimCondition[]
+  /** Range of the `match` keyword, when written. */
+  matchRange?: SourceRange
   docComment?: string
   range: SourceRange
 }
 
 /**
  * `allow|deny <role> -> agent <name>|*` grant inside a `policy { }` block. The
+ * other targets are `workflow`, `goal`, `swarm`, `database` and `action`. The
  * grant attaches to a role name; the target is a declared agent block, or `*`
  * for every agent (expanded to concrete names at mint time). An omitted body
  * grants all of the agent's workflows and tools; `workflows`/`tools` narrow it.
@@ -63,39 +70,99 @@ interface PolicyGrantBase {
   range: SourceRange
 }
 
+/** `read: *` or `read: [Models]` in a database grant. */
+export type DatabaseGrantModelsDecl =
+  | { all: true; range: SourceRange }
+  | { all: false; names: string[]; ranges: SourceRange[]; range: SourceRange }
+
+/** `where <Model>: { … }` in a database grant: the rows of that model the role reaches. */
+export interface DatabaseGrantWhereDecl {
+  model: string
+  modelRange: SourceRange
+  condition: ConditionDecl
+  range: SourceRange
+}
+
+/** Fields only a database grant has. */
+export interface DatabaseGrantFields {
+  read?: DatabaseGrantModelsDecl
+  write?: DatabaseGrantModelsDecl
+  where?: DatabaseGrantWhereDecl[]
+  /** Deny form: these models, entirely. */
+  models?: string[]
+  modelsRanges?: SourceRange[]
+}
+
+type NoDatabaseGrantFields = {
+  database?: never
+  action?: never
+  read?: never
+  write?: never
+  where?: never
+  models?: never
+  modelsRanges?: never
+}
+
 export type PolicyGrant = PolicyGrantBase &
   (
-    | {
+    | ({
         agent: string
         workflow?: never
         goal?: never
         swarm?: never
         access?: never
         accessRange?: never
-      }
-    | {
+      } & NoDatabaseGrantFields)
+    | ({
         workflow: string
         agent?: never
         goal?: never
         swarm?: never
         access?: never
         accessRange?: never
-      }
-    | {
+      } & NoDatabaseGrantFields)
+    | ({
         goal: string
         agent?: never
         workflow?: never
         swarm?: never
         access?: never
         accessRange?: never
-      }
-    | {
+      } & NoDatabaseGrantFields)
+    | ({
         swarm: string
         access?: SwarmAccessLevel
         accessRange?: SourceRange
         agent?: never
         workflow?: never
         goal?: never
+      } & NoDatabaseGrantFields)
+    | ({
+        /** `-> database <name> { read, write, where <Model>: { … }, models }`. */
+        database: string
+        action?: never
+        agent?: never
+        workflow?: never
+        goal?: never
+        swarm?: never
+        access?: never
+        accessRange?: never
+      } & DatabaseGrantFields)
+    | {
+        /** `-> action <name>`: an action block an app may call. */
+        action: string
+        database?: never
+        agent?: never
+        workflow?: never
+        goal?: never
+        swarm?: never
+        access?: never
+        accessRange?: never
+        read?: never
+        write?: never
+        where?: never
+        models?: never
+        modelsRanges?: never
       }
   )
 

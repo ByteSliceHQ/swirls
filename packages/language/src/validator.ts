@@ -34,6 +34,7 @@ import { validateChannelBlocks } from './channel/validator'
 import { validateComputerBlocks, validateShellNodes } from './computer/validator'
 import { validateConnectionBlocks } from './connection/validator'
 import { validateConnectorBlocks } from './connector/validator'
+import { validateDataTrigger } from './database/data-trigger'
 import {
   validateDatabaseBlocks,
   validateDatabaseNodes,
@@ -56,6 +57,7 @@ import { validateDeviceNodes, validateOperationBlocks } from './operation/valida
 import { validatePlaybookBlocks } from './playbook/validator'
 import { validatePostgresBlocks, validatePostgresNodes } from './postgres/validator'
 import { validateQueryBlocks } from './query/validator'
+import { validateBackendGrants } from './rbac/validator'
 import { resolveNamedSchemasFromDecls, validateSchemaFieldRefs } from './schema'
 import {
   collectDeclaredVendorVars,
@@ -1643,6 +1645,17 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   for (const t of ast.triggers) {
     out.push(...validateResourceName(t.name, t.range, 'Trigger'))
 
+    if (t.resourceType === 'data') {
+      out.push(...validateDataTrigger(t, ast, workspace))
+    } else if (t.when) {
+      out.push(
+        diag(
+          `Trigger "${t.name}" when applies only to a data trigger (data: <database>.<Model>.updated)`,
+          t.when.range,
+        ),
+      )
+    }
+
     const resourceSet =
       t.resourceType === 'form'
         ? formNameLookup
@@ -1652,7 +1665,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             ? scheduleNameLookup
             : streamNameLookup
 
-    if (!resourceSet.has(t.resourceName)) {
+    if (t.resourceType !== 'data' && !resourceSet.has(t.resourceName)) {
       out.push(
         diag(
           `Trigger references ${t.resourceType} "${t.resourceName}" which is not defined`,
@@ -1775,7 +1788,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             t.range,
           ),
         )
-      } else if (!isWorkflow && !isGoal) {
+      } else if (!isWorkflow && !isGoal && !(t.resourceType === 'data' && !t.workflowName)) {
         out.push(
           diag(`Trigger references workflow "${t.workflowName}" which is not defined`, t.range),
         )
@@ -1828,16 +1841,20 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
     roleNamesSeen.add(role.name)
 
-    if (role.match.length === 0) {
+    // A role with no `match` is assigned to people in the platform; an empty
+    // `match { }` says the same thing less clearly.
+    if (role.match.length === 0 && role.matchRange) {
       out.push(
         diag(
-          `Role "${role.name}" has an empty match { } and will match no principal`,
-          role.range,
+          `Role "${role.name}" has an empty match { }; remove it to declare an assigned role`,
+          role.matchRange,
           'warning',
         ),
       )
     }
   }
+
+  out.push(...validateBackendGrants(ast, { workspace }))
 
   for (const policy of ast.policies) {
     for (const grant of policy.grants) {

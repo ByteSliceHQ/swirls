@@ -130,6 +130,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
     })
 
   const streamById = new Map((def.streams ?? []).map((s) => [s.id, s.name]))
+  const databaseById = new Map((def.databaseBlocks ?? []).map((d) => [d.id, d.name]))
 
   const triggers = [...(def.triggers ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -152,6 +153,9 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
         case 'stream':
           resourceName = streamById.get(t.resourceId)
           break
+        case 'data':
+          resourceName = databaseById.get(t.resourceId)
+          break
         default:
           resourceName = undefined
       }
@@ -171,6 +175,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
             : { workflowName: workflowName ?? t.workflowId }),
         enabled: t.enabled,
         ...(t.filter !== undefined ? { filter: t.filter } : {}),
+        ...(t.data !== undefined ? { data: t.data } : {}),
       }
     })
 
@@ -220,6 +225,9 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
           label: c.label,
           description: c.description,
         })),
+      ...(d.models !== undefined
+        ? { models: [...d.models].sort((a, b) => a.model.localeCompare(b.model)) }
+        : {}),
     }))
 
   const databaseMigrations = [...(def.databaseMigrations ?? [])]
@@ -311,6 +319,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       ...(a.webhooks !== undefined ? { webhooks: [...a.webhooks].sort() } : {}),
       ...(a.streams !== undefined ? { streams: [...a.streams].sort() } : {}),
       ...(a.disks !== undefined ? { disks: [...a.disks].sort() } : {}),
+      ...(a.actions !== undefined ? { actions: [...a.actions].sort() } : {}),
       ...(a.secrets !== undefined
         ? {
             secrets: [...a.secrets]
@@ -472,6 +481,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       name: r.name,
       description: r.description,
       match: r.match,
+      ...(r.assigned !== undefined ? { assigned: r.assigned } : {}),
     }))
 
   const policies = [...(def.policies ?? [])].map((p) => ({

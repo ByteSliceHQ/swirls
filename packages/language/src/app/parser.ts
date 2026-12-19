@@ -1890,6 +1890,8 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
   let privateDatabaseRange: SourceRange | undefined
   let databases: string[] | undefined
   let databasesRanges: SourceRange[] | undefined
+  let actions: string[] | undefined
+  let actionsRanges: SourceRange[] | undefined
   let workflows: string[] | undefined
   let workflowsRanges: SourceRange[] | undefined
   let agents: string[] | undefined
@@ -2098,7 +2100,8 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
       key === 'agents' ||
       key === 'webhooks' ||
       key === 'streams' ||
-      key === 'disks'
+      key === 'disks' ||
+      key === 'actions'
     ) {
       const parsed = parseBareIdentifierList(d, key)
 
@@ -2118,6 +2121,9 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
         } else if (key === 'streams') {
           streams = parsed.names
           streamsRanges = parsed.ranges
+        } else if (key === 'actions') {
+          actions = parsed.names
+          actionsRanges = parsed.ranges
         } else {
           disks = parsed.names
           disksRanges = parsed.ranges
@@ -2170,6 +2176,8 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
     privateDatabaseRange,
     databases,
     databasesRanges,
+    actions,
+    actionsRanges,
     workflows,
     workflowsRanges,
     agents,
