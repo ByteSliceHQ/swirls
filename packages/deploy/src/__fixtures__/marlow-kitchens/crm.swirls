@@ -1,0 +1,161 @@
+/*
+ * Marlow Kitchens: a kitchen and bath remodel business. The crm database holds
+ * its clients, jobs, reviews, payments and the property records pulled for a
+ * quote. Prisma describes the columns; the model blocks below say how the
+ * platform treats rows for every writer.
+ */
+database crm {
+  label: "CRM"
+  description: "Clients, jobs and money for Marlow Kitchens"
+  schema: @prisma {
+    /// Client
+    model Client {
+      id             String           @id @default(uuid(7))
+      /// Name
+      name           String
+      /// Email
+      email          String?
+      /// Phone
+      phone          String?
+      /// Address
+      address        String?
+      /// Designer
+      designerId     String?
+      /// Source
+      source         LeadSource       @default(website)
+      createdAt      DateTime         @default(now())
+      updatedAt      DateTime         @updatedAt
+      jobs           Job[]
+      propertyRecords PropertyRecord[]
+    }
+
+    /// Job
+    model Job {
+      id         String    @id @default(uuid(7))
+      /// Job
+      title      String
+      /// Reference
+      ref        String
+      /// Status
+      status     JobStatus @default(active)
+      /// Designer
+      designerId String?
+      client     Client    @relation(fields: [clientId], references: [id])
+      clientId   String
+      /// Contract value (cents)
+      valueCents Int       @default(0)
+      /// Notes
+      notes      String?
+      updatedAt  DateTime  @updatedAt
+      reviews    Review[]
+      payments   Payment[]
+    }
+
+    /// Review
+    model Review {
+      id        String   @id @default(uuid(7))
+      job       Job      @relation(fields: [jobId], references: [id])
+      jobId     String
+      /// Requested
+      requested DateTime @default(now())
+      /// Rating
+      rating    Int?
+      /// Comment
+      comment   String?
+    }
+
+    /// Payment
+    model Payment {
+      id          String        @id @default(uuid(7))
+      job         Job           @relation(fields: [jobId], references: [id])
+      jobId       String
+      /// Amount (cents)
+      amountCents Int
+      /// Method
+      method      PaymentMethod
+      /// Invoice
+      invoiceRef  String?
+      receivedAt  DateTime      @default(now())
+    }
+
+    /// Property record
+    model PropertyRecord {
+      id                 String  @id @default(uuid(7))
+      client             Client  @relation(fields: [clientId], references: [id])
+      clientId           String
+      /// Parcel
+      parcel             String
+      /// Assessed value (cents)
+      assessedValueCents Int?
+      /// Notes
+      notes              String?
+    }
+
+    enum JobStatus {
+      active
+      stalled
+      lost
+      closed
+    }
+
+    enum LeadSource {
+      website
+      referral
+      showroom
+    }
+
+    enum PaymentMethod {
+      card
+      check
+      transfer
+    }
+  }
+
+  model Client {
+    title: name
+    search: [name, email, phone]
+    timeline: true
+    unique one_client_per_email {
+      fields: [email]
+      where: { email: { empty: false } }
+      message: "A client already has this email."
+    }
+    readonly: [source]
+  }
+
+  model Job {
+    title: title
+    search: [title, ref, notes]
+    timeline: true
+    unique one_job_per_ref {
+      fields: [ref]
+      where: { status: { notIn: [lost] } }
+      message: "A job already has this reference."
+    }
+    immutable: [ref, clientId]
+    readonly: [valueCents]
+    lock {
+      when: { status: closed }
+      except: [notes]
+    }
+  }
+
+  model Review {
+    timeline: true
+    immutable: [jobId]
+  }
+
+  model Payment {
+    title: invoiceRef
+    timeline: true
+    append_only: true
+  }
+
+  model PropertyRecord {
+    title: parcel
+    search: [parcel]
+    unique one_record_per_parcel {
+      fields: [clientId, parcel]
+    }
+  }
+}

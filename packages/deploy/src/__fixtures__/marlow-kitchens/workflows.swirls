@@ -1,0 +1,98 @@
+/* A new lead gets a designer and a hello in Slack. */
+workflow triage_lead {
+  label: "Triage a new lead"
+  root {
+    type: code
+    label: "Lead"
+    inputSchema: @json {
+      {
+        "type": "object",
+        "required": ["database", "model", "id", "op"],
+        "properties": {
+          "database": { "type": "string" },
+          "model": { "type": "string" },
+          "id": { "type": "string" },
+          "op": { "type": "string" },
+          "row": { "type": "object" }
+        }
+      }
+    }
+    code: @ts {
+      return { clientId: context.nodes.root.input.id }
+    }
+  }
+
+  node assign {
+    type: database
+    label: "Assign the showroom desk"
+    database: crm
+    operation: update
+    run: @ts {
+      return context.db.crm.client.update({
+        where: { id: context.nodes.root.output.clientId },
+        data: { designerId: "showroom-desk" },
+      })
+    }
+  }
+
+  node announce {
+    type: integration
+    label: "Say hello in Slack"
+    connection: marlow_slack
+    action: slack_post_message
+    params: @ts {
+      return { channel: "#new-leads", text: "A new lead came in from the website." }
+    }
+  }
+
+  flow {
+    root -> assign
+    assign -> announce
+  }
+}
+
+/* A closed job asks the client for a review. */
+workflow request_review {
+  label: "Request a review"
+  root {
+    type: code
+    label: "Closed job"
+    inputSchema: @json {
+      {
+        "type": "object",
+        "required": ["id"],
+        "properties": { "id": { "type": "string" } }
+      }
+    }
+    code: @ts {
+      return { jobId: context.nodes.root.input.id }
+    }
+  }
+
+  node record_request {
+    type: database
+    label: "Record the request"
+    database: crm
+    operation: insert
+    run: @ts {
+      return context.db.crm.review.create({
+        data: { jobId: context.nodes.root.output.jobId },
+      })
+    }
+  }
+
+  flow {
+    root -> record_request
+  }
+}
+
+trigger new_lead {
+  data: crm.Client.created
+  target: workflow triage_lead
+}
+
+trigger job_closed {
+  data: crm.Job.updated
+  when: { status: closed }
+  target: workflow request_review
+}

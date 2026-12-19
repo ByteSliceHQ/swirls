@@ -1,0 +1,545 @@
+{
+  "definition": {
+    "forms": [],
+    "webhooks": [],
+    "schedules": [],
+    "workflows": [
+      {
+        "id": "id-1",
+        "name": "triage_lead",
+        "label": "Triage a new lead",
+        "nodes": [
+          {
+            "id": "id-2",
+            "name": "root",
+            "type": "code",
+            "label": "Lead",
+            "isRoot": true,
+            "config": {
+              "type": "code",
+              "code": "\n      return { clientId: context.nodes.root.input.id }\n    "
+            },
+            "reviewConfig": null,
+            "inputSchema": {
+              "type": "object",
+              "required": ["database", "model", "id", "op"],
+              "properties": {
+                "database": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "op": {
+                  "type": "string"
+                },
+                "row": {
+                  "type": "object"
+                }
+              }
+            },
+            "configValueKinds": {
+              "code": "ts"
+            }
+          },
+          {
+            "id": "id-3",
+            "name": "assign",
+            "type": "database",
+            "label": "Assign the showroom desk",
+            "config": {
+              "type": "database",
+              "database": "crm",
+              "operation": "update",
+              "run": "\n      return context.db.crm.client.update({\n        where: { id: context.nodes.root.output.clientId },\n        data: { designerId: \"showroom-desk\" },\n      })\n    "
+            },
+            "reviewConfig": null,
+            "configValueKinds": {
+              "run": "ts"
+            }
+          },
+          {
+            "id": "id-4",
+            "name": "announce",
+            "type": "integration",
+            "label": "Say hello in Slack",
+            "config": {
+              "type": "integration",
+              "action": "slack_post_message",
+              "params": "\n      return { channel: \"#new-leads\", text: \"A new lead came in from the website.\" }\n    ",
+              "method": "POST",
+              "path": "/chat.postMessage",
+              "actionInputSchema": {
+                "type": "object",
+                "required": ["channel", "text"],
+                "properties": {
+                  "channel": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              },
+              "actionOutputSchema": {
+                "type": "object",
+                "properties": {
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "ts": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "reviewConfig": null,
+            "connectionRef": "marlow_slack",
+            "actionRef": "slack_post_message",
+            "configValueKinds": {
+              "params": "ts"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "id-5",
+            "sourceNodeId": "id-2",
+            "targetNodeId": "id-3"
+          },
+          {
+            "id": "id-6",
+            "sourceNodeId": "id-3",
+            "targetNodeId": "id-4"
+          }
+        ]
+      },
+      {
+        "id": "id-7",
+        "name": "request_review",
+        "label": "Request a review",
+        "nodes": [
+          {
+            "id": "id-8",
+            "name": "root",
+            "type": "code",
+            "label": "Closed job",
+            "isRoot": true,
+            "config": {
+              "type": "code",
+              "code": "\n      return { jobId: context.nodes.root.input.id }\n    "
+            },
+            "reviewConfig": null,
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
+            },
+            "configValueKinds": {
+              "code": "ts"
+            }
+          },
+          {
+            "id": "id-9",
+            "name": "record_request",
+            "type": "database",
+            "label": "Record the request",
+            "config": {
+              "type": "database",
+              "database": "crm",
+              "operation": "insert",
+              "run": "\n      return context.db.crm.review.create({\n        data: { jobId: context.nodes.root.output.jobId },\n      })\n    "
+            },
+            "reviewConfig": null,
+            "configValueKinds": {
+              "run": "ts"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "id-10",
+            "sourceNodeId": "id-8",
+            "targetNodeId": "id-9"
+          }
+        ]
+      }
+    ],
+    "schemas": [],
+    "triggers": [
+      {
+        "id": "id-11",
+        "name": "new_lead",
+        "resourceType": "data",
+        "resourceId": "id-12",
+        "workflowId": "id-1",
+        "data": {
+          "database": "crm",
+          "model": "Client",
+          "op": "created"
+        }
+      },
+      {
+        "id": "id-13",
+        "name": "job_closed",
+        "resourceType": "data",
+        "resourceId": "id-12",
+        "workflowId": "id-7",
+        "data": {
+          "database": "crm",
+          "model": "Job",
+          "op": "updated",
+          "when": {
+            "status": "closed"
+          }
+        }
+      }
+    ],
+    "secretBlocks": [
+      {
+        "id": "id-14",
+        "name": "ledger_keys",
+        "label": "",
+        "vars": ["LEDGERLINE_TOKEN"]
+      }
+    ],
+    "authBlocks": [
+      {
+        "id": "id-15",
+        "name": "ledgerline_bearer",
+        "label": "",
+        "authType": "bearer",
+        "secretBlockName": "ledger_keys",
+        "config": {
+          "token": "LEDGERLINE_TOKEN"
+        }
+      }
+    ],
+    "postgresBlocks": [],
+    "databaseBlocks": [
+      {
+        "id": "id-12",
+        "name": "crm",
+        "label": "CRM",
+        "description": "Clients, jobs and money for Marlow Kitchens",
+        "schema": "\n    /// Client\n    model Client {\n      id             String           @id @default(uuid(7))\n      /// Name\n      name           String\n      /// Email\n      email          String?\n      /// Phone\n      phone          String?\n      /// Address\n      address        String?\n      /// Designer\n      designerId     String?\n      /// Source\n      source         LeadSource       @default(website)\n      createdAt      DateTime         @default(now())\n      updatedAt      DateTime         @updatedAt\n      jobs           Job[]\n      propertyRecords PropertyRecord[]\n    }\n\n    /// Job\n    model Job {\n      id         String    @id @default(uuid(7))\n      /// Job\n      title      String\n      /// Reference\n      ref        String\n      /// Status\n      status     JobStatus @default(active)\n      /// Designer\n      designerId String?\n      client     Client    @relation(fields: [clientId], references: [id])\n      clientId   String\n      /// Contract value (cents)\n      valueCents Int       @default(0)\n      /// Notes\n      notes      String?\n      updatedAt  DateTime  @updatedAt\n      reviews    Review[]\n      payments   Payment[]\n    }\n\n    /// Review\n    model Review {\n      id        String   @id @default(uuid(7))\n      job       Job      @relation(fields: [jobId], references: [id])\n      jobId     String\n      /// Requested\n      requested DateTime @default(now())\n      /// Rating\n      rating    Int?\n      /// Comment\n      comment   String?\n    }\n\n    /// Payment\n    model Payment {\n      id          String        @id @default(uuid(7))\n      job         Job           @relation(fields: [jobId], references: [id])\n      jobId       String\n      /// Amount (cents)\n      amountCents Int\n      /// Method\n      method      PaymentMethod\n      /// Invoice\n      invoiceRef  String?\n      receivedAt  DateTime      @default(now())\n    }\n\n    /// Property record\n    model PropertyRecord {\n      id                 String  @id @default(uuid(7))\n      client             Client  @relation(fields: [clientId], references: [id])\n      clientId           String\n      /// Parcel\n      parcel             String\n      /// Assessed value (cents)\n      assessedValueCents Int?\n      /// Notes\n      notes              String?\n    }\n\n    enum JobStatus {\n      active\n      stalled\n      lost\n      closed\n    }\n\n    enum LeadSource {\n      website\n      referral\n      showroom\n    }\n\n    enum PaymentMethod {\n      card\n      check\n      transfer\n    }\n  ",
+        "schemaChecksum": "b8d005600313b31928775aeb0a99a43d43cb1ca3b28ba1d06655d2e6fcd498f8",
+        "connections": [],
+        "models": [
+          {
+            "model": "Client",
+            "title": "name",
+            "search": ["name", "email", "phone"],
+            "timeline": true,
+            "unique": [
+              {
+                "name": "one_client_per_email",
+                "fields": ["email"],
+                "where": {
+                  "email": {
+                    "empty": false
+                  }
+                },
+                "message": "A client already has this email."
+              }
+            ],
+            "readonly": ["source"]
+          },
+          {
+            "model": "Job",
+            "title": "title",
+            "search": ["title", "ref", "notes"],
+            "timeline": true,
+            "unique": [
+              {
+                "name": "one_job_per_ref",
+                "fields": ["ref"],
+                "where": {
+                  "status": {
+                    "notIn": ["lost"]
+                  }
+                },
+                "message": "A job already has this reference."
+              }
+            ],
+            "immutable": ["ref", "clientId"],
+            "readonly": ["valueCents"],
+            "lock": {
+              "when": {
+                "status": "closed"
+              },
+              "except": ["notes"]
+            }
+          },
+          {
+            "model": "Review",
+            "timeline": true,
+            "immutable": ["jobId"]
+          },
+          {
+            "model": "Payment",
+            "title": "invoiceRef",
+            "timeline": true,
+            "appendOnly": true
+          },
+          {
+            "model": "PropertyRecord",
+            "title": "parcel",
+            "search": ["parcel"],
+            "unique": [
+              {
+                "name": "one_record_per_parcel",
+                "fields": ["clientId", "parcel"]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "databaseMigrations": [],
+    "diskBlocks": [],
+    "computerBlocks": [],
+    "operationBlocks": [],
+    "skillBlocks": [],
+    "agentBlocks": [],
+    "decisionBlocks": [],
+    "queryBlocks": [],
+    "channelBlocks": [],
+    "connectionBlocks": [
+      {
+        "id": "id-16",
+        "name": "marlow_slack",
+        "label": "Marlow Slack",
+        "provider": "slack"
+      },
+      {
+        "id": "id-17",
+        "name": "ledgerline",
+        "label": "Ledgerline invoicing",
+        "provider": "ledgerline",
+        "baseUrl": "https://api.ledgerline.example/v1",
+        "authRef": "ledgerline_bearer"
+      }
+    ],
+    "mcpBlocks": [],
+    "networkBlocks": [],
+    "connectorBlocks": [],
+    "actionBlocks": [
+      {
+        "id": "id-18",
+        "name": "slack_post_message",
+        "label": "Post a Slack message",
+        "provider": "slack",
+        "method": "POST",
+        "path": "/chat.postMessage",
+        "scopes": ["chat:write"],
+        "inputSchema": {
+          "type": "object",
+          "required": ["channel", "text"],
+          "properties": {
+            "channel": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": {
+          "type": "object",
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "ts": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "id-19",
+        "name": "create_invoice",
+        "label": "Create an invoice",
+        "provider": "ledgerline",
+        "method": "POST",
+        "path": "/customers/:customerId/invoices",
+        "inputSchema": {
+          "type": "object",
+          "required": ["customerId", "amountCents", "memo"],
+          "properties": {
+            "customerId": {
+              "type": "string"
+            },
+            "amountCents": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "memo": {
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": {
+          "type": "object",
+          "required": ["id", "status"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": ["draft", "sent", "paid"]
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "id-20",
+        "name": "get_invoice",
+        "label": "Read an invoice",
+        "provider": "ledgerline",
+        "method": "GET",
+        "path": "/invoices/{invoiceId}",
+        "inputSchema": {
+          "type": "object",
+          "required": ["invoiceId"],
+          "properties": {
+            "invoiceId": {
+              "type": "string"
+            }
+          }
+        },
+        "outputSchema": {
+          "type": "object",
+          "required": ["id", "status"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "amountCents": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    ],
+    "streams": [],
+    "views": [],
+    "apps": [
+      {
+        "id": "id-21",
+        "name": "command",
+        "label": "Marlow Command",
+        "description": "Leads, jobs, reviews and money in one place",
+        "kind": "web",
+        "path": "apps/command",
+        "framework": "tanstack_start",
+        "access": "staff",
+        "privateDatabase": false,
+        "databases": ["crm"],
+        "workflows": ["triage_lead", "request_review"],
+        "actions": ["slack_post_message", "create_invoice", "get_invoice"],
+        "pages": []
+      }
+    ],
+    "roles": [
+      {
+        "name": "designer",
+        "description": "Sales designer",
+        "match": [],
+        "assigned": true
+      },
+      {
+        "name": "accounting",
+        "description": "Accounting",
+        "match": [],
+        "assigned": true
+      },
+      {
+        "name": "viewer",
+        "description": "Look only",
+        "match": [],
+        "assigned": true
+      }
+    ],
+    "policies": [
+      {
+        "grants": [
+          {
+            "effect": "allow",
+            "role": "designer",
+            "database": "crm",
+            "read": "*",
+            "write": ["Client", "Job", "Review"],
+            "where": {
+              "Job": {
+                "designerId": "@me"
+              },
+              "Client": {
+                "anyOf": [
+                  {
+                    "designerId": "@me"
+                  },
+                  {
+                    "designerId": null
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "effect": "allow",
+            "role": "accounting",
+            "database": "crm",
+            "read": "*",
+            "write": ["Payment"]
+          },
+          {
+            "effect": "allow",
+            "role": "viewer",
+            "database": "crm",
+            "read": "*"
+          },
+          {
+            "effect": "deny",
+            "role": "viewer",
+            "database": "crm",
+            "models": ["PropertyRecord", "Payment"]
+          },
+          {
+            "effect": "allow",
+            "role": "designer",
+            "action": "slack_post_message"
+          },
+          {
+            "effect": "allow",
+            "role": "accounting",
+            "action": "create_invoice"
+          },
+          {
+            "effect": "allow",
+            "role": "accounting",
+            "action": "get_invoice"
+          }
+        ]
+      }
+    ],
+    "mockBlocks": [],
+    "playbookBlocks": []
+  },
+  "definitionFingerprint": "1893dcbd4f89a769658b952cdb464a438e7a22f1c2986c86824c1baadab019b4"
+}
