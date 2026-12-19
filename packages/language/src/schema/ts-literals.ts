@@ -1,5 +1,6 @@
 /**
- * Type strings embedded in virtual TS documents for @ts blocks.
+ * Type strings the JSON Schema converter and the editor's virtual TS documents
+ * for @ts blocks embed.
  * Use index signatures instead of lib utility types like Record so the checker
  * does not need default lib resolution (bundled LSP / extension contexts).
  */

@@ -7,7 +7,7 @@
  * APIs change.
  */
 
-import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
+import { SWIRLS_FILE_HANDLE_TS } from '@swirls/language'
 
 // --- Parallel.ai (parallel-web) ---
 

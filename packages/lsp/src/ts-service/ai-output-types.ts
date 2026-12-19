@@ -7,8 +7,7 @@ import ts from 'typescript'
 
 import { aiKindSchema } from '@swirls/definition/schemas'
 import type { ConfigValue, NodeDecl } from '@swirls/language'
-
-import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
+import { SWIRLS_FILE_HANDLE_TS } from '@swirls/language'
 
 /** One embedding. */
 const EMBED_VECTOR_TS = 'number[]'

@@ -93,7 +93,7 @@ describe('Marlow Kitchens workspace', () => {
   test('a data trigger points at its database block', () => {
     const definition = result.definition as DeploymentDefinition
     const crm = definition.databaseBlocks?.find((d) => d.name === 'crm')
-    const triggers = definition.triggers.filter((t) => t.resourceType === 'data')
+    const triggers = (definition.triggers ?? []).filter((t) => t.resourceType === 'data')
     expect(triggers.map((t) => t.name)).toEqual(['new_lead', 'job_closed'])
 
     for (const trigger of triggers) {

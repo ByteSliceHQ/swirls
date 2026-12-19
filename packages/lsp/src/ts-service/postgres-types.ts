@@ -1,4 +1,5 @@
 import type { NodeDecl, PostgresDecl, PostgresTableDecl } from '@swirls/language'
+import { schemaToTypeScript } from '@swirls/language'
 import {
   BRACE_PLACEHOLDER_RE,
   extractTablesFromSql,
@@ -6,7 +7,6 @@ import {
 } from '@swirls/language/postgres/sql-utils'
 
 import { aiOutputTypeString } from './ai-output-types'
-import { jsonSchemaToTsType } from './schema-to-ts'
 import {
   DISK_COPY_FILE_OUTPUT_TS,
   DISK_EXEC_OUTPUT_TS,
@@ -353,7 +353,7 @@ function tsFromSchemaProp(
     return 'unknown'
   }
 
-  return jsonSchemaToTsType(sub as Record<string, unknown>)
+  return schemaToTypeScript(sub as Record<string, unknown>)
 }
 
 /**
@@ -433,7 +433,7 @@ export function inferOutputTypeForNode(
 
     if (fields.select) {
       if (tableSchema) {
-        return `(${jsonSchemaToTsType(tableSchema)})[]`
+        return `(${schemaToTypeScript(tableSchema)})[]`
       }
 
       return 'Record<string, unknown>[]'

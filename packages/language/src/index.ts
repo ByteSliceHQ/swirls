@@ -236,11 +236,15 @@ export { validatePlaybookBlocks } from './playbook/validator'
 export { extractSqlParams, isReadOnlySqlHeuristic } from './query/sql-params'
 export { validateQueryBlocks } from './query/validator'
 export {
+  EMBEDDED_EMPTY_SECRETS,
+  EMBEDDED_OPEN_OBJECT,
   inlineNamedSchemaRefs,
   type NamedSchemaResolution,
   parseShape,
   resolveNamedSchemasFromDecls,
+  schemaToTypeScript,
   ShapeSyntaxError,
+  SWIRLS_FILE_HANDLE_TS,
   type ValidateSchemaFieldRefsOptions,
   validateSchemaFieldRefs,
   webhookSecretRefs,

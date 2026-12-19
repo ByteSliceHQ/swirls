@@ -12,24 +12,22 @@ import type {
   WorkflowDecl,
 } from '@swirls/language'
 import {
+  EMBEDDED_EMPTY_SECRETS,
+  EMBEDDED_OPEN_OBJECT,
   getLeafNodes,
   getLineageNodeNames,
   getMustRunNodeNames,
   getRootNode,
   resolveDecisionDefinition,
   resolveNamedSchemasFromDecls,
+  schemaToTypeScript,
+  SWIRLS_FILE_HANDLE_TS,
 } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
-import {
-  EMBEDDED_EMPTY_SECRETS,
-  EMBEDDED_OPEN_OBJECT,
-  SWIRLS_FILE_HANDLE_TS,
-} from './emitted-ts-literals'
 import { integrationOutputTypeString, type WorkspaceFileReader } from './integration-types'
 import { inferOutputTypeForNode } from './postgres-types'
 import { type DbClientScopeKind, renderDbContextField } from './prisma-client-types'
-import { jsonSchemaToTsType } from './schema-to-ts'
 
 export { getRootNode } from '@swirls/language'
 export {
@@ -457,7 +455,7 @@ function leafPartialOutputsTsType(
 
     const tsType =
       lit && typeof lit === 'object'
-        ? jsonSchemaToTsType(lit as Record<string, unknown>)
+        ? schemaToTypeScript(lit as Record<string, unknown>)
         : 'unknown'
 
     entries.push(`${safeName}${optional}: ${tsType}`)
@@ -548,14 +546,14 @@ export function generateContextTypePreamble(
 
   if (hasRootInput) {
     typeLines.push(
-      `type RootInput = ${jsonSchemaToTsType(rootInputLit as Record<string, unknown>)}`,
+      `type RootInput = ${schemaToTypeScript(rootInputLit as Record<string, unknown>)}`,
     )
 
     if (isRootContext) {
       nodeEntries.push(`    root: ${nodeShapeWithFormatted('input: RootInput', rootFmt)}`)
     } else if (isDownstream && hasRootOutput) {
       typeLines.push(
-        `type RootOutput = ${jsonSchemaToTsType(rootOutputLit as Record<string, unknown>)}`,
+        `type RootOutput = ${schemaToTypeScript(rootOutputLit as Record<string, unknown>)}`,
       )
 
       nodeEntries.push(
@@ -578,7 +576,7 @@ export function generateContextTypePreamble(
     )
   } else if (isDownstream && hasRootOutput) {
     typeLines.push(
-      `type RootOutput = ${jsonSchemaToTsType(rootOutputLit as Record<string, unknown>)}`,
+      `type RootOutput = ${schemaToTypeScript(rootOutputLit as Record<string, unknown>)}`,
     )
 
     nodeEntries.push(`    root: ${nodeShapeWithFormatted('output: RootOutput', rootFmt)}`)
@@ -666,7 +664,7 @@ export function generateContextTypePreamble(
 
       const itemType =
         streamSchemaLit && typeof streamSchemaLit === 'object'
-          ? jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
+          ? schemaToTypeScript(streamSchemaLit as Record<string, unknown>)
           : 'unknown'
 
       const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
@@ -688,7 +686,7 @@ export function generateContextTypePreamble(
         const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
 
         typeLines.push(
-          `type ${typeName} = ${jsonSchemaToTsType(outLit as Record<string, unknown>)}`,
+          `type ${typeName} = ${schemaToTypeScript(outLit as Record<string, unknown>)}`,
         )
 
         nodeEntries.push(
@@ -722,7 +720,7 @@ export function generateContextTypePreamble(
     if (schema && typeof schema === 'object' && !Array.isArray(schema)) {
       const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Review`
 
-      typeLines.push(`type ${typeName} = ${jsonSchemaToTsType(schema as Record<string, unknown>)}`)
+      typeLines.push(`type ${typeName} = ${schemaToTypeScript(schema as Record<string, unknown>)}`)
       reviewEntries.push(`    ${name}: ${typeName}`)
     }
   }
@@ -739,7 +737,7 @@ export function generateContextTypePreamble(
 
       if (!reviewEntries.some((e) => e.startsWith(`    ${nodeName}:`))) {
         typeLines.push(
-          `type ${typeName} = ${jsonSchemaToTsType(schema as Record<string, unknown>)}`,
+          `type ${typeName} = ${schemaToTypeScript(schema as Record<string, unknown>)}`,
         )
 
         reviewEntries.push(`    ${nodeName}: ${typeName}`)
@@ -780,7 +778,7 @@ export function generateContextTypePreamble(
 
     const iterT =
       iterLit && typeof iterLit === 'object'
-        ? jsonSchemaToTsType(iterLit as Record<string, unknown>)
+        ? schemaToTypeScript(iterLit as Record<string, unknown>)
         : 'unknown'
 
     const prevT = leafPartialOutputsTsType(graph, fileAst, workspace)
@@ -804,7 +802,7 @@ export function generateContextTypePreamble(
 
     const iterT =
       iterLit && typeof iterLit === 'object'
-        ? jsonSchemaToTsType(iterLit as Record<string, unknown>)
+        ? schemaToTypeScript(iterLit as Record<string, unknown>)
         : 'unknown'
 
     const prevT = bodyGraph
@@ -941,12 +939,12 @@ export function generateStreamBlockContextPreamble(
 
   if (hasRootInput && rootNode) {
     typeLines.push(
-      `type RootInput = ${jsonSchemaToTsType(rootInputLit as Record<string, unknown>)}`,
+      `type RootInput = ${schemaToTypeScript(rootInputLit as Record<string, unknown>)}`,
     )
 
     if (hasRootOutput) {
       typeLines.push(
-        `type RootOutput = ${jsonSchemaToTsType(rootOutputLit as Record<string, unknown>)}`,
+        `type RootOutput = ${schemaToTypeScript(rootOutputLit as Record<string, unknown>)}`,
       )
 
       nodeEntries.push(
@@ -964,7 +962,7 @@ export function generateStreamBlockContextPreamble(
   } else if (rootNode) {
     if (hasRootOutput) {
       typeLines.push(
-        `type RootOutput = ${jsonSchemaToTsType(rootOutputLit as Record<string, unknown>)}`,
+        `type RootOutput = ${schemaToTypeScript(rootOutputLit as Record<string, unknown>)}`,
       )
 
       nodeEntries.push(`    root: ${nodeShapeWithFormatted('output: RootOutput', rootFmt)}`)
@@ -1020,7 +1018,7 @@ export function generateStreamBlockContextPreamble(
 
       const itemType =
         streamSchemaLit && typeof streamSchemaLit === 'object'
-          ? jsonSchemaToTsType(streamSchemaLit as Record<string, unknown>)
+          ? schemaToTypeScript(streamSchemaLit as Record<string, unknown>)
           : 'unknown'
 
       const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
@@ -1042,7 +1040,7 @@ export function generateStreamBlockContextPreamble(
         const typeName = `${name.charAt(0).toUpperCase()}${name.slice(1)}Output`
 
         typeLines.push(
-          `type ${typeName} = ${jsonSchemaToTsType(outLit as Record<string, unknown>)}`,
+          `type ${typeName} = ${schemaToTypeScript(outLit as Record<string, unknown>)}`,
         )
 
         nodeEntries.push(
