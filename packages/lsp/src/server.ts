@@ -43,6 +43,7 @@ import {
 } from '@swirls/language/workspace'
 
 import { getAiNodeOptionsDiagnostics } from './ai-validation'
+import { getBackendHover } from './backend-hover'
 import { getBlockContext, getCompletions, getNodeContextAtPosition } from './completions'
 import { getDefinition } from './definition'
 import {
@@ -1405,7 +1406,8 @@ connection.onHover((params) => {
 
       const harnessHover =
         getHarnessHover(doc, params.position, result.ast) ??
-        getComputerKeyHover(doc, params.position, result.ast)
+        getComputerKeyHover(doc, params.position, result.ast) ??
+        getBackendHover(doc, params.position, result.ast)
 
       if (harnessHover) {
         return {

@@ -362,4 +362,10 @@ describe('completions for the primitives keys', () => {
     const labels = getCompletions(doc, { line: 1, character: 2 }).map((item) => item.label)
     expect(labels).toEqual(expect.arrayContaining(['stream:', 'filter', 'enabled']))
   })
+
+  test('trigger body offers data:, when and target', () => {
+    const doc = createDoc('trigger t {\n  \n}\n')
+    const labels = getCompletions(doc, { line: 1, character: 2 }).map((item) => item.label)
+    expect(labels).toEqual(expect.arrayContaining(['data:', 'when', 'target']))
+  })
 })
