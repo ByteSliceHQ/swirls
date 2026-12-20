@@ -4,6 +4,12 @@ import { appAudiencePolicySchema } from './app-audience'
 import { appAvatarSchema } from './app-avatar'
 import { appBrandTokensSchema } from './app-brand-tokens'
 import { APP_THEMES } from './app-themes'
+import {
+  databaseGrantModelsSchema,
+  databaseModelSettingsSchema,
+  dataConditionSchema,
+  dataTriggerSourceSchema,
+} from './business-data'
 import { connectionModePairError } from './connection-mode'
 import { decisionDefinitionSchema } from './decision'
 import { deviceOsSchema } from './device'
@@ -526,6 +532,12 @@ export const deploymentDefinitionDatabaseBlockSchema = z.object({
   schemaChecksum: z.string(),
   /** Declared named connections for direct application access. */
   connections: z.array(deploymentDefinitionDatabaseConnectionSchema).default([]),
+  /**
+   * `model <Name> { … }` settings: how the platform treats each model's rows.
+   * The schema text stays verbatim; the runtime writes what Prisma can own
+   * (a `unique … where` as `@@unique(…, where: …)`) into the schema it pushes.
+   */
+  models: z.array(databaseModelSettingsSchema).optional(),
 })
 
 /**
@@ -903,6 +915,8 @@ export const deploymentDefinitionAppSchema = z.object({
   streams: z.array(z.string().min(1)).optional(),
   /** `disk` names this app may access. */
   disks: z.array(z.string().min(1)).optional(),
+  /** `action` block names this app may call directly. */
+  actions: z.array(z.string().min(1)).optional(),
   /** Secret references (`block.VAR`) injected into this app. */
   secrets: z.array(deploymentDefinitionAppSecretRefSchema).optional(),
   /** Pre-cutover database migration command (e.g. `"bun run db:migrate"`). */
@@ -968,8 +982,13 @@ export const deploymentDefinitionTriggerSchema = z
     id: uuidLike,
     name: z.string(),
     resourceType: triggerTypeSchema,
-    /** The form, webhook, schedule or stream block that fires the trigger. */
+    /**
+     * The form, webhook, schedule or stream block that fires the trigger; for
+     * a `data` trigger, the database block.
+     */
     resourceId: uuidLike,
+    /** `data` triggers only: which change of which model fires it. */
+    data: dataTriggerSourceSchema.optional(),
     workflowId: uuidLike.optional(),
     goalId: uuidLike.optional(),
     swarmId: uuidLike.optional(),
@@ -1032,6 +1051,22 @@ export const deploymentDefinitionTriggerSchema = z
         message: 'Only a stream trigger takes a filter',
       })
     }
+
+    if (trigger.resourceType === 'data' && trigger.data === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['data'],
+        message: 'A data trigger requires data { database, model, op }',
+      })
+    }
+
+    if (trigger.resourceType !== 'data' && trigger.data !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['data'],
+        message: 'Only a data trigger takes data',
+      })
+    }
   })
 
 /** One condition inside a role's `match { }` (eq for scalar, in for list). */
@@ -1041,11 +1076,15 @@ export const deploymentDefinitionClaimConditionSchema = z.object({
   values: z.array(z.string()),
 })
 
-/** `role <name> { match { … } }` — claim-derived access role. */
+/**
+ * `role <name> { match { … } }` — claim-derived access role. A role with no
+ * `match` is assigned to people (`assigned: true`) rather than matched.
+ */
 export const deploymentDefinitionRoleSchema = z.object({
   name: z.string(),
   description: z.string().optional(),
   match: z.array(deploymentDefinitionClaimConditionSchema),
+  assigned: z.boolean().optional(),
 })
 
 /** `allow|deny <role> -> agent <name>|*` grant. */
@@ -1063,6 +1102,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     access: z.never().optional(),
     workflows: z.array(z.string()).optional(),
     tools: z.array(z.string()).optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
   }),
   policyGrantBase.extend({
     workflow: z
@@ -1075,6 +1116,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     access: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
   }),
   policyGrantBase.extend({
     goal: z
@@ -1087,6 +1130,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     access: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
   }),
   policyGrantBase.extend({
     swarm: z
@@ -1099,6 +1144,43 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     goal: z.never().optional(),
     workflows: z.never().optional(),
     tools: z.never().optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
+  }),
+  /**
+   * `allow|deny <role> -> database <name> { read, write, where <Model>: { … } }`
+   * or `deny <role> -> database <name> { models: [...] }`.
+   */
+  policyGrantBase.extend({
+    database: z.string().min(1),
+    /** Models the role may read (`*` for all). */
+    read: databaseGrantModelsSchema.optional(),
+    /** Models the role may write (`*` for all). */
+    write: databaseGrantModelsSchema.optional(),
+    /** Rows of each model the role reaches; absent: every row. */
+    where: z.record(z.string(), dataConditionSchema).optional(),
+    /** Deny form: these models, entirely. */
+    models: z.array(z.string().min(1)).optional(),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
+    goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+    action: z.never().optional(),
+  }),
+  /** `allow|deny <role> -> action <name>`: an action block an app may call. */
+  policyGrantBase.extend({
+    action: z.string().min(1),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
+    goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+    database: z.never().optional(),
   }),
 ])
 
@@ -1505,6 +1587,26 @@ export const deploymentDefinitionSchema = z
       }
     }
 
+    const databaseById = new Map((val.databaseBlocks ?? []).map((d) => [d.id, d.name]))
+    const databaseNames = new Set(databaseById.values())
+    const actionNames = new Set((val.actionBlocks ?? []).map((a) => a.name))
+
+    for (const [ti, trigger] of (val.triggers ?? []).entries()) {
+      if (trigger.resourceType !== 'data' || trigger.data === undefined) {
+        continue
+      }
+
+      const databaseName = databaseById.get(trigger.resourceId)
+
+      if (databaseName === undefined || databaseName !== trigger.data.database) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['triggers', ti, 'resourceId'],
+          message: `Trigger "${trigger.name}" references unknown database "${trigger.data.database}"`,
+        })
+      }
+    }
+
     for (const [pi, policy] of (val.policies ?? []).entries()) {
       for (const [gi, grant] of policy.grants.entries()) {
         if ('swarm' in grant && grant.swarm && !swarmNames.has(grant.swarm)) {
@@ -1512,6 +1614,34 @@ export const deploymentDefinitionSchema = z
             code: 'custom',
             path: ['policies', pi, 'grants', gi, 'swarm'],
             message: `Policy references unknown swarm "${grant.swarm}"`,
+          })
+        }
+
+        if ('database' in grant && grant.database && !databaseNames.has(grant.database)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['policies', pi, 'grants', gi, 'database'],
+            message: `Policy references unknown database "${grant.database}"`,
+          })
+        }
+
+        if ('action' in grant && grant.action && !actionNames.has(grant.action)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['policies', pi, 'grants', gi, 'action'],
+            message: `Policy references unknown action "${grant.action}"`,
+          })
+        }
+      }
+    }
+
+    for (const [ai, app] of (val.apps ?? []).entries()) {
+      for (const [ni, actionName] of (app.actions ?? []).entries()) {
+        if (!actionNames.has(actionName)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['apps', ai, 'actions', ni],
+            message: `App "${app.name}" references unknown action "${actionName}"`,
           })
         }
       }
@@ -1590,6 +1720,33 @@ export {
   type SwarmNodeAction,
   type SwarmTriggerAction,
 } from './swarm'
+export {
+  DATA_CONDITION_MAX_TESTS,
+  DATA_CONDITION_ME,
+  DATA_CONDITION_OPERATORS,
+  DATA_TRIGGER_OPS,
+  databaseGrantModelsSchema,
+  databaseModelLockSchema,
+  databaseModelSettingsSchema,
+  databaseModelUniqueRuleSchema,
+  dataConditionMemberSchema,
+  dataConditionSchema,
+  dataScalarSchema,
+  dataTriggerOpSchema,
+  dataTriggerSourceSchema,
+  dataValueTestSchema,
+  type DatabaseGrantModels,
+  type DatabaseModelLock,
+  type DatabaseModelSettings,
+  type DatabaseModelUniqueRule,
+  type DataCondition,
+  type DataConditionMember,
+  type DataConditionOperator,
+  type DataScalar,
+  type DataTriggerOp,
+  type DataTriggerSource,
+  type DataValueTest,
+} from './business-data'
 
 export type DeploymentDefinition = z.infer<typeof deploymentDefinitionSchema>
 export type DeploymentDefinitionView = z.infer<typeof deploymentDefinitionViewSchema>

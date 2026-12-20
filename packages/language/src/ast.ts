@@ -7,6 +7,7 @@ import type { AgentDecl } from './agent/ast'
 import type { AppDecl } from './app/ast'
 import type { ChannelDecl } from './channel/ast'
 import type { ComputerDecl } from './computer/ast'
+import type { ConditionDecl } from './condition/ast'
 import type { ConnectionDecl } from './connection/ast'
 import type { ConnectorDecl } from './connector/ast'
 import type { DatabaseDecl, MigrationDecl } from './database/ast'
@@ -43,7 +44,15 @@ export type {
   ComputerRepoValue,
 } from './computer/ast'
 export type { ConnectorDecl } from './connector/ast'
-export type { DatabaseDecl, MigrationDecl, PrismaBlockInfo } from './database/ast'
+export type {
+  DatabaseDecl,
+  DatabaseLockDecl,
+  DatabaseModelSettingsDecl,
+  DatabaseUniqueRuleDecl,
+  FieldListDecl,
+  MigrationDecl,
+  PrismaBlockInfo,
+} from './database/ast'
 export type { DiskDecl } from './disk/ast'
 export {
   GOAL_BUILTIN_OPTIMIZE_METRICS,
@@ -65,7 +74,22 @@ export type {
 } from './network/ast'
 export type { OperationCommandDecl, OperationDecl } from './operation/ast'
 export type { PostgresDecl, PostgresTableDecl, SqlBlock, TsBlock } from './postgres/ast'
-export type { ClaimCondition, PolicyDecl, PolicyGrant, RoleDecl } from './rbac/ast'
+export type {
+  ClaimCondition,
+  DatabaseGrantFields,
+  DatabaseGrantModelsDecl,
+  DatabaseGrantWhereDecl,
+  PolicyDecl,
+  PolicyGrant,
+  RoleDecl,
+} from './rbac/ast'
+export type {
+  ConditionDecl,
+  ConditionFieldDecl,
+  ConditionScalar,
+  ConditionScalarDecl,
+  ConditionTestDecl,
+} from './condition/ast'
 export type { SkillDecl } from './skill/ast'
 
 export type { StreamDecl, StreamRetentionDecl, StreamVersionDecl }
@@ -404,7 +428,10 @@ export interface WorkflowDecl {
   range: SourceRange
 }
 
-export type TriggerType = 'form' | 'webhook' | 'schedule' | 'stream'
+export type TriggerType = 'form' | 'webhook' | 'schedule' | 'stream' | 'data'
+
+/** The change a `data` trigger fires on. */
+export type DataTriggerOp = 'created' | 'updated' | 'deleted'
 
 export interface TriggerDecl {
   id?: string
@@ -434,6 +461,16 @@ export interface TriggerDecl {
   swarmActionRange?: SourceRange
   /** Explicitly written target kind when author wrote `-> goal`, `-> workflow`, or `-> swarm`. */
   targetKind?: 'workflow' | 'goal' | 'swarm'
+  /**
+   * `data: crm.Job.updated`: the model (`Job`) and the change (`updated`).
+   * `resourceName` holds the database (`crm`).
+   */
+  dataModel?: string
+  dataModelRange?: SourceRange
+  dataOp?: DataTriggerOp
+  dataOpRange?: SourceRange
+  /** `when: { … }` on a `data` trigger: fires on the transition into a match. */
+  when?: ConditionDecl
   /** Resolved UUIDs for deploy payloads; not produced by the parser. */
   resourceId?: string
   workflowId?: string

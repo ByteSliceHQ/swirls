@@ -726,6 +726,11 @@ const TRIGGER_RESOURCE_PREFIXES: CompletionItem[] = [
     kind: CompletionItemKind.Keyword,
     detail: 'Stream trigger: runs for each new record of a stream',
   },
+  {
+    label: 'data:',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Data trigger: runs when a row is created, updated or deleted (data: db.Model.op)',
+  },
 ]
 
 /** What each ai kind outputs. Keyed by kind, so a kind added to the definition must be described. */
@@ -813,6 +818,16 @@ const TRIGGER_PROPERTIES: CompletionItem[] = [
     label: 'filter',
     kind: CompletionItemKind.Property,
     detail: 'Stream triggers: which records fire it, as a filter object or @ts returning one',
+  },
+  {
+    label: 'when',
+    kind: CompletionItemKind.Property,
+    detail: 'Data triggers on created or updated: which rows fire it, as { field: value, … }',
+  },
+  {
+    label: 'target',
+    kind: CompletionItemKind.Property,
+    detail: 'What the trigger runs: workflow <name>, goal <name> or swarm <name>',
   },
 ]
 

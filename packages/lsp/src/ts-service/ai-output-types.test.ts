@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 
 import { aiKindSchema } from '@swirls/definition/schemas'
-import { type NodeDecl, parse } from '@swirls/language'
+import { type NodeDecl, parse, SWIRLS_FILE_HANDLE_TS } from '@swirls/language'
 
 import { aiOutputTypeString, aiPromptReturnTypeString } from './ai-output-types'
 import { getVirtualDiagnostics, toDocumentDiagnostics } from './block-diagnostics'
-import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
 import { buildVirtualTsContent, collectTsBlocks } from './virtual-docs'
 
 /** An ai node of `kind` whose body also holds `fields`. */

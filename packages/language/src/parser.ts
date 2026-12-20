@@ -7,7 +7,9 @@ import { parseAgentBlock } from './agent/parser'
 import { parseAppBlock } from './app/parser'
 import type {
   AuthDecl,
+  ConditionDecl,
   ConfigValue,
+  DataTriggerOp,
   EdgeDecl,
   FormDecl,
   FormVisibility,
@@ -28,6 +30,7 @@ import type {
 import { isReviewCodeField } from './ast'
 import { parseChannelBlock } from './channel/parser'
 import { parseComputerBlock } from './computer/parser'
+import { parseCondition } from './condition/parser'
 import { parseConnectionBlock } from './connection/parser'
 import { parseConnectorBlock } from './connector/parser'
 import { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
@@ -3453,6 +3456,12 @@ class Parser {
     let enabled: boolean | undefined
     let filter: ConfigValue | undefined
     let bindingSeen = false
+    let targetSeen = false
+    let dataModel: string | undefined
+    let dataModelRange: SourceRange | undefined
+    let dataOp: DataTriggerOp | undefined
+    let dataOpRange: SourceRange | undefined
+    let when: ConditionDecl | undefined
 
     while (!this.eof()) {
       const t = this.peek()
@@ -3482,6 +3491,81 @@ class Parser {
       this.advance()
       this.advance()
 
+      if (key === 'data') {
+        const binding = this.parseDataTriggerBinding()
+
+        if (bindingSeen) {
+          this.error(
+            `Trigger "${String(nameTok.value)}" has more than one source; write one per trigger`,
+            t,
+          )
+
+          continue
+        }
+
+        bindingSeen = true
+
+        if (binding) {
+          resourceType = 'data'
+          resourceName = binding.database
+          resourceNameRange = binding.databaseRange
+          dataModel = binding.model
+          dataModelRange = binding.modelRange
+          dataOp = binding.op
+          dataOpRange = binding.opRange
+
+          if (binding.target) {
+            targetSeen = true
+            workflowName = binding.target.workflowName
+            workflowNameRange = binding.target.workflowNameRange
+            goalName = binding.target.goalName
+            goalNameRange = binding.target.goalNameRange
+            swarmName = binding.target.swarmName
+            swarmNameRange = binding.target.swarmNameRange
+            swarmChannel = binding.target.swarmChannel
+            swarmChannelRange = binding.target.swarmChannelRange
+            targetKind = binding.target.targetKind
+          }
+        }
+
+        continue
+      }
+
+      if (key === 'target') {
+        const target = this.parseTriggerTarget()
+
+        if (targetSeen || (bindingSeen && resourceType !== 'data')) {
+          this.error(`Trigger "${String(nameTok.value)}" has more than one target`, t)
+          continue
+        }
+
+        targetSeen = true
+
+        if (target) {
+          workflowName = target.workflowName
+          workflowNameRange = target.workflowNameRange
+          goalName = target.goalName
+          goalNameRange = target.goalNameRange
+          swarmName = target.swarmName
+          swarmNameRange = target.swarmNameRange
+          swarmChannel = target.swarmChannel
+          swarmChannelRange = target.swarmChannelRange
+          targetKind = target.targetKind
+        }
+
+        continue
+      }
+
+      if (key === 'when') {
+        const condition = parseCondition(this.delegate())
+
+        if (condition) {
+          when = condition
+        }
+
+        continue
+      }
+
       if (isTriggerType(key)) {
         const binding = this.parseTriggerBinding(key)
 
@@ -3497,6 +3581,11 @@ class Parser {
         bindingSeen = true
 
         if (binding) {
+          if (targetSeen) {
+            this.error(`Trigger "${String(nameTok.value)}" has more than one target`, t)
+          }
+
+          targetSeen = true
           resourceType = key
           resourceName = binding.resourceName
           resourceNameRange = binding.resourceNameRange
@@ -3569,7 +3658,7 @@ class Parser {
       }
 
       this.error(
-        `Unknown trigger property "${key}"; expected form:, webhook:, schedule: or stream: and a binding, enabled, filter, or as`,
+        `Unknown trigger property "${key}"; expected form:, webhook:, schedule:, stream: or data: and a binding, target, when, enabled, filter, or as`,
         t,
       )
 
@@ -3595,11 +3684,101 @@ class Parser {
       ...(swarmChannel !== undefined ? { swarmChannel, swarmChannelRange } : {}),
       ...(swarmAction !== undefined ? { swarmAction, swarmActionRange } : {}),
       targetKind,
+      ...(dataModel !== undefined ? { dataModel, dataModelRange } : {}),
+      ...(dataOp !== undefined ? { dataOp, dataOpRange } : {}),
+      ...(when ? { when } : {}),
       docComment,
       enabled,
       ...(filter ? { filter } : {}),
       range: rangeFromTokens(start, end ?? nameTok),
     }
+  }
+
+  /**
+   * The rest of `data: <database>.<Model>.<created|updated|deleted>` after the
+   * colon, with an optional `-> <target>` (the target may also be written as
+   * `target:`).
+   */
+  private parseDataTriggerBinding(): {
+    database: string
+    databaseRange: SourceRange
+    model?: string
+    modelRange?: SourceRange
+    op?: DataTriggerOp
+    opRange?: SourceRange
+    target?: ReturnType<Parser['parseTriggerTarget']>
+  } | null {
+    const dbTok = this.peek()
+
+    if (!dbTok || (dbTok.kind !== 'identifier' && dbTok.kind !== 'keyword')) {
+      this.error('Expected <database>.<Model>.<created|updated|deleted> after "data:"', dbTok)
+      return null
+    }
+
+    this.advance()
+
+    const result: {
+      database: string
+      databaseRange: SourceRange
+      model?: string
+      modelRange?: SourceRange
+      op?: DataTriggerOp
+      opRange?: SourceRange
+      target?: ReturnType<Parser['parseTriggerTarget']>
+    } = { database: String(dbTok.value), databaseRange: { ...dbTok.range } }
+
+    if (!this.expect('dot')) {
+      this.error(
+        `Expected ".<Model>.<created|updated|deleted>" after data: ${String(dbTok.value)}`,
+        this.peek(),
+      )
+
+      return result
+    }
+
+    const modelTok = this.peek()
+
+    if (!modelTok || (modelTok.kind !== 'identifier' && modelTok.kind !== 'keyword')) {
+      this.error(`Expected a model name after data: ${String(dbTok.value)}.`, modelTok)
+      return result
+    }
+
+    this.advance()
+    result.model = String(modelTok.value)
+    result.modelRange = { ...modelTok.range }
+
+    if (!this.expect('dot')) {
+      this.error(
+        `Expected ".created", ".updated" or ".deleted" after data: ${result.database}.${result.model}`,
+        this.peek(),
+      )
+
+      return result
+    }
+
+    const opTok = this.peek()
+
+    if (!opTok || (opTok.kind !== 'identifier' && opTok.kind !== 'keyword')) {
+      this.error('Expected created, updated or deleted', opTok)
+      return result
+    }
+
+    this.advance()
+    const op = String(opTok.value)
+
+    if (isDataTriggerOp(op)) {
+      result.op = op
+      result.opRange = { ...opTok.range }
+    } else {
+      this.error(`Unknown data change "${op}"; expected created, updated or deleted`, opTok)
+    }
+
+    if (this.peek()?.kind === 'arrow') {
+      this.advance()
+      result.target = this.parseTriggerTarget()
+    }
+
+    return result
   }
 
   /**
@@ -3634,6 +3813,34 @@ class Parser {
       return null
     }
 
+    const target = this.parseTriggerTarget()
+
+    if (!target) {
+      return null
+    }
+
+    return {
+      resourceName: String(resTok.value),
+      resourceNameRange: { ...resTok.range },
+      ...target,
+    }
+  }
+
+  /**
+   * A trigger's target after `->` (or after `target:`): `workflow <name>`,
+   * `goal <name>`, `swarm <name>.<channel>`, or a bare name.
+   */
+  private parseTriggerTarget(): {
+    workflowName: string
+    workflowNameRange?: SourceRange
+    goalName?: string
+    goalNameRange?: SourceRange
+    swarmName?: string
+    swarmNameRange?: SourceRange
+    swarmChannel?: string
+    swarmChannelRange?: SourceRange
+    targetKind?: 'workflow' | 'goal' | 'swarm'
+  } | null {
     const first = this.peek()
     const second = this.tokens[this.index + 1]
 
@@ -3672,8 +3879,6 @@ class Parser {
       }
 
       return {
-        resourceName: String(resTok.value),
-        resourceNameRange: { ...resTok.range },
         workflowName: '',
         swarmName: String(swarmNameTok.value),
         swarmNameRange: { ...swarmNameTok.range },
@@ -3694,8 +3899,6 @@ class Parser {
 
       if (first.value === 'goal') {
         return {
-          resourceName: String(resTok.value),
-          resourceNameRange: { ...resTok.range },
           workflowName: '',
           goalName: String(second.value),
           goalNameRange: { ...second.range },
@@ -3704,8 +3907,6 @@ class Parser {
       }
 
       return {
-        resourceName: String(resTok.value),
-        resourceNameRange: { ...resTok.range },
         workflowName: String(second.value),
         workflowNameRange: { ...second.range },
         targetKind: 'workflow',
@@ -3716,8 +3917,6 @@ class Parser {
       this.advance()
 
       return {
-        resourceName: String(resTok.value),
-        resourceNameRange: { ...resTok.range },
         workflowName: String(first.value),
         workflowNameRange: { ...first.range },
       }
@@ -3728,7 +3927,13 @@ class Parser {
   }
 }
 
-const TRIGGER_TYPES: readonly TriggerType[] = ['form', 'webhook', 'schedule', 'stream']
+const TRIGGER_TYPES: readonly TriggerType[] = ['form', 'webhook', 'schedule', 'stream', 'data']
+
+const DATA_TRIGGER_OPS: readonly DataTriggerOp[] = ['created', 'updated', 'deleted']
+
+function isDataTriggerOp(value: string): value is DataTriggerOp {
+  return DATA_TRIGGER_OPS.some((op) => op === value)
+}
 
 function isTriggerType(value: string): value is TriggerType {
   return TRIGGER_TYPES.some((type) => type === value)

@@ -11,9 +11,18 @@ import {
 import type { SwarmAccessLevel } from '@swirls/definition/swarm'
 
 import type { SourceRange } from '../ast'
+import { parseCondition } from '../condition/parser'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
-import type { ClaimCondition, FilePolicySettings, PolicyDecl, PolicyGrant, RoleDecl } from './ast'
+import type {
+  ClaimCondition,
+  DatabaseGrantFields,
+  DatabaseGrantModelsDecl,
+  FilePolicySettings,
+  PolicyDecl,
+  PolicyGrant,
+  RoleDecl,
+} from './ast'
 
 function rangeFromTokens(start: Token, end: Token): SourceRange {
   return {
@@ -252,6 +261,7 @@ export function parseRoleBlock(
   let description: string | undefined
   let descriptionRange: SourceRange | undefined
   let match: ClaimCondition[] = []
+  let matchRange: SourceRange | undefined
 
   while (!d.eof()) {
     const t = d.peek()
@@ -267,6 +277,7 @@ export function parseRoleBlock(
 
     if (t.kind === 'keyword' && t.value === 'match') {
       d.advance()
+      matchRange = { ...t.range }
       match = parseMatchBlock(d)
       continue
     }
@@ -305,6 +316,7 @@ export function parseRoleBlock(
     description,
     descriptionRange,
     match,
+    ...(matchRange ? { matchRange } : {}),
     docComment,
     range: rangeFromTokens(start, end ?? nameTok),
   }
@@ -356,6 +368,156 @@ function parseNameList(
   return { names, ranges }
 }
 
+/** `*` or `[Model, …]` after `read:` / `write:`. */
+function parseGrantModels(d: ResourceParserDelegate, key: string): DatabaseGrantModelsDecl | null {
+  const t = d.peek()
+
+  if (t?.kind === 'star') {
+    d.advance()
+    return { all: true, range: { ...t.range } }
+  }
+
+  if (t?.kind === 'lbracket') {
+    const list = parseNameList(d)
+
+    if (!list) {
+      return null
+    }
+
+    return {
+      all: false,
+      names: list.names,
+      ranges: list.ranges,
+      range: { start: { ...t.range.start }, end: { ...(list.ranges.at(-1) ?? t.range).end } },
+    }
+  }
+
+  d.error(`${key} must be * or a list of models: [Client, Job]`, t)
+
+  if (t && t.kind !== 'rbrace') {
+    d.parseValue()
+  }
+
+  return null
+}
+
+/**
+ * The body of a database grant:
+ * `{ read: *|[…], write: *|[…], where <Model>: { … }, models: [...] }`.
+ */
+function parseDatabaseGrantBody(
+  d: ResourceParserDelegate,
+): { fields: DatabaseGrantFields; endTok: Token } | null {
+  const open = d.advance()
+
+  if (!open) {
+    return null
+  }
+
+  const fields: DatabaseGrantFields = {}
+
+  while (!d.eof()) {
+    const t = d.peek()
+
+    if (!t || t.kind === 'rbrace') {
+      break
+    }
+
+    if (t.kind === 'block_comment' || t.kind === 'comma') {
+      d.advance()
+      continue
+    }
+
+    if (t.kind !== 'identifier' && t.kind !== 'keyword') {
+      d.error('Expected read, write, where <Model>, or models in a database grant', t)
+      d.advance()
+      continue
+    }
+
+    d.advance()
+    const key = String(t.value)
+
+    if (key === 'where' && d.peek()?.kind !== 'colon') {
+      const modelTok = d.peek()
+
+      if (!modelTok || modelTok.kind !== 'identifier') {
+        d.error('Expected a model name after where (where Job: { … })', modelTok)
+        continue
+      }
+
+      d.advance()
+
+      if (!d.expect('colon')) {
+        d.error(`Expected : after where ${String(modelTok.value)}`, d.peek())
+        continue
+      }
+
+      const condition = parseCondition(d)
+
+      if (condition) {
+        fields.where = [
+          ...(fields.where ?? []),
+          {
+            model: String(modelTok.value),
+            modelRange: { ...modelTok.range },
+            condition,
+            range: { start: { ...t.range.start }, end: { ...condition.range.end } },
+          },
+        ]
+      }
+
+      continue
+    }
+
+    if (!d.expect('colon')) {
+      d.error(`Expected : after ${key}`, d.peek())
+      continue
+    }
+
+    if (key === 'read' || key === 'write') {
+      const models = parseGrantModels(d, key)
+
+      if (models) {
+        fields[key] = models
+      }
+
+      continue
+    }
+
+    if (key === 'models') {
+      const list = parseNameList(d)
+
+      if (list) {
+        fields.models = list.names
+        fields.modelsRanges = list.ranges
+      }
+
+      continue
+    }
+
+    if (key === 'where') {
+      d.error('Write where with its model: where Job: { … }', t)
+      d.parseValue()
+      continue
+    }
+
+    d.error(
+      `Unknown database grant property "${key}"; expected read, write, where <Model>, models`,
+      t,
+    )
+
+    d.parseValue()
+  }
+
+  const end = d.expect('rbrace')
+
+  if (!end) {
+    d.error('Expected } to close the database grant', d.peek())
+  }
+
+  return { fields, endTok: end ?? open }
+}
+
 /** Parse one `allow|deny <role> -> agent <name>|* { … }` grant. */
 function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): PolicyGrant | null {
   const effectTok = d.advance() // 'allow' | 'deny'
@@ -389,14 +551,27 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       (agentKw.value === 'agent' ||
         agentKw.value === 'workflow' ||
         agentKw.value === 'goal' ||
-        agentKw.value === 'swarm')
+        agentKw.value === 'swarm' ||
+        agentKw.value === 'database' ||
+        agentKw.value === 'action')
     )
   ) {
-    d.error('Expected `agent`, `workflow`, `goal`, or `swarm` after `->`', agentKw)
+    d.error(
+      'Expected `agent`, `workflow`, `goal`, `swarm`, `database`, or `action` after `->`',
+      agentKw,
+    )
+
     return null
   }
 
-  const targetKind = agentKw.value as 'agent' | 'workflow' | 'goal' | 'swarm'
+  const targetKind = agentKw.value as
+    | 'agent'
+    | 'workflow'
+    | 'goal'
+    | 'swarm'
+    | 'database'
+    | 'action'
+
   d.advance()
 
   const agentTok = d.advance()
@@ -410,6 +585,10 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       d.error('Goal grants must name one goal; wildcard grants are not supported', agentTok)
     } else if (targetKind === 'swarm') {
       d.error('Swarm grants must name one swarm; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'database') {
+      d.error('Database grants must name one database; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'action') {
+      d.error('Action grants must name one action; wildcard grants are not supported', agentTok)
     }
 
     agent = '*'
@@ -434,11 +613,32 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
   let accessRange: SourceRange | undefined
   let endTok: Token = agentTok ?? effectTok
 
+  if (targetKind === 'database') {
+    const body = d.peek()?.kind === 'lbrace' ? parseDatabaseGrantBody(d) : null
+
+    if (body) {
+      endTok = body.endTok
+    }
+
+    return {
+      effect,
+      effectRange: effectTok.range as SourceRange,
+      role: roleTok.value as string,
+      roleRange: roleTok.range as SourceRange,
+      database: agent,
+      agentRange,
+      ...body?.fields,
+      range: rangeFromTokens(effectTok, endTok),
+    }
+  }
+
   if (d.peek()?.kind === 'lbrace') {
     if (targetKind === 'workflow') {
       d.error('Workflow grants do not accept a body', d.peek())
     } else if (targetKind === 'goal') {
       d.error('Goal grants do not accept a body', d.peek())
+    } else if (targetKind === 'action') {
+      d.error('Action grants do not accept a body', d.peek())
     }
 
     d.advance()
@@ -530,7 +730,9 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
         ? { goal: agent }
         : targetKind === 'swarm'
           ? { swarm: agent, ...(access !== undefined ? { access, accessRange } : {}) }
-          : { agent }
+          : targetKind === 'action'
+            ? { action: agent }
+            : { agent }
 
   return {
     effect,

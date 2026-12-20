@@ -57,6 +57,7 @@ import type {
 } from './ast'
 import { isReviewCodeField } from './ast'
 import type { ChannelDecl } from './channel/ast'
+import type { ConditionDecl, ConditionScalarDecl } from './condition/ast'
 import type { MockDecl } from './mock/ast'
 import type { OperationDecl } from './operation/ast'
 import type {
@@ -67,6 +68,7 @@ import type {
   PlaybookDecl,
 } from './playbook/ast'
 import type { QueryDecl } from './query/ast'
+import type { DatabaseGrantModelsDecl } from './rbac/ast'
 
 function escapeString(s: string): string {
   return '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n') + '"'
@@ -503,6 +505,10 @@ function serializeApp(a: AppDecl): string {
 
   if (a.disks != null) {
     lines.push(`  disks: [${a.disks.join(', ')}]`)
+  }
+
+  if (a.actions != null) {
+    lines.push(`  actions: [${a.actions.join(', ')}]`)
   }
 
   if (a.secrets != null) {
@@ -1316,6 +1322,121 @@ function serializePostgres(r: PostgresDecl): string {
   return `postgres ${r.name} {\n${lines.join('\n')}\n}\n`
 }
 
+const BARE_WORD = /^[A-Za-z_][A-Za-z0-9_]*$/
+
+function serializeName(name: string): string {
+  return BARE_WORD.test(name) ? name : escapeString(name)
+}
+
+function serializeConditionScalar(v: ConditionScalarDecl): string {
+  if (v.value === null) {
+    return 'null'
+  }
+
+  if (typeof v.value === 'string') {
+    if (v.value === '@me') {
+      return '@me'
+    }
+
+    return v.bare && BARE_WORD.test(v.value) ? v.value : escapeString(v.value)
+  }
+
+  return String(v.value)
+}
+
+/** A data condition as a one-line object literal: `{ status: closed, ref: { in: [a, b] } }`. */
+function serializeCondition(c: ConditionDecl): string {
+  const parts = c.fields.map((f) => {
+    const t = f.test
+    let value: string
+
+    if (t.op === 'eq') {
+      value = serializeConditionScalar(t.value)
+    } else if (t.op === 'in' || t.op === 'notIn') {
+      value = `{ ${t.op}: [${t.values.map(serializeConditionScalar).join(', ')}] }`
+    } else if (t.op === 'empty') {
+      value = `{ empty: ${t.empty} }`
+    } else {
+      value = `{ ${t.operator}: null }`
+    }
+
+    return `${serializeName(f.field)}: ${value}`
+  })
+
+  if (c.anyOf !== undefined) {
+    parts.push(`anyOf: [${c.anyOf.map(serializeCondition).join(', ')}]`)
+  }
+
+  return parts.length > 0 ? `{ ${parts.join(', ')} }` : '{}'
+}
+
+function serializeFieldList(names: string[]): string {
+  return `[${names.map(serializeName).join(', ')}]`
+}
+
+function serializeModelSettings(m: NonNullable<DatabaseDecl['models']>[number]): string {
+  const lines: string[] = []
+
+  if (m.title !== undefined) {
+    lines.push(`    title: ${serializeName(m.title)}`)
+  }
+
+  if (m.search !== undefined) {
+    lines.push(`    search: ${serializeFieldList(m.search.names)}`)
+  }
+
+  if (m.timeline !== undefined) {
+    lines.push(`    timeline: ${m.timeline}`)
+  }
+
+  for (const rule of m.unique) {
+    const body: string[] = []
+
+    if (rule.fields !== undefined) {
+      body.push(`      fields: ${serializeFieldList(rule.fields.names)}`)
+    }
+
+    if (rule.where !== undefined) {
+      body.push(`      where: ${serializeCondition(rule.where)}`)
+    }
+
+    if (rule.message !== undefined) {
+      body.push(`      message: ${escapeString(rule.message)}`)
+    }
+
+    lines.push(`    unique ${rule.name} {\n${body.join('\n')}\n    }`)
+  }
+
+  if (m.immutable !== undefined) {
+    lines.push(`    immutable: ${serializeFieldList(m.immutable.names)}`)
+  }
+
+  if (m.readonly !== undefined) {
+    lines.push(`    readonly: ${serializeFieldList(m.readonly.names)}`)
+  }
+
+  if (m.lock !== undefined) {
+    const body: string[] = []
+
+    if (m.lock.when !== undefined) {
+      body.push(`      when: ${serializeCondition(m.lock.when)}`)
+    }
+
+    if (m.lock.except !== undefined) {
+      body.push(`      except: ${serializeFieldList(m.lock.except.names)}`)
+    }
+
+    lines.push(`    lock {\n${body.join('\n')}\n    }`)
+  }
+
+  if (m.appendOnly !== undefined) {
+    lines.push(`    append_only: ${m.appendOnly}`)
+  }
+
+  const doc = m.docComment ? `  /* ${m.docComment} */\n` : ''
+  return `${doc}  model ${m.model} {\n${lines.join('\n')}\n  }`
+}
+
 function serializeDatabase(d: DatabaseDecl): string {
   const lines: string[] = []
 
@@ -1341,6 +1462,10 @@ function serializeDatabase(d: DatabaseDecl): string {
     }
 
     lines.push(`\n  connection ${connection.name} {\n${connectionLines.join('\n')}\n  }`)
+  }
+
+  for (const model of d.models ?? []) {
+    lines.push(`\n${serializeModelSettings(model)}`)
   }
 
   return `database ${d.name} {\n${lines.join('\n')}\n}\n`
@@ -2037,8 +2162,14 @@ function serializeTrigger(t: TriggerDecl): string {
           ? `workflow ${t.workflowName}`
           : t.workflowName
 
-  const binding = `${t.resourceType}:${t.resourceName} -> ${target}`
-  const lines = [`  ${binding}`]
+  const lines =
+    t.resourceType === 'data'
+      ? [
+          `  data: ${t.resourceName}.${t.dataModel ?? ''}.${t.dataOp ?? ''}`,
+          ...(t.when ? [`  when: ${serializeCondition(t.when)}`] : []),
+          `  target: ${target}`,
+        ]
+      : [`  ${t.resourceType}:${t.resourceName} -> ${target}`]
 
   if (t.swarmAction != null) {
     lines.push(`  as: ${t.swarmAction}`)
@@ -2074,9 +2205,15 @@ function serializeRole(role: RoleDecl): string {
   if (role.match.length > 0) {
     const conds = role.match.map(serializeClaimCondition).join('\n')
     lines.push(`  match {\n${conds}\n  }`)
+  } else if (role.matchRange) {
+    lines.push('  match { }')
   }
 
   return `role ${role.name} {\n${lines.join('\n')}\n}\n`
+}
+
+function serializeGrantModels(models: DatabaseGrantModelsDecl): string {
+  return models.all ? '*' : `[${models.names.join(', ')}]`
 }
 
 function serializeGrant(g: PolicyGrant): string {
@@ -2087,10 +2224,30 @@ function serializeGrant(g: PolicyGrant): string {
         ? `goal ${g.goal}`
         : g.swarm !== undefined
           ? `swarm ${g.swarm}`
-          : `agent ${g.agent}`
+          : g.database !== undefined
+            ? `database ${g.database}`
+            : g.action !== undefined
+              ? `action ${g.action}`
+              : `agent ${g.agent}`
 
   const head = `  ${g.effect} ${g.role} -> ${target}`
   const body: string[] = []
+
+  if (g.read !== undefined) {
+    body.push(`    read: ${serializeGrantModels(g.read)}`)
+  }
+
+  if (g.write !== undefined) {
+    body.push(`    write: ${serializeGrantModels(g.write)}`)
+  }
+
+  for (const where of g.where ?? []) {
+    body.push(`    where ${where.model}: ${serializeCondition(where.condition)}`)
+  }
+
+  if (g.models !== undefined) {
+    body.push(`    models: [${g.models.join(', ')}]`)
+  }
 
   if (g.swarm !== undefined && g.access !== undefined) {
     body.push(`    access: ${g.access}`)

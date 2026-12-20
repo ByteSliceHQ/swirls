@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { DataTriggerSource } from '@swirls/definition/business-data'
 import { type DecisionDefinition, decisionOutputSchema } from '@swirls/definition/decision'
 import { parseDeploymentDefinition } from '@swirls/definition/deployment-definition'
 import {
@@ -46,6 +47,11 @@ import {
   type WorkspaceResourceIndex,
 } from '@swirls/language/workspace'
 
+import {
+  lowerBackendGrantTarget,
+  lowerDatabaseModels,
+  lowerDataTriggerSource,
+} from './business-data'
 import { compileComputerRecipe } from './computer/recipe'
 import { lowerComputerRuntime } from './computer/runtime'
 import { type DeployBundleFs, deployBundleToWorkspaceFileSystem } from './fs'
@@ -938,7 +944,12 @@ export function buildDefinitionPayloadWithSites(
     swarmAction?: 'message' | 'task'
     enabled?: boolean
     filter?: string | StreamFilter
+    data?: DataTriggerSource
   }> = []
+
+  const databaseIdByName = new Map(
+    (stripped.databases ?? []).map((d) => [d.name, blockId('database', merged.databases, d.name)]),
+  )
 
   const streamIdByName = new Map(
     (stripped.streams ?? []).map((stream) => [
@@ -1015,6 +1026,9 @@ export function buildDefinitionPayloadWithSites(
       case 'stream':
         resourceId = streamIdByName.get(t.resourceName)
         break
+      case 'data':
+        resourceId = databaseIdByName.get(t.resourceName)
+        break
       default:
         throw new Error(`Trigger "${t.name}": unsupported resource type "${t.resourceType}"`)
     }
@@ -1033,6 +1047,7 @@ export function buildDefinitionPayloadWithSites(
       ...(workflowId !== undefined ? { workflowId } : {}),
       ...(goalId !== undefined ? { goalId } : {}),
       ...(swarmId !== undefined ? { swarmId, swarmName, swarmChannel, swarmAction } : {}),
+      ...(t.resourceType === 'data' ? { data: lowerDataTriggerSource(t) } : {}),
       enabled: t.enabled,
       ...(t.filter ? { filter: lowerTriggerFilter(t.name, t.filter) } : {}),
     })
@@ -1093,8 +1108,10 @@ export function buildDefinitionPayloadWithSites(
       throw new Error(`Database "${d.name}" must define a non-empty schema: @prisma { … }`)
     }
 
+    const models = lowerDatabaseModels(d)
+
     return {
-      id: blockId('database', merged.databases, d.name),
+      id: databaseIdByName.get(d.name) ?? blockId('database', merged.databases, d.name),
       name: d.name,
       label: d.label,
       description: d.description,
@@ -1106,6 +1123,7 @@ export function buildDefinitionPayloadWithSites(
         label: connection.label,
         description: connection.description,
       })),
+      ...(models !== undefined ? { models } : {}),
     }
   })
 
@@ -1362,6 +1380,7 @@ export function buildDefinitionPayloadWithSites(
         ...(a.webhooks !== undefined ? { webhooks: a.webhooks } : {}),
         ...(a.streams !== undefined ? { streams: a.streams } : {}),
         ...(a.disks !== undefined ? { disks: a.disks } : {}),
+        ...(a.actions !== undefined ? { actions: a.actions } : {}),
         ...(a.secrets !== undefined
           ? {
               secrets: a.secrets.map((ref) => ({
@@ -1675,19 +1694,21 @@ export function buildDefinitionPayloadWithSites(
       op: c.op,
       values: c.values,
     })),
+    ...(r.match.length === 0 ? { assigned: true } : {}),
   }))
 
   const policies = (stripped.policies ?? []).map((p) => ({
     grants: p.grants.map((g) => ({
       effect: g.effect,
       role: g.role,
-      ...(g.workflow !== undefined
-        ? { workflow: g.workflow }
-        : g.goal !== undefined
-          ? { goal: g.goal }
-          : g.swarm !== undefined
-            ? { swarm: g.swarm, access: g.access ?? 'post' }
-            : { agent: g.agent }),
+      ...(lowerBackendGrantTarget(g) ??
+        (g.workflow !== undefined
+          ? { workflow: g.workflow }
+          : g.goal !== undefined
+            ? { goal: g.goal }
+            : g.swarm !== undefined
+              ? { swarm: g.swarm, access: g.access ?? 'post' }
+              : { agent: g.agent })),
       ...(g.workflows !== undefined ? { workflows: g.workflows } : {}),
       ...(g.tools !== undefined ? { tools: g.tools } : {}),
     })),

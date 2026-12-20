@@ -3,11 +3,10 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 
 import type { NodeDecl, SourceRange, StreamDecl, SwirlsFile, WorkflowDecl } from '@swirls/language'
-import { parse } from '@swirls/language'
+import { parse, SWIRLS_FILE_HANDLE_TS } from '@swirls/language'
 import { emptyWorkspaceResourceIndex } from '@swirls/language/workspace'
 
 import { generateContextTypePreamble, generateStreamBlockContextPreamble } from './context-types'
-import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
 
 const LOOP_INLINE_SUBGRAPH_FIXTURE = path.join(
   import.meta.dir,

@@ -88,6 +88,8 @@ export type WorkspaceResourceIndex = {
   goals?: ResourceDeclMap
   /** Top-level `swarm` block declaration sites. */
   swarms?: ResourceDeclMap
+  /** Top-level `role` block declaration sites, for policy grants in other files. */
+  roles?: ResourceDeclMap
   /** Top-level `mock` block declaration sites. */
   mocks: ResourceDeclMap
   /** Top-level `playbook` block declaration sites. */
@@ -206,6 +208,7 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     apps: emptyDeclMap(),
     goals: emptyDeclMap(),
     swarms: emptyDeclMap(),
+    roles: emptyDeclMap(),
     mocks: emptyDeclMap(),
     playbooks: emptyDeclMap(),
     schemas: emptyDeclMap(),
@@ -441,6 +444,12 @@ export function buildWorkspaceResourceIndex(args: {
     for (const db of ast.databases ?? []) {
       pushSite(idx.databases, db.name, siteFromRange(relativePath, db.range))
       idx.databaseBlocks.set(db.name, db)
+    }
+
+    for (const role of ast.roles ?? []) {
+      if (idx.roles) {
+        pushSite(idx.roles, role.name, siteFromRange(relativePath, role.range))
+      }
     }
 
     for (const m of ast.migrations ?? []) {

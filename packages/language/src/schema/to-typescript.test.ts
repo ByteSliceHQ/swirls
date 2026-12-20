@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 
-import { SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
-import { jsonSchemaToTsType } from './schema-to-ts'
+import { schemaToTypeScript } from './to-typescript'
+import { SWIRLS_FILE_HANDLE_TS } from './ts-literals'
 
-describe('jsonSchemaToTsType', () => {
+describe('schemaToTypeScript', () => {
   test('preserves literal tags, enum choices, and enum array grouping', () => {
-    expect(jsonSchemaToTsType({ type: 'string', const: 'choice' })).toBe('"choice"')
+    expect(schemaToTypeScript({ type: 'string', const: 'choice' })).toBe('"choice"')
 
     expect(
-      jsonSchemaToTsType({
+      schemaToTypeScript({
         type: 'array',
         items: { type: 'string', enum: ['billing', 'other'] },
       }),
@@ -16,21 +16,21 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('primitive string', () => {
-    expect(jsonSchemaToTsType({ type: 'string' })).toBe('string')
+    expect(schemaToTypeScript({ type: 'string' })).toBe('string')
   })
 
   test('primitive number and integer', () => {
-    expect(jsonSchemaToTsType({ type: 'number' })).toBe('number')
-    expect(jsonSchemaToTsType({ type: 'integer' })).toBe('number')
+    expect(schemaToTypeScript({ type: 'number' })).toBe('number')
+    expect(schemaToTypeScript({ type: 'integer' })).toBe('number')
   })
 
   test('primitive boolean and null', () => {
-    expect(jsonSchemaToTsType({ type: 'boolean' })).toBe('boolean')
-    expect(jsonSchemaToTsType({ type: 'null' })).toBe('null')
+    expect(schemaToTypeScript({ type: 'boolean' })).toBe('boolean')
+    expect(schemaToTypeScript({ type: 'null' })).toBe('null')
   })
 
   test('object with properties and required', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       type: 'object',
       properties: {
         name: { type: 'string' },
@@ -44,11 +44,11 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('array of string', () => {
-    expect(jsonSchemaToTsType({ type: 'array', items: { type: 'string' } })).toBe('string[]')
+    expect(schemaToTypeScript({ type: 'array', items: { type: 'string' } })).toBe('string[]')
   })
 
   test('nested object', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       type: 'object',
       properties: {
         inner: {
@@ -64,12 +64,12 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('union type', () => {
-    const out = jsonSchemaToTsType({ type: ['string', 'null'] })
+    const out = schemaToTypeScript({ type: ['string', 'null'] })
     expect(out).toBe('string | null')
   })
 
   test('no type but has properties infers object', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       properties: { foo: { type: 'string' } },
     })
 
@@ -78,17 +78,17 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('empty or non-object schema returns unknown', () => {
-    expect(jsonSchemaToTsType(null as unknown as Record<string, unknown>)).toBe('unknown')
-    expect(jsonSchemaToTsType(undefined as unknown as Record<string, unknown>)).toBe('unknown')
-    expect(jsonSchemaToTsType({})).toBe('unknown')
+    expect(schemaToTypeScript(null as unknown as Record<string, unknown>)).toBe('unknown')
+    expect(schemaToTypeScript(undefined as unknown as Record<string, unknown>)).toBe('unknown')
+    expect(schemaToTypeScript({})).toBe('unknown')
   })
 
   test('object type with no properties uses embedded open object (not Record)', () => {
-    expect(jsonSchemaToTsType({ type: 'object' })).toBe('{ [key: string]: unknown }')
+    expect(schemaToTypeScript({ type: 'object' })).toBe('{ [key: string]: unknown }')
   })
 
   test('resolves $ref from $defs', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       type: 'object',
       properties: {
         filter: { $ref: '#/$defs/IssueFilter' },
@@ -107,7 +107,7 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('falls back to open object for recursive $ref cycles', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       type: 'object',
       properties: {
         filter: { $ref: '#/$defs/IssueFilter' },
@@ -129,11 +129,11 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('resolves swirls:file ref to file handle shape', () => {
-    expect(jsonSchemaToTsType({ $ref: 'swirls:file' })).toBe(SWIRLS_FILE_HANDLE_TS)
+    expect(schemaToTypeScript({ $ref: 'swirls:file' })).toBe(SWIRLS_FILE_HANDLE_TS)
   })
 
   test('object property with swirls:file ref types file field', () => {
-    const out = jsonSchemaToTsType({
+    const out = schemaToTypeScript({
       type: 'object',
       required: ['companyId', 'file'],
       properties: {
@@ -147,24 +147,38 @@ describe('jsonSchemaToTsType', () => {
   })
 
   test('converts anyOf, oneOf, allOf, and typed additionalProperties', () => {
-    expect(jsonSchemaToTsType({ anyOf: [{ type: 'number' }, { type: 'null' }] })).toBe(
+    expect(schemaToTypeScript({ anyOf: [{ type: 'number' }, { type: 'null' }] })).toBe(
       'number | null',
     )
 
     expect(
-      jsonSchemaToTsType({
+      schemaToTypeScript({
         type: 'object',
         additionalProperties: { type: 'string' },
       }),
     ).toBe('{ [key: string]: string }')
 
     expect(
-      jsonSchemaToTsType({
+      schemaToTypeScript({
         type: 'object',
         properties: { id: { type: 'string' } },
         required: ['id'],
         additionalProperties: { type: 'number' },
       }),
     ).toBe('{ id: string } & { [key: string]: number }')
+  })
+
+  test('additionalProperties: true adds an index signature; false leaves the object closed', () => {
+    const base = { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] }
+
+    expect(schemaToTypeScript({ ...base, additionalProperties: true })).toBe(
+      '{ id: string } & { [key: string]: unknown }',
+    )
+
+    expect(schemaToTypeScript({ ...base, additionalProperties: false })).toBe('{ id: string }')
+
+    expect(schemaToTypeScript({ type: 'object', additionalProperties: true })).toBe(
+      '{ [key: string]: unknown }',
+    )
   })
 })

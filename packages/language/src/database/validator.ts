@@ -11,9 +11,25 @@
 import { databaseOperationSchema, resourceNameSchema } from '@swirls/definition/schemas'
 
 import type { ConfigValue, Diagnostic, NodeDecl, SourceRange, SwirlsFile } from '../ast'
+import { validateCondition } from '../condition/validator'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
-import type { DatabaseConnectionDecl, MigrationDecl } from './ast'
+import type {
+  DatabaseConnectionDecl,
+  DatabaseDecl,
+  DatabaseModelSettingsDecl,
+  FieldListDecl,
+  MigrationDecl,
+} from './ast'
+import {
+  type PrismaSchemaInfo,
+  type PrismaSchemaModel,
+  type PrismaSchemaPosition,
+  readPrismaSchema,
+} from './prisma-schema'
+
+/** Table and model names the platform keeps for itself in every managed database. */
+export const RESERVED_DATABASE_MODEL_PREFIX = '_swirls_'
 
 const RESERVED_DATABASE_CONNECTION_NAMES = new Set(['owner'])
 
@@ -88,6 +104,288 @@ function tsBlockHasBody(cv: ConfigValue | undefined): boolean {
   return false
 }
 
+/**
+ * The range in the `.swirls` file of a declaration inside a database block's
+ * `@prisma` island, or the block's range when the island's position is unknown.
+ */
+export function schemaDeclRange(
+  db: DatabaseDecl,
+  position: PrismaSchemaPosition,
+  length: number,
+): SourceRange {
+  const content = db.schemaBlock?.contentRange
+
+  if (!content) {
+    return db.range
+  }
+
+  const lineStart = db.schemaSource.lastIndexOf('\n', position.offset - 1) + 1
+
+  const column =
+    position.line === 0 ? content.start.column + position.offset : position.offset - lineStart + 1
+
+  const start = {
+    line: content.start.line + position.line,
+    column,
+    offset: content.start.offset + position.offset,
+  }
+
+  return {
+    start,
+    end: { line: start.line, column: start.column + length, offset: start.offset + length },
+  }
+}
+
+type FieldUse = 'title' | 'search' | 'unique' | 'immutable' | 'readonly' | 'lock except'
+
+/** Check each field a setting names exists and can hold that setting. */
+function checkFields(
+  list: FieldListDecl | undefined,
+  use: FieldUse,
+  settings: DatabaseModelSettingsDecl,
+  model: PrismaSchemaModel,
+  out: Diagnostic[],
+): void {
+  if (!list) {
+    return
+  }
+
+  if (list.names.length === 0) {
+    out.push(diag(`Model ${settings.model} ${use} lists no fields`, list.range))
+    return
+  }
+
+  const seen = new Set<string>()
+
+  for (const [i, name] of list.names.entries()) {
+    const range = list.ranges[i] ?? list.range
+
+    if (seen.has(name)) {
+      out.push(diag(`Model ${settings.model} ${use} lists "${name}" twice`, range))
+    }
+
+    seen.add(name)
+    checkField(name, range, use, settings, model, out)
+  }
+}
+
+function checkField(
+  name: string,
+  range: SourceRange,
+  use: FieldUse,
+  settings: DatabaseModelSettingsDecl,
+  model: PrismaSchemaModel,
+  out: Diagnostic[],
+): void {
+  const field = model.fieldByName.get(name)
+
+  if (!field) {
+    out.push(
+      diag(`Model ${settings.model} ${use}: no field "${name}" in model ${model.name}`, range),
+    )
+
+    return
+  }
+
+  if (field.kind === 'object') {
+    const keys = field.relationFields?.join(', ')
+
+    out.push(
+      diag(
+        `Model ${settings.model} ${use}: "${name}" is a relation; name its key field${keys ? ` (${keys})` : ''} instead`,
+        range,
+      ),
+    )
+
+    return
+  }
+
+  if ((use === 'title' || use === 'search' || use === 'unique') && field.isList) {
+    out.push(diag(`Model ${settings.model} ${use}: "${name}" is a list`, range))
+    return
+  }
+
+  if (use === 'search' && field.type !== 'String') {
+    out.push(
+      diag(
+        `Model ${settings.model} search: "${name}" is ${field.type}; title search matches text fields`,
+        range,
+        'warning',
+      ),
+    )
+  }
+
+  if ((use === 'immutable' || use === 'readonly') && field.isUpdatedAt) {
+    out.push(
+      diag(
+        `Model ${settings.model} ${use}: "${name}" is @updatedAt and changes on every write`,
+        range,
+      ),
+    )
+  }
+}
+
+function validateModelSettings(
+  db: DatabaseDecl,
+  settings: DatabaseModelSettingsDecl,
+  schema: PrismaSchemaInfo,
+  uniqueNames: Map<string, string>,
+): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const model = schema.modelByName.get(settings.model)
+
+  if (!model) {
+    const known = schema.models.map((m) => m.name)
+
+    out.push(
+      diag(
+        `Database "${db.name}" schema has no model "${settings.model}"${known.length > 0 ? ` (models: ${known.join(', ')})` : ''}`,
+        settings.modelRange,
+      ),
+    )
+
+    return out
+  }
+
+  if (settings.title !== undefined) {
+    checkField(settings.title, settings.titleRange ?? settings.range, 'title', settings, model, out)
+  }
+
+  checkFields(settings.search, 'search', settings, model, out)
+  checkFields(settings.immutable, 'immutable', settings, model, out)
+  checkFields(settings.readonly, 'readonly', settings, model, out)
+
+  for (const rule of settings.unique) {
+    out.push(...validateResourceName(rule.name, rule.nameRange, 'Unique rule'))
+    const other = uniqueNames.get(rule.name)
+
+    if (other !== undefined) {
+      out.push(
+        diag(
+          `Unique rule "${rule.name}" is already declared on ${other} in database "${db.name}"`,
+          rule.nameRange,
+        ),
+      )
+    } else {
+      uniqueNames.set(rule.name, settings.model)
+    }
+
+    if (!rule.fields) {
+      out.push(diag(`Unique rule "${rule.name}" requires fields: [ … ]`, rule.range))
+    } else {
+      checkFields(rule.fields, 'unique', settings, model, out)
+    }
+
+    if (rule.where) {
+      out.push(
+        ...validateCondition(rule.where, {
+          model,
+          schema,
+          label: `Unique rule "${rule.name}" where`,
+          allowMe: false,
+        }),
+      )
+    }
+
+    if (rule.message !== undefined && rule.message.trim() === '') {
+      out.push(
+        diag(
+          `Unique rule "${rule.name}" message must not be empty`,
+          rule.messageRange ?? rule.range,
+        ),
+      )
+    }
+  }
+
+  if (settings.lock) {
+    if (!settings.lock.when) {
+      out.push(diag(`Model ${settings.model} lock requires when: { … }`, settings.lock.range))
+    } else {
+      out.push(
+        ...validateCondition(settings.lock.when, {
+          model,
+          schema,
+          label: `Model ${settings.model} lock when`,
+          allowMe: false,
+        }),
+      )
+    }
+
+    checkFields(settings.lock.except, 'lock except', settings, model, out)
+  }
+
+  if (settings.appendOnly === true) {
+    const moot = [
+      settings.lock ? 'lock' : undefined,
+      settings.immutable ? 'immutable' : undefined,
+    ].filter((x): x is string => x !== undefined)
+
+    if (moot.length > 0) {
+      out.push(
+        diag(
+          `Model ${settings.model} is append_only, so rows never change; ${moot.join(' and ')} has no effect`,
+          settings.appendOnlyRange ?? settings.range,
+          'warning',
+        ),
+      )
+    }
+  }
+
+  const id = model.idFields.length === 1 ? model.fieldByName.get(model.idFields[0]!) : undefined
+
+  if (!id || (id.type !== 'String' && id.type !== 'Int')) {
+    out.push(
+      diag(
+        `Model ${settings.model} has no single String or Int @id, so apps can list its rows but not address one`,
+        settings.modelRange,
+        'warning',
+      ),
+    )
+  }
+
+  return out
+}
+
+/** Model settings, and the `_swirls_` names the platform keeps for itself. */
+function validateDatabaseModels(db: DatabaseDecl): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const schema = readPrismaSchema(db.schemaSource)
+
+  for (const model of schema.models) {
+    const reserved = [model.name, model.dbName].find((name) =>
+      name?.toLowerCase().startsWith(RESERVED_DATABASE_MODEL_PREFIX),
+    )
+
+    if (reserved !== undefined) {
+      out.push(
+        diag(
+          `Database "${db.name}" model ${model.name}: names starting with "${RESERVED_DATABASE_MODEL_PREFIX}" are kept for the platform`,
+          schemaDeclRange(db, model.position, `model ${model.name}`.length),
+        ),
+      )
+    }
+  }
+
+  const seenModels = new Set<string>()
+  const uniqueNames = new Map<string, string>()
+
+  for (const settings of db.models ?? []) {
+    if (seenModels.has(settings.model)) {
+      out.push(
+        diag(
+          `Database "${db.name}" has more than one model ${settings.model} { } block`,
+          settings.modelRange,
+        ),
+      )
+    }
+
+    seenModels.add(settings.model)
+    out.push(...validateModelSettings(db, settings, schema, uniqueNames))
+  }
+
+  return out
+}
+
 export function validateDatabaseBlocks(
   ast: SwirlsFile,
   _options?: { workspace?: WorkspaceResourceIndex },
@@ -115,6 +413,8 @@ export function validateDatabaseBlocks(
     for (const connection of r.connections ?? []) {
       out.push(...validateDatabaseConnection(connection, connectionNames))
     }
+
+    out.push(...validateDatabaseModels(r))
   }
 
   return out

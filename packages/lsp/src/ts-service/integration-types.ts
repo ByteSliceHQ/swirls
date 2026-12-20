@@ -7,6 +7,7 @@ import {
   mergeConnectionDecls,
   resolveActionInputSchema,
   resolveActionOutputSchema,
+  schemaToTypeScript,
 } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
@@ -16,7 +17,6 @@ import {
   loadProviderGraphqlSchema,
   loadSiblingGraphqlSchema,
 } from '../graphql-action'
-import { jsonSchemaToTsType } from './schema-to-ts'
 
 export type WorkspaceFileReader = (relativePath: string) => string | undefined
 
@@ -168,7 +168,7 @@ export function integrationParamsReturnTypeString(
     return undefined
   }
 
-  return jsonSchemaToTsType(inputSchema)
+  return schemaToTypeScript(inputSchema)
 }
 
 export function integrationOutputTypeString(
@@ -200,5 +200,5 @@ export function integrationOutputTypeString(
     return undefined
   }
 
-  return jsonSchemaToTsType(outputSchema)
+  return schemaToTypeScript(outputSchema)
 }

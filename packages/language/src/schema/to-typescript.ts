@@ -1,10 +1,12 @@
 import { SWIRLS_FILE_REF } from '@swirls/definition/file-values'
 
-import { EMBEDDED_OPEN_OBJECT, SWIRLS_FILE_HANDLE_TS } from './emitted-ts-literals'
+import { EMBEDDED_OPEN_OBJECT, SWIRLS_FILE_HANDLE_TS } from './ts-literals'
 
 /**
- * Synchronous JSON Schema → TypeScript type string for LSP preamble generation.
- * Supports the subset used in Swirls node schemas: type, properties, required, items, nested objects.
+ * Synchronous JSON Schema → TypeScript type string. The editor's `@ts` types
+ * and generated app clients both use it, so they always agree. Supports the
+ * subset used in Swirls schemas: type, properties, required, items, enum,
+ * const, anyOf/oneOf/allOf, local $defs refs and additionalProperties.
  */
 
 type JsonSchemaLiteral = Record<string, unknown>
@@ -106,7 +108,7 @@ function resolveSchemaRef(
   }
 
   options.visiting.add(defName)
-  const resolved = jsonSchemaToTsType(target, options)
+  const resolved = toTs(target, options)
   options.visiting.delete(defName)
   return resolved
 }
@@ -120,13 +122,14 @@ const literalType = (value: unknown): string | undefined => {
 }
 
 /**
- * Convert a JSON Schema object to a TypeScript type string.
- * Handles: type (string, number, integer, boolean, object, array), properties, required, items.
+ * Convert a JSON Schema object to a TypeScript type string, e.g.
+ * `{ name: string; email?: string }`. Anything it cannot express is `unknown`.
  */
-export function jsonSchemaToTsType(
-  schema: JsonSchemaLiteral,
-  options?: JsonSchemaToTsOptions,
-): string {
+export function schemaToTypeScript(schema: Record<string, unknown>): string {
+  return toTs(schema)
+}
+
+function toTs(schema: JsonSchemaLiteral, options?: JsonSchemaToTsOptions): string {
   if (!isObjectSchema(schema)) {
     return 'unknown'
   }
@@ -166,7 +169,7 @@ export function jsonSchemaToTsType(
         .filter((branch): branch is JsonSchemaLiteral =>
           isObjectSchema(branch as JsonSchemaLiteral),
         )
-        .map((branch) => jsonSchemaToTsType(branch, resolvedOptions))
+        .map((branch) => toTs(branch, resolvedOptions))
 
       if (parts.length > 0) {
         return [...new Set(parts)].join(' | ')
@@ -177,7 +180,7 @@ export function jsonSchemaToTsType(
   if (Array.isArray(schema.allOf) && schema.allOf.length > 0) {
     const parts = schema.allOf
       .filter((branch): branch is JsonSchemaLiteral => isObjectSchema(branch as JsonSchemaLiteral))
-      .map((branch) => jsonSchemaToTsType(branch, resolvedOptions))
+      .map((branch) => toTs(branch, resolvedOptions))
 
     if (parts.length > 0) {
       return parts.join(' & ')
@@ -230,15 +233,19 @@ function singleTypeToTs(
         const objectType = schemaObjectToTs(properties, getRequired(schema), options)
 
         if (isObjectSchema(additional as JsonSchemaLiteral)) {
-          const extraType = jsonSchemaToTsType(additional as JsonSchemaLiteral, options)
+          const extraType = toTs(additional as JsonSchemaLiteral, options)
           return `${objectType} & { [key: string]: ${extraType} }`
+        }
+
+        if (additional === true) {
+          return `${objectType} & ${EMBEDDED_OPEN_OBJECT}`
         }
 
         return objectType
       }
 
       if (isObjectSchema(additional as JsonSchemaLiteral)) {
-        const extraType = jsonSchemaToTsType(additional as JsonSchemaLiteral, options)
+        const extraType = toTs(additional as JsonSchemaLiteral, options)
         return `{ [key: string]: ${extraType} }`
       }
 
@@ -247,7 +254,7 @@ function singleTypeToTs(
 
     case 'array': {
       const items = getItems(schema)
-      const itemType = items ? jsonSchemaToTsType(items, options) : 'unknown'
+      const itemType = items ? toTs(items, options) : 'unknown'
       return itemType.includes(' | ') ? `(${itemType})[]` : `${itemType}[]`
     }
 
@@ -266,7 +273,7 @@ function schemaObjectToTs(
   const entries = Object.entries(properties)
     .filter(([, s]) => isObjectSchema(s))
     .map(([key, s]) => {
-      const tsType = jsonSchemaToTsType(s, options)
+      const tsType = toTs(s, options)
       const optional = requiredSet.has(key) ? '' : '?'
       const safeKey = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) ? key : JSON.stringify(key)
       return `${safeKey}${optional}: ${tsType}`

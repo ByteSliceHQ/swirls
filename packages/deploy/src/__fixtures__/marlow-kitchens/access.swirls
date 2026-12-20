@@ -1,0 +1,38 @@
+/* Staff of Marlow Kitchens hold these roles; an admin assigns them. */
+role designer {
+  description: "Sales designer"
+}
+
+role accounting {
+  description: "Accounting"
+}
+
+role viewer {
+  description: "Look only"
+}
+
+policy {
+  allow designer -> database crm {
+    read: *
+    write: [Client, Job, Review]
+    where Job: { designerId: @me }
+    where Client: { anyOf: [{ designerId: @me }, { designerId: null }] }
+  }
+
+  allow accounting -> database crm {
+    read: *
+    write: [Payment]
+  }
+
+  allow viewer -> database crm {
+    read: *
+  }
+
+  deny viewer -> database crm {
+    models: [PropertyRecord, Payment]
+  }
+
+  allow designer -> action slack_post_message
+  allow accounting -> action create_invoice
+  allow accounting -> action get_invoice
+}

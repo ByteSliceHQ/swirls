@@ -20,8 +20,10 @@ import {
 } from '@swirls/definition/app-brand-tokens'
 import { resourceNameSchema } from '@swirls/definition/schemas'
 
+import type { ActionDecl } from '../action/ast'
 import type { Diagnostic, SourceRange, SwirlsFile } from '../ast'
 import { type ChannelDecl, isSurfaceChannelPlatform } from '../channel/ast'
+import type { ConnectionDecl } from '../connection/ast'
 import type { LanguageHost, OpenUiSupport } from '../host'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
@@ -298,6 +300,61 @@ export function validateAppBlocks(
     }
   }
 
+  const actionsByName = new Map<string, ActionDecl>([
+    ...(options?.workspace?.actionBlocks ?? []),
+    ...(ast.actions ?? []).map((a): [string, ActionDecl] => [a.name, a]),
+  ])
+
+  const connections: ConnectionDecl[] = [
+    ...(ast.connections ?? []),
+    ...[...(options?.workspace?.connectionBlocks?.values() ?? [])].filter(
+      (c) => !(ast.connections ?? []).some((local) => local.name === c.name),
+    ),
+  ]
+
+  /**
+   * `actions: [...]`: each names an action block, and some `connection` has
+   * its provider. Several connections for one provider mean every call must
+   * name the connection.
+   */
+  function validateAppActions(app: AppDecl): void {
+    validateV2BindingList(
+      app,
+      'action',
+      app.actions,
+      app.actionsRanges,
+      new Set(actionsByName.keys()),
+    )
+
+    for (const [index, name] of (app.actions ?? []).entries()) {
+      const action = actionsByName.get(name)
+
+      if (!action) {
+        continue
+      }
+
+      const range = app.actionsRanges?.[index] ?? app.range
+      const matching = connections.filter((c) => c.provider === action.provider)
+
+      if (matching.length === 0) {
+        out.push(
+          diag(
+            `App "${app.name}" lists action "${name}", but no connection block has its provider "${action.provider}"`,
+            range,
+          ),
+        )
+      } else if (matching.length > 1) {
+        out.push(
+          diag(
+            `App "${app.name}" lists action "${name}", and ${matching.length} connections have its provider "${action.provider}" (${matching.map((c) => c.name).join(', ')}); every call must name one`,
+            range,
+            'warning',
+          ),
+        )
+      }
+    }
+  }
+
   for (const app of appBlocks) {
     if (app.name === '') {
       out.push(diag('App requires a name', app.range))
@@ -371,6 +428,7 @@ export function validateAppBlocks(
       validateV2BindingList(app, 'webhook', app.webhooks, app.webhooksRanges, webhookNames)
       validateV2BindingList(app, 'stream', app.streams, app.streamsRanges, streamNames)
       validateV2BindingList(app, 'disk', app.disks, app.disksRanges, diskNames)
+      validateAppActions(app)
 
       if (app.secrets) {
         const seenSecrets = new Set<string>()

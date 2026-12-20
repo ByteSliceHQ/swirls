@@ -4,6 +4,9 @@
 
 import type { SourceRange } from './ast'
 
+/** The `@me` value in data conditions: the person asking. */
+export const AT_ME = '@me'
+
 const KEYWORDS = new Set([
   'form',
   'webhook',
@@ -1429,6 +1432,24 @@ export class Lexer {
           range: range(start, pathRef.end),
           pathInnerRange: pathRef.pathInnerRange,
           fencedLang: pathRef.lang,
+        }
+      }
+
+      // `@me`: the person asking, a value in data conditions. Lexed as one
+      // identifier so a condition can tell it from the bare word `me`.
+      if (
+        this.peekAhead(1) === 'm' &&
+        this.peekAhead(2) === 'e' &&
+        !/[a-zA-Z0-9_]/.test(this.peekAhead(3))
+      ) {
+        this.advance()
+        this.advance()
+        this.advance()
+
+        return {
+          kind: 'identifier',
+          value: AT_ME,
+          range: range(start, this.startPos()),
         }
       }
 

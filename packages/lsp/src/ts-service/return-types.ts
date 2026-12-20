@@ -7,6 +7,7 @@ import type {
   SwirlsFile,
   WorkflowDecl,
 } from '@swirls/language'
+import { schemaToTypeScript } from '@swirls/language'
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
 import { aiPromptReturnTypeString } from './ai-output-types'
@@ -21,7 +22,6 @@ import {
   resolveNodeDecision,
 } from './context-types'
 import type { WorkspaceFileReader } from './integration-types'
-import { jsonSchemaToTsType } from './schema-to-ts'
 
 /** Minimal block shape needed to resolve expected return type (avoids circular dependency on virtual-docs). */
 interface TsBlockForReturnType {
@@ -77,7 +77,7 @@ function getSubgraphInputReturnType(
     return undefined
   }
 
-  return jsonSchemaToTsType(lit)
+  return schemaToTypeScript(lit)
 }
 
 function resolveNodeInputSchemaLiteral(
@@ -142,7 +142,7 @@ function getLoopBodyInputReturnType(
     return undefined
   }
 
-  return jsonSchemaToTsType(lit)
+  return schemaToTypeScript(lit)
 }
 
 /**
@@ -186,7 +186,7 @@ function getOutputSchemaReturnType(
     return undefined
   }
 
-  return jsonSchemaToTsType(lit)
+  return schemaToTypeScript(lit)
 }
 
 /**
@@ -226,7 +226,7 @@ export function getExpectedReturnType(block: TsBlockForReturnType): string | und
 
     case 'state': {
       const decision = resolveNodeDecision(block.node, block.fileAst, block.workspace)
-      return decision ? jsonSchemaToTsType(decision.inputSchema) : undefined
+      return decision ? schemaToTypeScript(decision.inputSchema) : undefined
     }
 
     case 'input': {
@@ -308,14 +308,14 @@ export function getExpectedReturnType(block: TsBlockForReturnType): string | und
       }
 
       if (sv.schema && typeof sv.schema === 'object') {
-        return jsonSchemaToTsType(sv.schema as Record<string, unknown>)
+        return schemaToTypeScript(sv.schema as Record<string, unknown>)
       }
 
       if (sv.schemaRef) {
         const L = getNamedSchemaMap(block.fileAst, block.workspace).get(sv.schemaRef)
 
         if (L) {
-          return jsonSchemaToTsType(L)
+          return schemaToTypeScript(L)
         }
       }
 

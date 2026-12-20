@@ -306,6 +306,9 @@ export interface AppDecl {
   /** `disk` names bound to this app. */
   disks?: string[]
   disksRanges?: SourceRange[]
+  /** `action` block names this app may call directly. */
+  actions?: string[]
+  actionsRanges?: SourceRange[]
   /** Secret references (`blockName.varName`) injected into this app. */
   secrets?: AppSecretRef[]
   /** Pre-cutover database migration command (e.g. `"bun run db:migrate"`). */
@@ -343,6 +346,7 @@ export function hasAppWebFields(app: AppDecl): boolean {
     app.webhooks !== undefined ||
     app.streams !== undefined ||
     app.disks !== undefined ||
+    app.actions !== undefined ||
     app.secrets !== undefined ||
     app.migrate !== undefined ||
     app.healthPath !== undefined ||

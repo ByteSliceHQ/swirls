@@ -426,6 +426,17 @@ function tryStandaloneResourceDefinition(
       return diskLoc
     }
 
+    const actionLoc = tryNamedList(
+      app.actions,
+      app.actionsRanges,
+      (name) => (ast.actions ?? []).find((x) => x.name === name),
+      (name) => idx?.actions.get(name),
+    )
+
+    if (actionLoc) {
+      return actionLoc
+    }
+
     for (const secretRef of app.secrets ?? []) {
       if (inRange(secretRef.range)) {
         const target = ast.secrets.find((x) => x.name === secretRef.blockName)
@@ -485,6 +496,16 @@ function tryStandaloneResourceDefinition(
       if (grant.swarm && inRange(grant.agentRange)) {
         const target = (ast.swarms ?? []).find((x) => x.name === grant.swarm)
         return resolveNamed(target, idx?.swarms?.get(grant.swarm), uri, ctx)
+      }
+
+      if (grant.database && inRange(grant.agentRange)) {
+        const target = (ast.databases ?? []).find((x) => x.name === grant.database)
+        return resolveNamed(target, idx?.databases.get(grant.database), uri, ctx)
+      }
+
+      if (grant.action && inRange(grant.agentRange)) {
+        const target = (ast.actions ?? []).find((x) => x.name === grant.action)
+        return resolveNamed(target, idx?.actions.get(grant.action), uri, ctx)
       }
 
       if (grant.agent && grant.agent !== '*' && inRange(grant.agentRange)) {
@@ -958,6 +979,11 @@ function tryStandaloneResourceDefinition(
   }
 
   for (const trig of ast.triggers ?? []) {
+    if (trig.resourceType === 'data' && trig.resourceNameRange && inRange(trig.resourceNameRange)) {
+      const target = (ast.databases ?? []).find((x) => x.name === trig.resourceName)
+      return resolveNamed(target, idx?.databases.get(trig.resourceName), uri, ctx)
+    }
+
     if (trig.goalName && trig.goalNameRange && inRange(trig.goalNameRange)) {
       const target = (ast.goals ?? []).find((x) => x.name === trig.goalName)
       return resolveNamed(target, idx?.goals?.get(trig.goalName), uri, ctx)

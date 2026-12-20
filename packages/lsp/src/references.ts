@@ -428,6 +428,18 @@ export function getReferences(
       }
     }
 
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.actions, app.actionsRanges, actionDecl.name)
+    }
+
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.action === actionDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
     return locations
   }
 
@@ -591,6 +603,24 @@ export function getReferences(
 
       if (dbField?.kind === 'string' && dbField.value === dbDecl.name) {
         pushRange(locations, uri, dbField.range)
+      }
+    }
+
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.database === dbDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
+    for (const trigger of ast.triggers ?? []) {
+      if (
+        trigger.resourceType === 'data' &&
+        trigger.resourceName === dbDecl.name &&
+        trigger.resourceNameRange
+      ) {
+        pushRange(locations, uri, trigger.resourceNameRange)
       }
     }
 

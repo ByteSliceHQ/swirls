@@ -1,0 +1,11 @@
+/* The command center Marlow Kitchens staff work in every day. */
+app command {
+  label: "Marlow Command"
+  description: "Leads, jobs, reviews and money in one place"
+  path: "apps/command"
+  framework: tanstack_start
+  access: staff
+  databases: [crm]
+  workflows: [triage_lead, request_review]
+  actions: [slack_post_message, create_invoice, get_invoice]
+}

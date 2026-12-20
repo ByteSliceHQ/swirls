@@ -1,0 +1,103 @@
+connection marlow_slack {
+  label: "Marlow Slack"
+  provider: slack
+}
+
+secret ledger_keys {
+  vars: [LEDGERLINE_TOKEN]
+}
+
+auth ledgerline_bearer {
+  type: bearer
+  secrets: ledger_keys
+  token: LEDGERLINE_TOKEN
+}
+
+/* The invoicing service Marlow Kitchens bills through. */
+connection ledgerline {
+  label: "Ledgerline invoicing"
+  provider: ledgerline
+  base_url: "https://api.ledgerline.example/v1"
+  auth: ledgerline_bearer
+}
+
+action slack_post_message {
+  label: "Post a Slack message"
+  provider: slack
+  method: POST
+  path: "/chat.postMessage"
+  scopes: ["chat:write"]
+  input: @json {
+    {
+      "type": "object",
+      "required": ["channel", "text"],
+      "properties": {
+        "channel": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    }
+  }
+  output: @json {
+    {
+      "type": "object",
+      "properties": {
+        "ok": { "type": "boolean" },
+        "ts": { "type": "string" }
+      }
+    }
+  }
+}
+
+action create_invoice {
+  label: "Create an invoice"
+  provider: ledgerline
+  method: POST
+  path: "/customers/:customerId/invoices"
+  input: @json {
+    {
+      "type": "object",
+      "required": ["customerId", "amountCents", "memo"],
+      "properties": {
+        "customerId": { "type": "string" },
+        "amountCents": { "type": "integer", "minimum": 1 },
+        "memo": { "type": "string" }
+      }
+    }
+  }
+  output: @json {
+    {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "sent", "paid"] },
+        "url": { "type": "string" }
+      }
+    }
+  }
+}
+
+action get_invoice {
+  label: "Read an invoice"
+  provider: ledgerline
+  method: GET
+  path: "/invoices/{invoiceId}"
+  input: @json {
+    {
+      "type": "object",
+      "required": ["invoiceId"],
+      "properties": { "invoiceId": { "type": "string" } }
+    }
+  }
+  output: @json {
+    {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "type": "string" },
+        "amountCents": { "type": "integer" }
+      }
+    }
+  }
+}
