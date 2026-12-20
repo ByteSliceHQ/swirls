@@ -172,13 +172,37 @@
         ]
       }
     ],
-    "schemas": [],
-    "triggers": [
+    "schemas": [
       {
         "id": "id-11",
+        "name": "job_row",
+        "label": "",
+        "schema": {
+          "type": "object",
+          "required": ["id", "title", "ref", "valueCents"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "valueCents": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    ],
+    "triggers": [
+      {
+        "id": "id-12",
         "name": "new_lead",
         "resourceType": "data",
-        "resourceId": "id-12",
+        "resourceId": "id-13",
         "workflowId": "id-1",
         "data": {
           "database": "crm",
@@ -187,10 +211,10 @@
         }
       },
       {
-        "id": "id-13",
+        "id": "id-14",
         "name": "job_closed",
         "resourceType": "data",
-        "resourceId": "id-12",
+        "resourceId": "id-13",
         "workflowId": "id-7",
         "data": {
           "database": "crm",
@@ -204,7 +228,7 @@
     ],
     "secretBlocks": [
       {
-        "id": "id-14",
+        "id": "id-15",
         "name": "ledger_keys",
         "label": "",
         "vars": ["LEDGERLINE_TOKEN"]
@@ -212,7 +236,7 @@
     ],
     "authBlocks": [
       {
-        "id": "id-15",
+        "id": "id-16",
         "name": "ledgerline_bearer",
         "label": "",
         "authType": "bearer",
@@ -225,7 +249,7 @@
     "postgresBlocks": [],
     "databaseBlocks": [
       {
-        "id": "id-12",
+        "id": "id-13",
         "name": "crm",
         "label": "CRM",
         "description": "Clients, jobs and money for Marlow Kitchens",
@@ -310,17 +334,69 @@
     "skillBlocks": [],
     "agentBlocks": [],
     "decisionBlocks": [],
-    "queryBlocks": [],
+    "queryBlocks": [
+      {
+        "id": "id-17",
+        "name": "open_jobs",
+        "label": "Open jobs",
+        "description": "Active jobs for one designer",
+        "database": "crm",
+        "sql": "SELECT id, title, ref, \"valueCents\"\n    FROM \"Job\"\n    WHERE status = 'active' AND \"designerId\" = {{designerId}}\n    ORDER BY ref",
+        "params": ["designerId"],
+        "output": {
+          "type": "object",
+          "required": ["id", "title", "ref", "valueCents"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "valueCents": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      {
+        "id": "id-18",
+        "name": "client_jobs",
+        "label": "Client jobs",
+        "database": "crm",
+        "sql": "SELECT id, title, status\n    FROM \"Job\"\n    WHERE \"clientId\" = {{clientId}} AND status = {{status}}",
+        "params": ["clientId", "status"],
+        "output": {
+          "type": "object",
+          "required": ["id", "title", "status"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "title": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": ["active", "stalled", "lost", "closed"]
+            }
+          }
+        }
+      }
+    ],
     "channelBlocks": [],
     "connectionBlocks": [
       {
-        "id": "id-16",
+        "id": "id-19",
         "name": "marlow_slack",
         "label": "Marlow Slack",
         "provider": "slack"
       },
       {
-        "id": "id-17",
+        "id": "id-20",
         "name": "ledgerline",
         "label": "Ledgerline invoicing",
         "provider": "ledgerline",
@@ -333,7 +409,7 @@
     "connectorBlocks": [],
     "actionBlocks": [
       {
-        "id": "id-18",
+        "id": "id-21",
         "name": "slack_post_message",
         "label": "Post a Slack message",
         "provider": "slack",
@@ -365,7 +441,7 @@
         }
       },
       {
-        "id": "id-19",
+        "id": "id-22",
         "name": "create_invoice",
         "label": "Create an invoice",
         "provider": "ledgerline",
@@ -405,7 +481,7 @@
         }
       },
       {
-        "id": "id-20",
+        "id": "id-23",
         "name": "get_invoice",
         "label": "Read an invoice",
         "provider": "ledgerline",
@@ -437,11 +513,33 @@
         }
       }
     ],
-    "streams": [],
+    "streams": [
+      {
+        "id": "id-24",
+        "name": "review_requests",
+        "label": "Review requests",
+        "workflowName": "request_review",
+        "version": "v1",
+        "versions": {
+          "v1": {
+            "schema": {
+              "type": "object",
+              "required": ["jobId"],
+              "properties": {
+                "jobId": {
+                  "type": "string"
+                }
+              }
+            },
+            "prepareCode": "return { jobId: context.nodes.root.output.jobId }"
+          }
+        }
+      }
+    ],
     "views": [],
     "apps": [
       {
-        "id": "id-21",
+        "id": "id-25",
         "name": "command",
         "label": "Marlow Command",
         "description": "Leads, jobs, reviews and money in one place",
@@ -452,7 +550,9 @@
         "privateDatabase": false,
         "databases": ["crm"],
         "workflows": ["triage_lead", "request_review"],
+        "streams": ["review_requests"],
         "actions": ["slack_post_message", "create_invoice", "get_invoice"],
+        "queries": ["open_jobs", "client_jobs"],
         "pages": []
       }
     ],
@@ -534,6 +634,31 @@
             "effect": "allow",
             "role": "accounting",
             "action": "get_invoice"
+          },
+          {
+            "effect": "allow",
+            "role": "designer",
+            "query": "open_jobs"
+          },
+          {
+            "effect": "allow",
+            "role": "designer",
+            "query": "client_jobs"
+          },
+          {
+            "effect": "deny",
+            "role": "viewer",
+            "query": "client_jobs"
+          },
+          {
+            "effect": "allow",
+            "role": "designer",
+            "stream": "review_requests"
+          },
+          {
+            "effect": "allow",
+            "role": "viewer",
+            "stream": "review_requests"
           }
         ]
       }
@@ -541,5 +666,5 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "1893dcbd4f89a769658b952cdb464a438e7a22f1c2986c86824c1baadab019b4"
+  "definitionFingerprint": "bb8c8c2e4302e19cb9ad36ce59896b738f57f137e21f142f138b1620b80327e2"
 }

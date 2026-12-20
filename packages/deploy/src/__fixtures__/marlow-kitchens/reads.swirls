@@ -1,0 +1,72 @@
+/* One open job, as the command center lists it. */
+schema job_row {
+  schema: @json {
+    {
+      "type": "object",
+      "required": ["id", "title", "ref", "valueCents"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "ref": { "type": "string" },
+        "valueCents": { "type": "integer" }
+      }
+    }
+  }
+}
+
+/* A designer's open jobs. */
+query open_jobs {
+  label: "Open jobs"
+  description: "Active jobs for one designer"
+  database: crm
+  sql: @sql {
+    SELECT id, title, ref, "valueCents"
+    FROM "Job"
+    WHERE status = 'active' AND "designerId" = {{designerId}}
+    ORDER BY ref
+  }
+  output: job_row
+}
+
+/* A client's jobs in one status. */
+query client_jobs {
+  label: "Client jobs"
+  database: crm
+  sql: @sql {
+    SELECT id, title, status
+    FROM "Job"
+    WHERE "clientId" = {{clientId}} AND status = {{status}}
+  }
+  output: @json {
+    {
+      "type": "object",
+      "required": ["id", "title", "status"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "stalled", "lost", "closed"] }
+      }
+    }
+  }
+}
+
+/* Every review request sent to a client. */
+stream review_requests {
+  label: "Review requests"
+  workflow: request_review
+  version: v1
+  versions: {
+    v1 {
+      schema: @json {
+        {
+          "type": "object",
+          "required": ["jobId"],
+          "properties": { "jobId": { "type": "string" } }
+        }
+      }
+      prepare: @ts {
+        return { jobId: context.nodes.root.output.jobId }
+      }
+    }
+  }
+}

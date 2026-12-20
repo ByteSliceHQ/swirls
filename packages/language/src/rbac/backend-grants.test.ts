@@ -182,3 +182,99 @@ describe('assigned roles', () => {
     ])
   })
 })
+
+const READS = `
+query open_jobs {
+  database: crm
+  sql: @sql { SELECT id FROM "Job" }
+  output: @json { { "type": "object", "properties": { "id": { "type": "string" } } } }
+}
+
+workflow log_job {
+  root { type: code code: @ts { return { id: "x" } } }
+}
+
+stream job_activity {
+  workflow: log_job
+  version: v1
+  versions: {
+    v1 {
+      schema: @json { { "type": "object", "properties": { "id": { "type": "string" } } } }
+      prepare: @ts { return context.output }
+    }
+  }
+}
+`
+
+describe('query and stream grants', () => {
+  const source = `${WORKSPACE}${READS}
+policy {
+  allow designer -> query open_jobs
+  deny viewer -> query open_jobs
+  allow viewer -> stream job_activity
+}
+`
+
+  test('parse each grant', () => {
+    const { ast, errors } = parse(source)
+    expect(errors).toEqual([])
+    const [allowQuery, denyQuery, allowStream] = ast.policies[0]!.grants
+    expect(allowQuery).toMatchObject({ effect: 'allow', role: 'designer', query: 'open_jobs' })
+    expect(denyQuery).toMatchObject({ effect: 'deny', role: 'viewer', query: 'open_jobs' })
+    expect(allowStream).toMatchObject({ effect: 'allow', role: 'viewer', stream: 'job_activity' })
+    expect(allowQuery?.agent).toBeUndefined()
+  })
+
+  test('round-trip through the serializer', () => {
+    const text = serialize(parse(source).ast)
+    expect(text).toContain('allow designer -> query open_jobs')
+    expect(text).toContain('allow viewer -> stream job_activity')
+    const again = parse(text)
+    expect(again.errors).toEqual([])
+    expect(serialize(again.ast)).toBe(text)
+  })
+
+  test('a well-formed policy is clean', () => {
+    expect(
+      check(
+        `${READS}\npolicy {\n  allow designer -> query open_jobs\n  allow viewer -> stream job_activity\n}`,
+      ),
+    ).toEqual([])
+  })
+
+  test('names must exist, reported at the target name', () => {
+    const { ast } = parse(`${WORKSPACE}${READS}
+policy {
+  allow ghost -> query open_jobs
+  allow designer -> query closed_jobs
+  allow designer -> stream job_feed
+}
+`)
+
+    const found = validate(ast).filter((d) => d.severity === 'error')
+
+    expect(found.map((d) => d.message)).toEqual([
+      'Policy references unknown role "ghost"',
+      'Policy references unknown query "closed_jobs"',
+      'Policy references unknown stream "job_feed"',
+    ])
+
+    const grants = ast.policies[0]!.grants
+    expect(found[1]?.range).toEqual(grants[1]!.agentRange)
+    expect(found[2]?.range).toEqual(grants[2]!.agentRange)
+  })
+
+  test('take no body and no wildcard', () => {
+    const { errors } = parse(`
+policy {
+  allow designer -> query open_jobs { tools: [x] }
+  allow designer -> stream * 
+}
+`)
+
+    expect(errors.map((e) => e.message)).toEqual([
+      'Query grants do not accept a body',
+      'Stream grants must name one stream; wildcard grants are not supported',
+    ])
+  })
+})

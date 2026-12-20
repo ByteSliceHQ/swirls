@@ -1,8 +1,8 @@
 /**
  * Lowers the Marlow Kitchens workspace in `__fixtures__/marlow-kitchens`, an
  * app's backend declared in .swirls (a database with model settings, assigned
- * roles, database and action grants, data triggers and an app that lists
- * actions), and compares the definition with the one recorded in
+ * roles, database, action, query and stream grants, data triggers, typed
+ * queries and an app that lists actions, queries and streams), and compares the definition with the one recorded in
  * `__golden__/workspaces/marlow-kitchens.json`. Ids are random, so they are
  * replaced by `id-<n>` in order of first appearance.
  *
@@ -111,6 +111,63 @@ describe('Marlow Kitchens workspace', () => {
 
     expect(computeDeploymentDefinitionFingerprint(without)).not.toBe(
       computeDeploymentDefinitionFingerprint(definition),
+    )
+  })
+
+  test('an app lists typed queries and the streams it reads', () => {
+    const definition = result.definition as DeploymentDefinition
+    const command = definition.apps?.find((a) => a.name === 'command')
+    expect(command?.queries).toEqual(['open_jobs', 'client_jobs'])
+    expect(command?.streams).toEqual(['review_requests'])
+
+    const openJobs = definition.queryBlocks?.find((q) => q.name === 'open_jobs')
+    expect(openJobs?.params).toEqual(['designerId'])
+
+    // `output: job_row` resolves to the schema block's JSON Schema.
+    expect(openJobs?.output).toMatchObject({
+      type: 'object',
+      required: ['id', 'title', 'ref', 'valueCents'],
+    })
+
+    const clientJobs = definition.queryBlocks?.find((q) => q.name === 'client_jobs')
+    expect(clientJobs?.params).toEqual(['clientId', 'status'])
+    expect(clientJobs?.output).toMatchObject({ type: 'object' })
+  })
+
+  test('query and stream grants lower like action grants', () => {
+    const definition = result.definition as DeploymentDefinition
+    const grants = (definition.policies ?? []).flatMap((p) => p.grants)
+
+    expect(grants.filter((g) => 'query' in g || 'stream' in g)).toEqual([
+      { effect: 'allow', role: 'designer', query: 'open_jobs' },
+      { effect: 'allow', role: 'designer', query: 'client_jobs' },
+      { effect: 'deny', role: 'viewer', query: 'client_jobs' },
+      { effect: 'allow', role: 'designer', stream: 'review_requests' },
+      { effect: 'allow', role: 'viewer', stream: 'review_requests' },
+    ])
+  })
+
+  test("a query's output changes the definition fingerprint", () => {
+    const definition = result.definition as DeploymentDefinition
+
+    const without = {
+      ...definition,
+      queryBlocks: definition.queryBlocks?.map(({ output: _output, ...q }) => q),
+    }
+
+    expect(computeDeploymentDefinitionFingerprint(without)).not.toBe(
+      computeDeploymentDefinitionFingerprint(definition),
+    )
+  })
+
+  test('an app that lists an untyped query does not lower', () => {
+    const files = workspace()
+    files['reads.swirls'] = files['reads.swirls']!.replace('  output: job_row\n', '')
+    const untyped = lowerSwirlsSources(files, { host: swirlsHost })
+    expect(untyped.ok).toBe(false)
+
+    expect(untyped.diagnostics.map((d) => d.message)).toContain(
+      'App "command" lists query "open_jobs", which has no output; an app\'s queries declare output: (the JSON Schema of one row) so its SDK is typed',
     )
   })
 })
