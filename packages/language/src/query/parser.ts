@@ -2,7 +2,8 @@
  * Parsing for `query` top-level blocks.
  */
 
-import type { ConfigValue, SourceRange } from '../ast'
+import { parseSchemaField } from '../action/parser'
+import type { ConfigValue, JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type { QueryDecl } from './ast'
@@ -41,6 +42,10 @@ export function parseQueryBlock(d: ResourceParserDelegate, docComment?: string):
   let database: string | undefined
   let databaseRange: SourceRange | undefined
   let sql: ConfigValue | undefined
+  let output: JsonSchemaLiteral | undefined
+  let outputBlock: JsonBlockInfo | undefined
+  let outputRef: string | undefined
+  let outputRefRange: SourceRange | undefined
 
   while (!d.eof()) {
     const t = d.peek()
@@ -93,6 +98,15 @@ export function parseQueryBlock(d: ResourceParserDelegate, docComment?: string):
       continue
     }
 
+    if (key === 'output') {
+      const parsed = parseSchemaField(d)
+      output = parsed.schema
+      outputBlock = parsed.schemaBlock
+      outputRef = parsed.schemaRef
+      outputRefRange = parsed.schemaRefRange
+      continue
+    }
+
     if (key === 'label') {
       const v = d.parseValue()
 
@@ -138,6 +152,9 @@ export function parseQueryBlock(d: ResourceParserDelegate, docComment?: string):
     database: database ?? '',
     databaseRange,
     sql,
+    ...(output !== undefined ? { output } : {}),
+    ...(outputBlock !== undefined ? { outputBlock } : {}),
+    ...(outputRef !== undefined ? { outputRef, outputRefRange } : {}),
     range: rangeFromTokens(start, end ?? nameTok),
   }
 }

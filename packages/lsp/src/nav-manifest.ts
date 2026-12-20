@@ -240,6 +240,7 @@ app crm {
   disks: [attachments]
   secrets: [vendor_keys.RESEND_API_KEY]
   actions: [post_note]
+  queries: [open_bookings]
 }
 connection team_chat {
   provider: slack
@@ -248,6 +249,16 @@ action post_note {
   provider: slack
   method: POST
   path: "/chat.postMessage"
+}
+query open_bookings {
+  database: bookings_db
+  sql: @sql { SELECT id FROM "Booking" }
+  output: @json { { "type": "object", "properties": { "id": { "type": "integer" } } } }
+}
+role staff { description: "Staff" }
+policy {
+  allow staff -> query open_bookings
+  allow staff -> stream activity
 }
 `
 
@@ -577,6 +588,17 @@ connection c {
     },
   },
   {
+    name: 'app-v2-queries',
+    astField: 'queriesRanges',
+    inline: INLINE_APP_V2_BINDINGS,
+    refSubstring: 'open_bookings',
+    expectedDefSubstring: 'query open_bookings',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 2,
+    },
+  },
+  {
     name: 'app-v2-workflows',
     astField: 'workflowsRanges',
     inline: INLINE_APP_V2_BINDINGS,
@@ -716,6 +738,26 @@ connection c {
     line: 11,
     refSubstring: 'concierge',
     expectedDefSubstring: 'agent concierge',
+  },
+  {
+    name: 'policy-grant-query',
+    astField: 'agentRange',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 66,
+    refSubstring: 'open_bookings',
+    expectedDefSubstring: 'query open_bookings',
+    refs: {
+      includeDeclaration: true,
+      minLocations: 3,
+    },
+  },
+  {
+    name: 'policy-grant-stream',
+    astField: 'agentRange',
+    inline: INLINE_APP_V2_BINDINGS,
+    line: 67,
+    refSubstring: 'activity',
+    expectedDefSubstring: 'stream activity',
   },
   {
     name: 'policy-grant-workflows',

@@ -584,6 +584,36 @@ export function getReferences(
       pushNamedRanges(locations, uri, app.streams, app.streamsRanges, streamDecl.name)
     }
 
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.stream === streamDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
+    return locations
+  }
+
+  if (swirlsDecl.type === 'query') {
+    const queryDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, queryDecl.range)
+    }
+
+    for (const app of ast.apps ?? []) {
+      pushNamedRanges(locations, uri, app.queries, app.queriesRanges, queryDecl.name)
+    }
+
+    for (const pol of ast.policies ?? []) {
+      for (const grant of pol.grants) {
+        if (grant.query === queryDecl.name) {
+          pushRange(locations, uri, grant.agentRange)
+        }
+      }
+    }
+
     return locations
   }
 

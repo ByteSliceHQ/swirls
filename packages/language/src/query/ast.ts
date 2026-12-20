@@ -1,4 +1,4 @@
-import type { ConfigValue, SourceRange } from '../ast'
+import type { ConfigValue, JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
 
 /** Top-level `query` block: read-only SQL against a managed database. */
 export interface QueryDecl {
@@ -14,5 +14,12 @@ export interface QueryDecl {
   databaseRange?: SourceRange
   /** @sql block body executed at query time. */
   sql?: ConfigValue
+  /** `output:` JSON Schema of one result row (an object schema). */
+  output?: JsonSchemaLiteral
+  /** Set when output was written as an @json { } block (for LSP). */
+  outputBlock?: JsonBlockInfo
+  /** `output: schema_name` reference to a top-level `schema` block. */
+  outputRef?: string
+  outputRefRange?: SourceRange
   range: SourceRange
 }

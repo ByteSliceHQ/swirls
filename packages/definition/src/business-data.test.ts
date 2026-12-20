@@ -157,3 +157,130 @@ describe('parseDeploymentDefinition business data', () => {
     expect(unknown.success).toBe(false)
   })
 })
+
+describe('parseDeploymentDefinition app reads', () => {
+  const queryId = '77777777-7777-4777-8777-777777777777'
+  const streamId = '88888888-8888-4888-8888-888888888888'
+  const appId = '99999999-9999-4999-8999-999999999999'
+
+  const row = {
+    type: 'object',
+    properties: { id: { type: 'string' }, title: { type: 'string' } },
+  }
+
+  const openJobs = {
+    id: queryId,
+    name: 'open_jobs',
+    label: 'Open jobs',
+    database: 'crm',
+    sql: 'SELECT id, title FROM "Job" WHERE "designerId" = {{designerId}}',
+    params: ['designerId'],
+    output: row,
+  }
+
+  const jobActivity = {
+    id: streamId,
+    name: 'job_activity',
+    label: 'Job activity',
+    workflowName: 'log_job',
+    version: 'v1',
+    versions: { v1: { schema: row, prepareCode: 'return context.output' } },
+  }
+
+  const app = {
+    id: appId,
+    name: 'command',
+    label: 'Marlow Command',
+    kind: 'web',
+    databases: ['crm'],
+    queries: ['open_jobs'],
+    streams: ['job_activity'],
+  }
+
+  const base = {
+    databaseBlocks: [crm],
+    queryBlocks: [openJobs],
+    streams: [jobActivity],
+    roles: [{ name: 'designer', match: [], assigned: true }],
+  }
+
+  function issues(input: Record<string, unknown>): string[] {
+    const parsed = parseDeploymentDefinition({ ...base, ...input })
+    return parsed.success ? [] : parsed.error.issues.map((i) => i.message)
+  }
+
+  test('an app runs typed queries on databases it binds, and query and stream grants name blocks', () => {
+    const parsed = parseDeploymentDefinition({
+      ...base,
+      apps: [app],
+      policies: [
+        {
+          grants: [
+            { effect: 'allow', role: 'designer', query: 'open_jobs' },
+            { effect: 'deny', role: 'designer', stream: 'job_activity' },
+          ],
+        },
+      ],
+    })
+
+    if (!parsed.success) {
+      throw parsed.error
+    }
+
+    expect(parsed.data.apps?.[0]?.queries).toEqual(['open_jobs'])
+    expect<unknown>(parsed.data.queryBlocks?.[0]?.output).toEqual(row)
+
+    expect(parsed.data.policies?.[0]?.grants).toEqual([
+      { effect: 'allow', role: 'designer', query: 'open_jobs' },
+      { effect: 'deny', role: 'designer', stream: 'job_activity' },
+    ])
+  })
+
+  test('query and stream grants name blocks that exist', () => {
+    expect(
+      issues({
+        policies: [
+          {
+            grants: [
+              { effect: 'allow', role: 'designer', query: 'closed_jobs' },
+              { effect: 'allow', role: 'designer', stream: 'job_feed' },
+            ],
+          },
+        ],
+      }),
+    ).toEqual([
+      'Policy references unknown query "closed_jobs"',
+      'Policy references unknown stream "job_feed"',
+    ])
+  })
+
+  test('a grant names one target', () => {
+    expect(
+      issues({
+        policies: [
+          {
+            grants: [
+              { effect: 'allow', role: 'designer', query: 'open_jobs', stream: 'job_activity' },
+            ],
+          },
+        ],
+      }),
+    ).not.toEqual([])
+  })
+
+  test("an app's queries exist, run on a database it binds and have an output", () => {
+    expect(issues({ apps: [{ ...app, queries: ['closed_jobs'] }] })).toEqual([
+      'App "command" references unknown query "closed_jobs"',
+    ])
+
+    expect(issues({ apps: [{ ...app, databases: [] }] })).toEqual([
+      'App "command" lists query "open_jobs", which runs against database "crm" the app does not bind',
+    ])
+
+    const { output: _output, ...untyped } = openJobs
+
+    expect(issues({ queryBlocks: [untyped], apps: [app] })).toEqual([
+      'App "command" lists query "open_jobs", which has no output schema',
+    ])
+  })
+})

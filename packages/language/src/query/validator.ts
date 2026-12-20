@@ -1,6 +1,7 @@
 import { resourceNameSchema } from '@swirls/definition/schemas'
 
-import type { Diagnostic, SourceRange, SwirlsFile } from '../ast'
+import type { Diagnostic, JsonSchemaLiteral, SourceRange, SwirlsFile } from '../ast'
+import { resolveNamedSchemasFromDecls } from '../schema/named-schema-resolve'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import type { QueryDecl } from './ast'
@@ -37,8 +38,14 @@ export function validateQueryBlocks(
     options?.workspace?.databases,
   )
 
+  const { map: localSchemas } = resolveNamedSchemasFromDecls(ast.schemas ?? [])
+
+  const schemaLiteral = (name: string): JsonSchemaLiteral | undefined =>
+    localSchemas.get(name) ?? options?.workspace?.schemaLiterals.get(name)
+
   for (const query of queryBlocks) {
     out.push(...validateResourceName(query.name, query.range, 'Query'))
+    out.push(...validateQueryOutput(query, schemaLiteral))
     const sameName = queryBlocks.filter((x) => x.name === query.name)
 
     if (sameName.length > 1) {
@@ -49,6 +56,35 @@ export function validateQueryBlocks(
   }
 
   return out
+}
+
+function isObjectSchema(schema: JsonSchemaLiteral): boolean {
+  return schema.type === 'object'
+}
+
+/** `output:` describes one row, so it must be an object schema. */
+function validateQueryOutput(
+  query: QueryDecl,
+  schemaLiteral: (name: string) => JsonSchemaLiteral | undefined,
+): Diagnostic[] {
+  const message = `Query "${query.name}": output describes one row and must be an object schema ({ "type": "object", "properties": { … } })`
+
+  if (query.output !== undefined) {
+    return isObjectSchema(query.output)
+      ? []
+      : [diag(message, query.outputBlock?.innerRange ?? query.range)]
+  }
+
+  if (query.outputRef !== undefined) {
+    const resolved = schemaLiteral(query.outputRef)
+
+    // An unknown schema name is reported by the schema reference check.
+    if (resolved !== undefined && !isObjectSchema(resolved)) {
+      return [diag(message, query.outputRefRange ?? query.range)]
+    }
+  }
+
+  return []
 }
 
 function validateQueryDecl(query: QueryDecl, databaseNames: Set<string>): Diagnostic[] {

@@ -8,4 +8,6 @@ app command {
   databases: [crm]
   workflows: [triage_lead, request_review]
   actions: [slack_post_message, create_invoice, get_invoice]
+  queries: [open_jobs, client_jobs]
+  streams: [review_requests]
 }

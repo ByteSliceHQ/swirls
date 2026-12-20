@@ -49,7 +49,8 @@ export interface RoleDecl {
 
 /**
  * `allow|deny <role> -> agent <name>|*` grant inside a `policy { }` block. The
- * other targets are `workflow`, `goal`, `swarm`, `database` and `action`. The
+ * other targets are `workflow`, `goal`, `swarm`, `database`, `action`, `query`
+ * and `stream`. The
  * grant attaches to a role name; the target is a declared agent block, or `*`
  * for every agent (expanded to concrete names at mint time). An omitted body
  * grants all of the agent's workflows and tools; `workflows`/`tools` narrow it.
@@ -96,6 +97,24 @@ export interface DatabaseGrantFields {
 type NoDatabaseGrantFields = {
   database?: never
   action?: never
+  query?: never
+  stream?: never
+  read?: never
+  write?: never
+  where?: never
+  models?: never
+  modelsRanges?: never
+}
+
+/** What an action, query or stream grant (a bare name, no body) does not have. */
+type NamedBackendGrantFields = {
+  database?: never
+  agent?: never
+  workflow?: never
+  goal?: never
+  swarm?: never
+  access?: never
+  accessRange?: never
   read?: never
   write?: never
   where?: never
@@ -141,6 +160,8 @@ export type PolicyGrant = PolicyGrantBase &
         /** `-> database <name> { read, write, where <Model>: { … }, models }`. */
         database: string
         action?: never
+        query?: never
+        stream?: never
         agent?: never
         workflow?: never
         goal?: never
@@ -148,22 +169,24 @@ export type PolicyGrant = PolicyGrantBase &
         access?: never
         accessRange?: never
       } & DatabaseGrantFields)
-    | {
+    | ({
         /** `-> action <name>`: an action block an app may call. */
         action: string
-        database?: never
-        agent?: never
-        workflow?: never
-        goal?: never
-        swarm?: never
-        access?: never
-        accessRange?: never
-        read?: never
-        write?: never
-        where?: never
-        models?: never
-        modelsRanges?: never
-      }
+        query?: never
+        stream?: never
+      } & NamedBackendGrantFields)
+    | ({
+        /** `-> query <name>`: a query block an app may run. */
+        query: string
+        action?: never
+        stream?: never
+      } & NamedBackendGrantFields)
+    | ({
+        /** `-> stream <name>`: a stream whose records an app may read. */
+        stream: string
+        action?: never
+        query?: never
+      } & NamedBackendGrantFields)
   )
 
 /** File retention settings inside `policy { files { … } }`. */

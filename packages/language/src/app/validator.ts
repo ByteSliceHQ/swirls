@@ -25,6 +25,7 @@ import type { Diagnostic, SourceRange, SwirlsFile } from '../ast'
 import { type ChannelDecl, isSurfaceChannelPlatform } from '../channel/ast'
 import type { ConnectionDecl } from '../connection/ast'
 import type { LanguageHost, OpenUiSupport } from '../host'
+import type { QueryDecl } from '../query/ast'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import type { AppDecl, AppPage } from './ast'
@@ -355,6 +356,49 @@ export function validateAppBlocks(
     }
   }
 
+  const queriesByName = new Map<string, QueryDecl>([
+    ...(options?.workspace?.queryBlocks ?? []),
+    ...(ast.queries ?? []).map((q): [string, QueryDecl] => [q.name, q]),
+  ])
+
+  /**
+   * `queries: [...]`: each names a query block, runs against a database the
+   * app binds in `databases:`, and declares `output:` so the app's SDK can
+   * type its rows.
+   */
+  function validateAppQueries(app: AppDecl): void {
+    validateV2BindingList(app, 'query', app.queries, app.queriesRanges, queryNames)
+    const bound = new Set(app.databases ?? [])
+
+    for (const [index, name] of (app.queries ?? []).entries()) {
+      const query = queriesByName.get(name)
+
+      if (!query) {
+        continue
+      }
+
+      const range = app.queriesRanges?.[index] ?? app.range
+
+      if (query.database !== '' && !bound.has(query.database)) {
+        out.push(
+          diag(
+            `App "${app.name}" lists query "${name}", which runs against database "${query.database}"; add it to the app's databases: [...]`,
+            range,
+          ),
+        )
+      }
+
+      if (query.output === undefined && query.outputRef === undefined) {
+        out.push(
+          diag(
+            `App "${app.name}" lists query "${name}", which has no output; an app's queries declare output: (the JSON Schema of one row) so its SDK is typed`,
+            range,
+          ),
+        )
+      }
+    }
+  }
+
   for (const app of appBlocks) {
     if (app.name === '') {
       out.push(diag('App requires a name', app.range))
@@ -429,6 +473,7 @@ export function validateAppBlocks(
       validateV2BindingList(app, 'stream', app.streams, app.streamsRanges, streamNames)
       validateV2BindingList(app, 'disk', app.disks, app.disksRanges, diskNames)
       validateAppActions(app)
+      validateAppQueries(app)
 
       if (app.secrets) {
         const seenSecrets = new Set<string>()

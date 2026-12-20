@@ -20,6 +20,7 @@ function diag(
  *
  * Converts:
  * - `schema: some_name` on forms/webhooks/streams
+ * - `output: some_name` on queries (and `input`/`output` on actions)
  * - `inputSchema: some_name` / `outputSchema: some_name` on graph nodes
  * - `review { schema: some_name }` via `reviewConfig.schemaRef`
  *
@@ -104,6 +105,16 @@ export function inlineNamedSchemaRefs(
     }
   })
 
+  const queries = (ast.queries ?? []).map((q) => {
+    if (!q.outputRef) {
+      return q
+    }
+
+    const { outputRef: _outputRef, outputRefRange: _outputRefRange, ...rest } = q
+    const resolved = lit(q.outputRef)
+    return resolved !== undefined ? { ...rest, output: resolved } : rest
+  })
+
   const inlineNode = (
     n: SwirlsFile['workflows'][number]['nodes'][number],
   ): SwirlsFile['workflows'][number]['nodes'][number] => {
@@ -184,6 +195,7 @@ export function inlineNamedSchemaRefs(
     streams,
     views,
     actions,
+    queries,
     workflows,
     goals,
     schemas: [],
@@ -318,6 +330,19 @@ export function validateSchemaFieldRefs(
 
     check(a.inputRef, a.inputRefRange, a.range, `${ctx} input`)
     check(a.outputRef, a.outputRefRange, a.range, `${ctx} output`)
+  }
+
+  for (const q of ast.queries ?? []) {
+    if (q.output !== undefined && q.outputRef) {
+      out.push(
+        diag(
+          `Query "${q.name}" cannot combine inline output and output: <name>`,
+          q.outputRefRange ?? q.range,
+        ),
+      )
+    }
+
+    check(q.outputRef, q.outputRefRange, q.range, `Query "${q.name}" output`)
   }
 
   for (const g of ast.workflows) {

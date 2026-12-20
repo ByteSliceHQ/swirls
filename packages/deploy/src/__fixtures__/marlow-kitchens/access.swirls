@@ -35,4 +35,10 @@ policy {
   allow designer -> action slack_post_message
   allow accounting -> action create_invoice
   allow accounting -> action get_invoice
+
+  allow designer -> query open_jobs
+  allow designer -> query client_jobs
+  deny viewer -> query client_jobs
+  allow designer -> stream review_requests
+  allow viewer -> stream review_requests
 }

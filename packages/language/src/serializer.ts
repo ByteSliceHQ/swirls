@@ -511,6 +511,10 @@ function serializeApp(a: AppDecl): string {
     lines.push(`  actions: [${a.actions.join(', ')}]`)
   }
 
+  if (a.queries != null) {
+    lines.push(`  queries: [${a.queries.join(', ')}]`)
+  }
+
   if (a.secrets != null) {
     lines.push(
       `  secrets: [${a.secrets.map((ref) => `${ref.blockName}.${ref.varName}`).join(', ')}]`,
@@ -1080,6 +1084,12 @@ function serializeQuery(q: QueryDecl): string {
 
   if (q.sql) {
     lines.push(`  sql: ${serializeConfigValue(q.sql, '  ')}`)
+  }
+
+  const outputLine = serializeActionSchemaField('output', q.outputRef, q.output, q.outputBlock)
+
+  if (outputLine) {
+    lines.push(outputLine)
   }
 
   return `query ${q.name} {\n${lines.join('\n')}\n}\n`
@@ -2228,7 +2238,11 @@ function serializeGrant(g: PolicyGrant): string {
             ? `database ${g.database}`
             : g.action !== undefined
               ? `action ${g.action}`
-              : `agent ${g.agent}`
+              : g.query !== undefined
+                ? `query ${g.query}`
+                : g.stream !== undefined
+                  ? `stream ${g.stream}`
+                  : `agent ${g.agent}`
 
   const head = `  ${g.effect} ${g.role} -> ${target}`
   const body: string[] = []

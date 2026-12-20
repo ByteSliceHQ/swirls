@@ -437,6 +437,17 @@ function tryStandaloneResourceDefinition(
       return actionLoc
     }
 
+    const queryLoc = tryNamedList(
+      app.queries,
+      app.queriesRanges,
+      (name) => (ast.queries ?? []).find((x) => x.name === name),
+      (name) => idx?.queries.get(name),
+    )
+
+    if (queryLoc) {
+      return queryLoc
+    }
+
     for (const secretRef of app.secrets ?? []) {
       if (inRange(secretRef.range)) {
         const target = ast.secrets.find((x) => x.name === secretRef.blockName)
@@ -506,6 +517,16 @@ function tryStandaloneResourceDefinition(
       if (grant.action && inRange(grant.agentRange)) {
         const target = (ast.actions ?? []).find((x) => x.name === grant.action)
         return resolveNamed(target, idx?.actions.get(grant.action), uri, ctx)
+      }
+
+      if (grant.query && inRange(grant.agentRange)) {
+        const target = (ast.queries ?? []).find((x) => x.name === grant.query)
+        return resolveNamed(target, idx?.queries.get(grant.query), uri, ctx)
+      }
+
+      if (grant.stream && inRange(grant.agentRange)) {
+        const target = (ast.streams ?? []).find((x) => x.name === grant.stream)
+        return resolveNamed(target, idx?.streams.get(grant.stream), uri, ctx)
       }
 
       if (grant.agent && grant.agent !== '*' && inRange(grant.agentRange)) {

@@ -1,7 +1,8 @@
 /**
  * Validation for the grants an app's backend adds to `policy`: database
- * grants (`-> database <name> { read, write, where <Model>: { … }, models }`)
- * and action grants (`-> action <name>`).
+ * grants (`-> database <name> { read, write, where <Model>: { … }, models }`),
+ * action grants (`-> action <name>`), query grants (`-> query <name>`) and
+ * stream grants (`-> stream <name>`).
  */
 
 import type { Diagnostic, SourceRange, SwirlsFile } from '../ast'
@@ -163,8 +164,9 @@ function validateDatabaseGrant(
 }
 
 /**
- * Validate `-> database` and `-> action` grants: the database, its models and
- * the `where` conditions, the action, and the role each grant names.
+ * Validate `-> database`, `-> action`, `-> query` and `-> stream` grants: the
+ * database, its models and the `where` conditions, the action, query or
+ * stream, and the role each grant names.
  */
 export function validateBackendGrants(
   ast: SwirlsFile,
@@ -179,9 +181,21 @@ export function validateBackendGrants(
     workspace?.actions,
   )
 
+  const queryNames = nameLookup(new Set((ast.queries ?? []).map((q) => q.name)), workspace?.queries)
+
+  const streamNames = nameLookup(
+    new Set((ast.streams ?? []).map((s) => s.name)),
+    workspace?.streams,
+  )
+
   for (const policy of ast.policies) {
     for (const grant of policy.grants) {
-      if (grant.database === undefined && grant.action === undefined) {
+      if (
+        grant.database === undefined &&
+        grant.action === undefined &&
+        grant.query === undefined &&
+        grant.stream === undefined
+      ) {
         continue
       }
 
@@ -193,6 +207,10 @@ export function validateBackendGrants(
         out.push(...validateDatabaseGrant({ ...grant, database: grant.database }, ast, workspace))
       } else if (grant.action !== undefined && !actionNames.has(grant.action)) {
         out.push(diag(`Policy references unknown action "${grant.action}"`, grant.agentRange))
+      } else if (grant.query !== undefined && !queryNames.has(grant.query)) {
+        out.push(diag(`Policy references unknown query "${grant.query}"`, grant.agentRange))
+      } else if (grant.stream !== undefined && !streamNames.has(grant.stream)) {
+        out.push(diag(`Policy references unknown stream "${grant.stream}"`, grant.agentRange))
       }
     }
   }
