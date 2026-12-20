@@ -553,11 +553,13 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
         agentKw.value === 'goal' ||
         agentKw.value === 'swarm' ||
         agentKw.value === 'database' ||
-        agentKw.value === 'action')
+        agentKw.value === 'action' ||
+        agentKw.value === 'query' ||
+        agentKw.value === 'stream')
     )
   ) {
     d.error(
-      'Expected `agent`, `workflow`, `goal`, `swarm`, `database`, or `action` after `->`',
+      'Expected `agent`, `workflow`, `goal`, `swarm`, `database`, `action`, `query`, or `stream` after `->`',
       agentKw,
     )
 
@@ -571,6 +573,8 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
     | 'swarm'
     | 'database'
     | 'action'
+    | 'query'
+    | 'stream'
 
   d.advance()
 
@@ -589,6 +593,10 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       d.error('Database grants must name one database; wildcard grants are not supported', agentTok)
     } else if (targetKind === 'action') {
       d.error('Action grants must name one action; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'query') {
+      d.error('Query grants must name one query; wildcard grants are not supported', agentTok)
+    } else if (targetKind === 'stream') {
+      d.error('Stream grants must name one stream; wildcard grants are not supported', agentTok)
     }
 
     agent = '*'
@@ -639,6 +647,10 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
       d.error('Goal grants do not accept a body', d.peek())
     } else if (targetKind === 'action') {
       d.error('Action grants do not accept a body', d.peek())
+    } else if (targetKind === 'query') {
+      d.error('Query grants do not accept a body', d.peek())
+    } else if (targetKind === 'stream') {
+      d.error('Stream grants do not accept a body', d.peek())
     }
 
     d.advance()
@@ -732,7 +744,11 @@ function parseGrant(d: ResourceParserDelegate, effect: 'allow' | 'deny'): Policy
           ? { swarm: agent, ...(access !== undefined ? { access, accessRange } : {}) }
           : targetKind === 'action'
             ? { action: agent }
-            : { agent }
+            : targetKind === 'query'
+              ? { query: agent }
+              : targetKind === 'stream'
+                ? { stream: agent }
+                : { agent }
 
   return {
     effect,

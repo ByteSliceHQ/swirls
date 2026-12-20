@@ -37,7 +37,11 @@ function parseBarewordValue(
   return null
 }
 
-function parseSchemaField(d: ResourceParserDelegate): {
+/**
+ * A schema-valued key: `@json { … }` (or another schema block), an object
+ * literal, or the name of a top-level `schema` block.
+ */
+export function parseSchemaField(d: ResourceParserDelegate): {
   schema?: JsonSchemaLiteral
   schemaBlock?: JsonBlockInfo
   schemaRef?: string

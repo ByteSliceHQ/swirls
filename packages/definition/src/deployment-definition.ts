@@ -768,6 +768,11 @@ export const deploymentDefinitionQueryBlockSchema = z.object({
   sql: z.string(),
   /** Ordered unique `{{name}}` placeholders from the SQL body. */
   params: z.array(z.string()),
+  /**
+   * JSON Schema of one result row (an object schema), from `output:`. A query
+   * an app lists in `queries:` always has one, so the app's SDK is typed.
+   */
+  output: jsonSchemaSchema.optional(),
 })
 
 export const deploymentDefinitionViewSchema = z.object({
@@ -917,6 +922,8 @@ export const deploymentDefinitionAppSchema = z.object({
   disks: z.array(z.string().min(1)).optional(),
   /** `action` block names this app may call directly. */
   actions: z.array(z.string().min(1)).optional(),
+  /** `query` block names this app may run. */
+  queries: z.array(z.string().min(1)).optional(),
   /** Secret references (`block.VAR`) injected into this app. */
   secrets: z.array(deploymentDefinitionAppSecretRefSchema).optional(),
   /** Pre-cutover database migration command (e.g. `"bun run db:migrate"`). */
@@ -1104,6 +1111,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     tools: z.array(z.string()).optional(),
     database: z.never().optional(),
     action: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
   }),
   policyGrantBase.extend({
     workflow: z
@@ -1118,6 +1127,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     tools: z.never().optional(),
     database: z.never().optional(),
     action: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
   }),
   policyGrantBase.extend({
     goal: z
@@ -1132,6 +1143,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     tools: z.never().optional(),
     database: z.never().optional(),
     action: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
   }),
   policyGrantBase.extend({
     swarm: z
@@ -1146,6 +1159,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     tools: z.never().optional(),
     database: z.never().optional(),
     action: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
   }),
   /**
    * `allow|deny <role> -> database <name> { read, write, where <Model>: { … } }`
@@ -1169,6 +1184,8 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     workflows: z.never().optional(),
     tools: z.never().optional(),
     action: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
   }),
   /** `allow|deny <role> -> action <name>`: an action block an app may call. */
   policyGrantBase.extend({
@@ -1181,6 +1198,36 @@ export const deploymentDefinitionPolicyGrantSchema = z.union([
     workflows: z.never().optional(),
     tools: z.never().optional(),
     database: z.never().optional(),
+    query: z.never().optional(),
+    stream: z.never().optional(),
+  }),
+  /** `allow|deny <role> -> query <name>`: a query block an app may run. */
+  policyGrantBase.extend({
+    query: z.string().min(1),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
+    goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
+    stream: z.never().optional(),
+  }),
+  /** `allow|deny <role> -> stream <name>`: a stream whose records an app may read. */
+  policyGrantBase.extend({
+    stream: z.string().min(1),
+    agent: z.never().optional(),
+    workflow: z.never().optional(),
+    goal: z.never().optional(),
+    swarm: z.never().optional(),
+    access: z.never().optional(),
+    workflows: z.never().optional(),
+    tools: z.never().optional(),
+    database: z.never().optional(),
+    action: z.never().optional(),
+    query: z.never().optional(),
   }),
 ])
 
@@ -1590,6 +1637,8 @@ export const deploymentDefinitionSchema = z
     const databaseById = new Map((val.databaseBlocks ?? []).map((d) => [d.id, d.name]))
     const databaseNames = new Set(databaseById.values())
     const actionNames = new Set((val.actionBlocks ?? []).map((a) => a.name))
+    const queryByName = new Map((val.queryBlocks ?? []).map((q) => [q.name, q]))
+    const streamNames = new Set((val.streams ?? []).map((s) => s.name))
 
     for (const [ti, trigger] of (val.triggers ?? []).entries()) {
       if (trigger.resourceType !== 'data' || trigger.data === undefined) {
@@ -1632,6 +1681,22 @@ export const deploymentDefinitionSchema = z
             message: `Policy references unknown action "${grant.action}"`,
           })
         }
+
+        if ('query' in grant && grant.query && !queryByName.has(grant.query)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['policies', pi, 'grants', gi, 'query'],
+            message: `Policy references unknown query "${grant.query}"`,
+          })
+        }
+
+        if ('stream' in grant && grant.stream && !streamNames.has(grant.stream)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['policies', pi, 'grants', gi, 'stream'],
+            message: `Policy references unknown stream "${grant.stream}"`,
+          })
+        }
       }
     }
 
@@ -1642,6 +1707,37 @@ export const deploymentDefinitionSchema = z
             code: 'custom',
             path: ['apps', ai, 'actions', ni],
             message: `App "${app.name}" references unknown action "${actionName}"`,
+          })
+        }
+      }
+
+      for (const [ni, queryName] of (app.queries ?? []).entries()) {
+        const query = queryByName.get(queryName)
+        const path = ['apps', ai, 'queries', ni]
+
+        if (!query) {
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: `App "${app.name}" references unknown query "${queryName}"`,
+          })
+
+          continue
+        }
+
+        if (!(app.databases ?? []).includes(query.database)) {
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: `App "${app.name}" lists query "${queryName}", which runs against database "${query.database}" the app does not bind`,
+          })
+        }
+
+        if (query.output === undefined) {
+          ctx.addIssue({
+            code: 'custom',
+            path,
+            message: `App "${app.name}" lists query "${queryName}", which has no output schema`,
           })
         }
       }

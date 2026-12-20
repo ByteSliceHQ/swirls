@@ -1381,6 +1381,7 @@ export function buildDefinitionPayloadWithSites(
         ...(a.streams !== undefined ? { streams: a.streams } : {}),
         ...(a.disks !== undefined ? { disks: a.disks } : {}),
         ...(a.actions !== undefined ? { actions: a.actions } : {}),
+        ...(a.queries !== undefined && a.queries.length > 0 ? { queries: a.queries } : {}),
         ...(a.secrets !== undefined
           ? {
               secrets: a.secrets.map((ref) => ({
@@ -1597,6 +1598,7 @@ export function buildDefinitionPayloadWithSites(
       database: q.database,
       sql,
       params: extractSqlParams(sql),
+      ...(q.output !== undefined ? { output: q.output } : {}),
     }
   })
 

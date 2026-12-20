@@ -320,6 +320,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       ...(a.streams !== undefined ? { streams: [...a.streams].sort() } : {}),
       ...(a.disks !== undefined ? { disks: [...a.disks].sort() } : {}),
       ...(a.actions !== undefined ? { actions: [...a.actions].sort() } : {}),
+      ...(a.queries !== undefined ? { queries: [...a.queries].sort() } : {}),
       ...(a.secrets !== undefined
         ? {
             secrets: [...a.secrets]
@@ -386,6 +387,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       database: q.database,
       sql: q.sql,
       params: q.params,
+      ...(q.output !== undefined ? { output: q.output } : {}),
     }))
 
   const channelBlocks = [...(def.channelBlocks ?? [])]

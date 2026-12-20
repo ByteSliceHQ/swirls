@@ -1,6 +1,7 @@
 /**
  * Lowering for an app's backend: `model` settings inside a `database`,
- * database and action grants in `policy`, and the source of a `data` trigger.
+ * database, action, query and stream grants in `policy`, and the source of a
+ * `data` trigger.
  */
 
 import type {
@@ -111,10 +112,21 @@ function lowerGrantModels(models: DatabaseGrantModelsDecl): DatabaseGrantModels 
   return models.all ? '*' : [...models.names]
 }
 
-/** The target fields of a `-> database` or `-> action` grant, or undefined for other targets. */
+/**
+ * The target fields of a `-> database`, `-> action`, `-> query` or `-> stream`
+ * grant, or undefined for other targets.
+ */
 export function lowerBackendGrantTarget(grant: PolicyGrant): Record<string, unknown> | undefined {
   if (grant.action !== undefined) {
     return { action: grant.action }
+  }
+
+  if (grant.query !== undefined) {
+    return { query: grant.query }
+  }
+
+  if (grant.stream !== undefined) {
+    return { stream: grant.stream }
   }
 
   if (grant.database === undefined) {
