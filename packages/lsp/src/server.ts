@@ -1407,7 +1407,12 @@ connection.onHover((params) => {
       const harnessHover =
         getHarnessHover(doc, params.position, result.ast) ??
         getComputerKeyHover(doc, params.position, result.ast) ??
-        getBackendHover(doc, params.position, result.ast)
+        getBackendHover(
+          doc,
+          params.position,
+          result.ast,
+          getWorkspaceIndexForUri(params.textDocument.uri),
+        )
 
       if (harnessHover) {
         return {

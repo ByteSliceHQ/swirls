@@ -369,3 +369,49 @@ describe('completions for the primitives keys', () => {
     expect(labels).toEqual(expect.arrayContaining(['data:', 'when', 'target']))
   })
 })
+
+describe('app reads completions', () => {
+  const DECLS = `query open_jobs {
+  database: crm
+  sql: @sql { SELECT 1 }
+}
+stream job_activity {
+  workflow: log_job
+}
+`
+
+  function labelsAt(text: string): string[] {
+    const offset = text.indexOf('|')
+    const doc = TextDocument.create('file:///reads.swirls', 'swirls', 1, text.replace('|', ''))
+    return getCompletions(doc, doc.positionAt(offset)).map((item) => item.label)
+  }
+
+  test('an app body offers queries and streams among its keys', () => {
+    const labels = labelsAt(`app command {\n  |\n}\n`)
+    expect(labels).toEqual(expect.arrayContaining(['queries', 'streams', 'actions', 'databases']))
+  })
+
+  test('queries: [ and streams: [ offer declared names', () => {
+    expect(labelsAt(`${DECLS}app command {\n  queries: [|\n}\n`)).toEqual(['open_jobs'])
+    expect(labelsAt(`${DECLS}app command {\n  streams: [|\n}\n`)).toEqual(['job_activity'])
+  })
+
+  test('a query body offers output', () => {
+    expect(labelsAt(`query q {\n  |\n}\n`)).toEqual(
+      expect.arrayContaining(['database', 'sql', 'output']),
+    )
+  })
+
+  test('a grant offers query and stream targets, then their names', () => {
+    expect(labelsAt(`policy {\n  allow designer -> |\n}\n`)).toEqual(
+      expect.arrayContaining(['action', 'query', 'stream']),
+    )
+
+    expect(labelsAt(`${DECLS}policy {\n  allow designer -> query |\n}\n`)).toEqual(['open_jobs'])
+    expect(labelsAt(`${DECLS}policy {\n  deny viewer -> stream |\n}\n`)).toEqual(['job_activity'])
+  })
+
+  test('blocks nested in an app keep their own completions', () => {
+    expect(labelsAt(`app command {\n  page home {\n    |\n  }\n}\n`)).not.toContain('queries')
+  })
+})

@@ -1481,6 +1481,147 @@ export function getBlockContext(text: string, offset: number): BlockContextType 
   return spans[0].type
 }
 
+/**
+ * The text before the innermost `{` still open at `offset`, on that brace's
+ * line (e.g. `app command`), or null at the top level.
+ */
+function enclosingBlockHeader(text: string, offset: number): string | null {
+  let depth = 0
+
+  for (let pos = offset - 1; pos >= 0; pos--) {
+    const ch = text[pos]
+
+    if (ch === '}') {
+      depth++
+    } else if (ch === '{') {
+      if (depth === 0) {
+        const lineStart = text.lastIndexOf('\n', pos - 1) + 1
+        return text.slice(lineStart, pos).trim()
+      }
+
+      depth--
+    }
+  }
+
+  return null
+}
+
+/** Keys of an `app` block body. */
+const APP_BLOCK_PROPERTIES: CompletionItem[] = [
+  ['label', 'Display label'],
+  ['description', 'What the app is for'],
+  ['repo', 'Repository slug the app lives in (defaults to this one)'],
+  ['path', 'Relative path of the app inside the repository'],
+  ['framework', 'Web framework, e.g. tanstack_start'],
+  ['access', 'public | staff | custom'],
+  ['privateDatabase', 'Provision a database only this app reaches'],
+  ['databases', 'Database blocks [ a, b ] the app binds'],
+  ['workflows', 'Workflows [ a, b ] the app may run'],
+  ['agents', 'Agents [ a, b ] the app may chat with'],
+  ['webhooks', 'Webhooks [ a, b ] the app may call'],
+  ['streams', 'Streams [ a, b ] whose records the app may read'],
+  ['disks', 'Disks [ a, b ] the app may access'],
+  ['actions', 'Action blocks [ a, b ] the app may call directly'],
+  ['queries', 'Query blocks [ a, b ] the app may run; each declares output: and a bound database'],
+  ['secrets', 'Secret references [ block.VAR ] injected into the app'],
+  ['migrate', 'Database migration command run before cutover'],
+  ['healthPath', 'Health check path, e.g. "/healthz"'],
+  ['crons', 'Endpoints the platform calls on a schedule'],
+].map(([label, detail]) => ({ label: label!, kind: CompletionItemKind.Property, detail }))
+
+/** Keys of a `query` block body. */
+const QUERY_BLOCK_PROPERTIES: CompletionItem[] = [
+  ['label', 'Display label'],
+  ['description', 'What the query answers'],
+  ['enabled', 'Whether the query can run (default true)'],
+  ['database', 'Database block the query runs against'],
+  ['sql', '@sql { SELECT … } with {{param}} placeholders'],
+  ['output', 'JSON Schema of one row: @json { … } or the name of a schema block'],
+].map(([label, detail]) => ({ label: label!, kind: CompletionItemKind.Property, detail }))
+
+/** What a policy grant may name after `->`. */
+const GRANT_TARGET_KINDS: CompletionItem[] = [
+  ['agent', 'An agent block, or * for every agent'],
+  ['workflow', 'A workflow block'],
+  ['goal', 'A goal block'],
+  ['swarm', 'A swarm block'],
+  ['database', 'A database block: { read, write, where <Model>: { … } }'],
+  ['action', 'An action block an app may call'],
+  ['query', 'A query block an app may run'],
+  ['stream', 'A stream whose records an app may read'],
+].map(([label, detail]) => ({ label: label!, kind: CompletionItemKind.Keyword, detail }))
+
+function referenceItems(names: Iterable<string>, detail: string): CompletionItem[] {
+  return [...new Set(names)].map((label) => ({
+    label,
+    kind: CompletionItemKind.Reference,
+    detail,
+  }))
+}
+
+/**
+ * Completions for what an app reads: the keys of `app` and `query` bodies,
+ * the names in an app's `queries:` and `streams:`, and the target of a
+ * policy grant. Null when none applies.
+ */
+function appDataCompletions(
+  text: string,
+  offset: number,
+  trimmed: string,
+  ast: SwirlsFile,
+  workspace?: WorkspaceResourceIndex,
+): CompletionItem[] | null {
+  const queryNames = () =>
+    referenceItems(
+      [...(ast.queries ?? []).map((q) => q.name), ...(workspace?.queryBlocks.keys() ?? [])],
+      'Declared query',
+    )
+
+  const streamNames = () =>
+    referenceItems(
+      [...(ast.streams ?? []).map((st) => st.name), ...(workspace?.streamBlocks?.keys() ?? [])],
+      'Declared stream',
+    )
+
+  if (/^(allow|deny)\s+\w+\s*->\s*query\s+\w*$/.test(trimmed)) {
+    return queryNames()
+  }
+
+  if (/^(allow|deny)\s+\w+\s*->\s*stream\s+\w*$/.test(trimmed)) {
+    return streamNames()
+  }
+
+  if (/^(allow|deny)\s+\w+\s*->\s*[a-z]*$/.test(trimmed)) {
+    return GRANT_TARGET_KINDS
+  }
+
+  const header = enclosingBlockHeader(text, offset)
+
+  if (header === null) {
+    return null
+  }
+
+  const keyPrefix = trimmed === '' || /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(trimmed)
+
+  if (/^app\s+[a-zA-Z0-9_]+$/.test(header)) {
+    if (/^queries\s*:\s*\[[^\]]*$/.test(trimmed)) {
+      return queryNames()
+    }
+
+    if (/^streams\s*:\s*\[[^\]]*$/.test(trimmed)) {
+      return streamNames()
+    }
+
+    return keyPrefix ? APP_BLOCK_PROPERTIES : null
+  }
+
+  if (/^query\s+[a-zA-Z0-9_]+$/.test(header) && keyPrefix) {
+    return QUERY_BLOCK_PROPERTIES
+  }
+
+  return null
+}
+
 function getLineBeforeCursor(document: TextDocument, position: Position): string {
   const offset = document.offsetAt(position)
   const text = document.getText()
@@ -1500,6 +1641,11 @@ export function getCompletions(
   const result = parse(text)
   const ast = result.ast
   const blockContext = getBlockContext(text, offset)
+  const appData = appDataCompletions(text, offset, trimmed, ast, workspace)
+
+  if (appData) {
+    return appData
+  }
 
   if (
     (blockContext === 'channel' && /^workflows\s*:\s*\[[^\]]*$/.test(trimmed)) ||

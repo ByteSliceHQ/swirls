@@ -23,6 +23,7 @@ import type {
   PlaybookDecl,
   PolicyDecl,
   PostgresDecl,
+  QueryDecl,
   RoleDecl,
   ScheduleDecl,
   SchemaDecl,
@@ -110,6 +111,7 @@ type SwirlsDeclaration =
   | { type: 'connection'; decl: ConnectionDecl }
   | { type: 'connector'; decl: ConnectorDecl }
   | { type: 'action'; decl: ActionDecl }
+  | { type: 'query'; decl: QueryDecl }
   | { type: 'goal'; decl: GoalDecl }
   | { type: 'swarm'; decl: SwarmDecl }
   | { type: 'mock'; decl: MockDecl }
@@ -369,6 +371,16 @@ export function getDeclarationAtPosition(
 
     if (action) {
       return { type: 'action', decl: action }
+    }
+  }
+
+  const queryMatch = trimmed.match(/^\s*query\s+([a-zA-Z0-9_]+)\s*\{/)
+
+  if (queryMatch && (word === 'query' || word === queryMatch[1])) {
+    const query = ast.queries?.find((q) => q.name === queryMatch[1])
+
+    if (query) {
+      return { type: 'query', decl: query }
     }
   }
 
