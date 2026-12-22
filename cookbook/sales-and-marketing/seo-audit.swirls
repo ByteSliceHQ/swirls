@@ -24,7 +24,7 @@ workflow run_seo_audit {
     type: code
     label: "Extract request"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -40,7 +40,7 @@ workflow run_seo_audit {
     type: scrape
     label: "Scrape target page"
     url: @ts { return context.nodes.root.output.url }
-    onlyMainContent: false
+    only_main_content: false
     formats: ["markdown", "html"]
   }
 

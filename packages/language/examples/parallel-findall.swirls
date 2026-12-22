@@ -47,7 +47,7 @@ workflow reddit_lead_findall {
   root {
     type: code
     label: "Build FindAll objective"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -58,7 +58,7 @@ workflow reddit_lead_findall {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["topic", "entity_type", "match_criterion"],
@@ -106,12 +106,12 @@ workflow reddit_lead_findall {
     objective: @ts {
       return context.nodes.root.output.topic
     }
-    entityType: @ts {
+    entity_type: @ts {
       return context.nodes.root.output.entity_type
     }
     generator: "base"
-    matchLimit: 10
-    matchConditions: @ts {
+    match_limit: 10
+    match_conditions: @ts {
       return [
         {
           name: "lead_quality",
@@ -119,10 +119,10 @@ workflow reddit_lead_findall {
         },
       ]
     }
-    pollInterval: 15
-    pollIntervalUnit: "seconds"
-    pollTimeout: 300
-    pollTimeoutUnit: "seconds"
+    poll_interval: 15
+    poll_interval_unit: "seconds"
+    poll_timeout: 300
+    poll_timeout_unit: "seconds"
   }
 
   flow {

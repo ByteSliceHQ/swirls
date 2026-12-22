@@ -309,7 +309,7 @@ export function validateChannelBlocks(
 
         if (!schema || schema.type !== 'object') {
           out.push(
-            diag(`MCP workflow "${name}" requires an object inputSchema on its root node`, at),
+            diag(`MCP workflow "${name}" requires an object input_schema on its root node`, at),
           )
         }
       }

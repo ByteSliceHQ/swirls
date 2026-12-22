@@ -270,7 +270,7 @@ export function validateMockBlocks(
         mock.review.formData.code,
         mock.review.formData.innerRange ?? mock.review.range,
         diagnostics,
-        'mock review formData',
+        'mock review form_data',
       )
     }
 
@@ -347,7 +347,7 @@ export function validateMockBlocks(
               if (schema) {
                 reportSchemaFailures(
                   diagnostics,
-                  `mock "${mock.name}" review formData`,
+                  `mock "${mock.name}" review form_data`,
                   schema,
                   resolveMockFormDataPayload(mock),
                   mock.review.formData?.innerRange ?? mock.review.range,
@@ -386,7 +386,7 @@ export function validateMockBlocks(
     if (mock.review && !mock.node) {
       diagnostics.push(
         diag(
-          `mock "${mock.name}" review is not bound to a workflow/node — add workflow: and node: so formData can be checked against the review schema`,
+          `mock "${mock.name}" review is not bound to a workflow/node — add workflow: and node: so form_data can be checked against the review schema`,
           mock.review.range,
           'warning',
         ),

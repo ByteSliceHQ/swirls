@@ -38,7 +38,7 @@ computer pr_bot {
   description: "Reviews pull requests"
   software: { gh: "2.63.2", git: "2.47.0" }
   disks: [kb]
-  resources: { cpus: 2, memoryMiB: 1024 }
+  resources: { cpus: 2, memory_mib: 1024 }
 }
 `)
 
@@ -62,7 +62,7 @@ computer pr_bot {
     const src = `computer pr_bot {
   label: "PR bot"
   software: { gh: "2.63.2" }
-  resources: { cpus: 2, memoryMiB: 1024 }
+  resources: { cpus: 2, memory_mib: 1024 }
 }
 `
 
@@ -249,12 +249,12 @@ ${workflow(`
     type: shell
     computer: pr_bot
     command: "make test"
-    timeoutSeconds: ${timeout}
+    timeout_seconds: ${timeout}
   }
 `)}
 `)
 
-    const refusal = 'Shell node "timeoutSeconds" must be a whole number of seconds from 1 to 3600'
+    const refusal = 'Shell node "timeout_seconds" must be a whole number of seconds from 1 to 3600'
 
     expect(shellWith('90')).toEqual([])
     expect(shellWith('3600')).toEqual([])
@@ -286,7 +286,7 @@ disk kb {}
 computer pr_bot {
   software: { gh: "" }
   disks: [kb, kb, missing]
-  resources: { cpus: 0, memoryMiB: 64, diskGiB: 0 }
+  resources: { cpus: 0, memory_mib: 64, disk_gib: 0 }
 }
 ${workflow(`
   node run {
@@ -306,10 +306,10 @@ ${workflow(`
     )
 
     expect(
-      found.some((message) => message.includes('resources.memoryMiB must be at least 128')),
+      found.some((message) => message.includes('resources.memory_mib must be at least 128')),
     ).toBe(true)
 
-    expect(found.some((message) => message.includes('resources.diskGiB must be at least 1'))).toBe(
+    expect(found.some((message) => message.includes('resources.disk_gib must be at least 1'))).toBe(
       true,
     )
   })

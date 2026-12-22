@@ -31,8 +31,8 @@ workflow handle_contact {
   root {
     type: code
     label: "Entry"
-    inputSchema: contact_payload
-    outputSchema: contact_payload
+    input_schema: contact_payload
+    output_schema: contact_payload
     code: @ts {
       const { name, email } = context.nodes.root.input
       return {

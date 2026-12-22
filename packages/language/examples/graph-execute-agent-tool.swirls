@@ -41,7 +41,7 @@ agent text_transformer {
   secrets: transformer_svc
   provider: openrouter
   model: "google/gemini-3.1-flash-lite"
-  maxSteps: 4
+  max_steps: 4
   tools: [ reverse_text ]
   system: @ts {
     return [
@@ -59,7 +59,7 @@ workflow reverse_text {
   root {
     type: code
     label: "Reverse"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["text"],
@@ -69,7 +69,7 @@ workflow reverse_text {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["reversed"],
@@ -95,7 +95,7 @@ workflow transform_via_agent {
   root {
     type: code
     label: "Prepare"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["text"],
@@ -105,7 +105,7 @@ workflow transform_via_agent {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["text"],

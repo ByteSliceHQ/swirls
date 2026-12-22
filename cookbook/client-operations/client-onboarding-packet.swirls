@@ -49,9 +49,9 @@ workflow onboard_client {
   root {
     type: code
     label: "Receive client"
-    inputSchema: onboarding_payload
+    input_schema: onboarding_payload
     code: @ts { return context.nodes.root.input }
-    outputSchema: onboarding_payload
+    output_schema: onboarding_payload
   }
 
   node create_client_folder {

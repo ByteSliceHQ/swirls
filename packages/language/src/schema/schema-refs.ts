@@ -352,7 +352,7 @@ export function validateSchemaFieldRefs(
       if (n.inputSchema !== undefined && n.inputSchemaRef) {
         out.push(
           diag(
-            `${ctx} cannot combine inline inputSchema and inputSchema: <name>`,
+            `${ctx} cannot combine inline input_schema and input_schema: <name>`,
             n.inputSchemaRefRange ?? n.range,
           ),
         )
@@ -367,7 +367,7 @@ export function validateSchemaFieldRefs(
         )
       }
 
-      check(n.inputSchemaRef, n.inputSchemaRefRange, n.range, `${ctx} inputSchema`)
+      check(n.inputSchemaRef, n.inputSchemaRefRange, n.range, `${ctx} input_schema`)
       check(n.outputSchemaRef, n.outputSchemaRefRange, n.range, `${ctx} output schema`)
 
       const rc = n.reviewConfig

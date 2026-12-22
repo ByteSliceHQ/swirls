@@ -32,7 +32,7 @@ workflow draft_meeting_followups {
       const end = now.toISOString()
       return { start: start, end: end, myDomain: "your-msp.com" }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -74,13 +74,13 @@ workflow draft_meeting_followups {
         })
       })
     }
-    maxItems: 20
+    max_items: 20
 
     subgraph {
       root {
         type: code
         label: "Extract meeting"
-        inputSchema: @json {
+        input_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -100,7 +100,7 @@ workflow draft_meeting_followups {
             preview: e.bodyPreview || ""
           }
         }
-        outputSchema: @json {
+        output_schema: @json {
           {
             "type": "object",
             "properties": {

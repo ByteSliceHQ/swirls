@@ -3,10 +3,10 @@
 // Story: a portal submits an array of support tickets. Each ticket runs through an inline
 // pipeline (normalize → triage → package). Results are merged into one digest, then a while
 // loop refines that digest across iterations (multi-node child graph), stopping when the
-// condition says to or when maxIterations is hit.
+// condition says to or when max_iterations is hit.
 //
 // Demonstrates: context.iteration.item (map), context.iteration.input / previous (while),
-// subgraph { } without a colon, flow { } inside subgraphs, and caps (maxItems / maxIterations).
+// subgraph { } without a colon, flow { } inside subgraphs, and caps (max_items / max_iterations).
 
 schema ticket_batch_payload {
   label: "Ticket batch"
@@ -98,8 +98,8 @@ workflow support_ticket_batch {
   root {
     type: code
     label: "Ingest batch"
-    inputSchema: ticket_batch_payload
-    outputSchema: ticket_batch_payload
+    input_schema: ticket_batch_payload
+    output_schema: ticket_batch_payload
     code: @ts {
       const t = context.nodes.root.input.tickets
       return { tickets: Array.isArray(t) ? t : [] }
@@ -112,15 +112,15 @@ workflow support_ticket_batch {
     items: @ts {
       return context.nodes.root.output.tickets
     }
-    maxItems: 100
+    max_items: 100
     concurrency: 2
     
     subgraph {
       root {
         type: code
         label: "Normalize"
-        inputSchema: support_ticket_item
-        outputSchema: support_ticket_normalized
+        input_schema: support_ticket_item
+        output_schema: support_ticket_normalized
         code: @ts {
           const item = context.iteration.item
           const ch = item.channel && item.channel.length > 0 ? item.channel : "email"
@@ -221,14 +221,14 @@ workflow support_ticket_batch {
       
       return { draft: nextDraft }
     }
-    maxIterations: 5
+    max_iterations: 5
 
     subgraph {
       root {
         type: code
         label: "Expand digest"
-        inputSchema: digest_draft
-        outputSchema: @json {
+        input_schema: digest_draft
+        output_schema: @json {
           {
             "type": "object",
             "required": ["blob"],

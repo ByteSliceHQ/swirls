@@ -77,8 +77,8 @@ workflow loop_smoke {
   root {
     type: code
     label: "Ingest"
-    inputSchema: loop_numbers_payload
-    outputSchema: loop_numbers_payload
+    input_schema: loop_numbers_payload
+    output_schema: loop_numbers_payload
     code: @ts {
       const raw = context.nodes.root.input.values
       const values = Array.isArray(raw) ? raw : []
@@ -100,14 +100,14 @@ workflow loop_smoke {
       }
       return out
     }
-    maxItems: 50
+    max_items: 50
 
     subgraph {
       root {
         type: code
         label: "Double"
-        inputSchema: loop_number_item
-        outputSchema: loop_number_doubled
+        input_schema: loop_number_item
+        output_schema: loop_number_doubled
         code: @ts {
           const v = context.iteration.item.value
           return { value: v * 2 }
@@ -149,14 +149,14 @@ workflow loop_smoke {
       const draft = fromPrevious != null ? fromPrevious : fromInput
       return { draft }
     }
-    maxIterations: 5
+    max_iterations: 5
 
     subgraph {
       root {
         type: code
         label: "Tag pass"
-        inputSchema: loop_draft
-        outputSchema: loop_draft
+        input_schema: loop_draft
+        output_schema: loop_draft
         code: @ts {
           const base = context.iteration.input.draft
           const pass = context.iteration.index

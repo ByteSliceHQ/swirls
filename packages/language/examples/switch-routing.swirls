@@ -21,7 +21,7 @@ workflow triage_ticket {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["email", "subject", "body"],
@@ -33,7 +33,7 @@ workflow triage_ticket {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["email", "subject", "body"],

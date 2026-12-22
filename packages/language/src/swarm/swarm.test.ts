@@ -29,8 +29,8 @@ workflow send_reminder {
   description: "Sends a payment reminder email"
   root {
     type: code
-    inputSchema: invoice_input
-    outputSchema: @json { { "type": "object", "properties": { "sent": { "type": "boolean" } } } }
+    input_schema: invoice_input
+    output_schema: @json { { "type": "object", "properties": { "sent": { "type": "boolean" } } } }
     code: @ts { return { sent: true } }
   }
 }

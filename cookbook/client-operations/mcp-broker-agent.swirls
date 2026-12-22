@@ -42,7 +42,7 @@ agent office_concierge {
   provider: openrouter
   model: "anthropic/claude-sonnet-4.5"
   secrets: vendor_keys
-  maxSteps: 24
+  max_steps: 24
   mcp: [stripe_billing, notion_docs, linear_projects]
 
   system: @ts {

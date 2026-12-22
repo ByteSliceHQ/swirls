@@ -20,7 +20,7 @@ workflow check_uptime {
     code: @ts {
       return { timestamp: new Date().toISOString() }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -37,9 +37,9 @@ workflow check_uptime {
     secrets: {
       monitor_config: [MONITOR_URL]
     }
-    failurePolicy: {
+    failure_policy: {
       strategy: "fallback"
-      fallbackValue: {}
+      fallback_value: {}
     }
   }
 

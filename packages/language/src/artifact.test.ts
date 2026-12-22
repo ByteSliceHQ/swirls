@@ -29,13 +29,13 @@ workflow social_launch {
     data: @ts { return { text: "Hello world" } }
     meta: @json { { "account": { "name": "ByteSlice" } } }
     validate: @ts { return [] }
-    onViolation: review
+    on_violation: review
     review: {
       enabled: true
       when: @ts { return true }
       editable: ["text", "scheduledAt"]
-      allowApproveWithErrors: false
-      onReject: "output"
+      allow_approve_with_errors: false
+      on_reject: "output"
       title: "Review LinkedIn post"
       actions: [
         { id: "approve", label: "Approve", outcome: "approve" },
@@ -88,7 +88,7 @@ workflow launch_campaign {
 
   node revision_loop {
     type: while
-    maxIterations: 4
+    max_iterations: 4
     input: @ts { return { brief: context.nodes.root.output.brief, previous: null } }
     condition: @ts { return context.iteration.previous?.deliverables?.outcome === "revise" }
     update: @ts { return { brief: context.iteration.input.brief, previous: context.iteration.previous.deliverables } }
@@ -97,8 +97,8 @@ workflow launch_campaign {
         type: ai
         kind: object
         model: "google/gemini-2.5-flash"
-        inputSchema: @json { { "type": "object", "properties": { "brief": { "type": "string" } } } }
-        outputSchema: artifact("social.x.post")
+        input_schema: @json { { "type": "object", "properties": { "brief": { "type": "string" } } } }
+        output_schema: artifact("social.x.post")
         prompt: "Draft a thread"
       }
 
@@ -108,7 +108,7 @@ workflow launch_campaign {
         review: {
           enabled: true
           editable: true
-          allowPartial: true
+          allow_partial: true
         }
       }
 
@@ -204,8 +204,8 @@ workflow legacy_review {
     code: @ts { return {} }
     review: {
       enabled: true
-      approvedOutput: @ts { return { ok: true } }
-      rejectedOutput: @ts { return { ok: false } }
+      approved_output: @ts { return { ok: true } }
+      rejected_output: @ts { return { ok: false } }
     }
   }
 
@@ -222,7 +222,7 @@ workflow legacy_review {
     expect(diags.filter((d) => d.severity === 'error')).toEqual([])
 
     const warnings = diags.filter((d) => d.severity === 'warning').map((d) => d.message)
-    expect(warnings.some((m) => m.includes('approvedOutput'))).toBe(true)
-    expect(warnings.some((m) => m.includes('rejectedOutput'))).toBe(true)
+    expect(warnings.some((m) => m.includes('approved_output'))).toBe(true)
+    expect(warnings.some((m) => m.includes('rejected_output'))).toBe(true)
   })
 })

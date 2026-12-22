@@ -79,14 +79,14 @@ view shaped_view {
 
 operation run_check {
   platform: linux
-  inputSchema: @shape { target: string }
-  outputSchema: @shape { ok: boolean }
+  input_schema: @shape { target: string }
+  output_schema: @shape { ok: boolean }
   command: @sh { echo ok }
 }
 
 decision pick_tier {
   label: "Pick tier"
-  inputSchema: @shape { seats: integer }
+  input_schema: @shape { seats: integer }
   secrets: billing
   questions: @json { [] }
 }
@@ -106,8 +106,8 @@ goal greet_goal {
 workflow process {
   root {
     type: code
-    inputSchema: @shape { name: string }
-    outputSchema: @shape { greeting: string }
+    input_schema: @shape { name: string }
+    output_schema: @shape { greeting: string }
     code: @ts(input = root.input) {
       return { greeting: "Hello " + input.name }
     }
@@ -170,8 +170,8 @@ workflow process {
 workflow transform {
   root {
     type: code
-    inputSchema: @shape { text: string }
-    outputSchema: @shape { normalized: string }
+    input_schema: @shape { text: string }
+    output_schema: @shape { normalized: string }
     code: @ts(input = root.input) {
       return { normalized: input.text.trim() }
     }
@@ -186,8 +186,8 @@ workflow transform {
     const first = parse(source)
     expect(first.errors).toEqual([])
     const serialized = serialize(first.ast)
-    expect(serialized).toContain('inputSchema: @shape {')
-    expect(serialized).toContain('outputSchema: @shape {')
+    expect(serialized).toContain('input_schema: @shape {')
+    expect(serialized).toContain('output_schema: @shape {')
     expect(serialized).toContain('@ts(input = root.input) {')
     expect(serialized).toContain('@ts(out = root.output) {')
 
@@ -210,18 +210,18 @@ workflow transform {
 workflow invalid_shape {
   root {
     type: code
-    inputSchema: @shape { value: MissingType }
+    input_schema: @shape { value: MissingType }
     code: @ts { return {} }
   }
 }
 `)
 
-    expect(invalid.errors.some((e) => e.message.includes('Invalid @shape in inputSchema'))).toBe(
+    expect(invalid.errors.some((e) => e.message.includes('Invalid @shape in input_schema'))).toBe(
       true,
     )
 
     const invalidSerialized = serialize(invalid.ast)
-    expect(invalidSerialized).toContain('inputSchema: @shape {')
+    expect(invalidSerialized).toContain('input_schema: @shape {')
     expect(invalidSerialized).toContain('value: MissingType')
   })
 
@@ -457,15 +457,15 @@ workflow looped {
   }
   node revise {
     type: while
-    maxIterations: 3
+    max_iterations: 3
     input: @ts(brief = root.output.brief) { return { brief } }
     condition: @ts(prev = iteration.previous) { return !prev }
     update: @ts(curr = iteration.input) { return curr }
     body {
       root {
         type: code
-        inputSchema: @shape { brief: string }
-        outputSchema: @shape { draft: string }
+        input_schema: @shape { brief: string }
+        output_schema: @shape { draft: string }
         code: @ts(curr = iteration.input) { return { draft: curr.brief } }
       }
     }
@@ -492,7 +492,7 @@ workflow parent {
   node each {
     type: fanout
     items: @ts { return context.nodes.root.output.items }
-    maxItems: 10
+    max_items: 10
     concurrency: 2
     workflow: child
   }

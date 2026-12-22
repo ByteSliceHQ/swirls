@@ -29,7 +29,7 @@ goal generate_quote {
   invariant {
     minimum_margin {
       before: [send_quote]
-      onViolation: block
+      on_violation: block
       check: @ts {
         const ok = context.args.margin >= 0.15
         return { pass: ok, reason: ok ? undefined : `margin ${context.args.margin} < 0.15` }

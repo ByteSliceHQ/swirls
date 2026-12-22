@@ -307,7 +307,7 @@ graph g {
   root {
     type: code
     label: "R"
-    inputSchema: shared
+    input_schema: shared
     code: @ts { return {} }
   }
   node tail {

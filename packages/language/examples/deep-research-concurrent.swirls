@@ -21,7 +21,7 @@ agent deep_research_specialist {
   model: "openai/gpt-4o-mini"
   secrets: research_models
   temperature: 0.1
-  maxSteps: 3
+  max_steps: 3
   system: @ts {
     return [
       "You are a rigorous research analyst.",
@@ -39,7 +39,7 @@ agent deep_research_synthesizer {
   model: "openai/gpt-4o-mini"
   secrets: research_models
   temperature: 0.1
-  maxSteps: 3
+  max_steps: 3
   system: @ts {
     return [
       "You are a senior research editor.",
@@ -60,7 +60,7 @@ workflow deep_research_concurrent {
   root {
     type: code
     label: "Normalize query"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["query"],
@@ -74,7 +74,7 @@ workflow deep_research_concurrent {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["query"],

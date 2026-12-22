@@ -4,7 +4,7 @@ workflow process_leads {
   root {
     type: code
     label: "Score lead"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -14,7 +14,7 @@ workflow process_leads {
         "required": ["email", "name"]
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

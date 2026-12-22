@@ -37,8 +37,8 @@ workflow full_graph {
   root {
     type: code
     label: "Entry"
-    inputSchema: full_form_payload
-    outputSchema: full_form_payload
+    input_schema: full_form_payload
+    output_schema: full_form_payload
     code: @ts {
       return context.nodes.root.input ?? {}
     }

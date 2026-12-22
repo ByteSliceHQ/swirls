@@ -44,7 +44,7 @@ test('decision references support navigation, hover and find-references', () => 
 
   for (const [field, target] of [
     ['secrets: decision_vendor', ast.secrets[0]],
-    ['inputSchema: support_request', ast.schemas[0]],
+    ['input_schema: support_request', ast.schemas[0]],
   ] as const) {
     const position = doc.positionAt(source.indexOf(field) + field.indexOf(': ') + 2)
 

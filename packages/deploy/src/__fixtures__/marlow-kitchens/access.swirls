@@ -16,7 +16,7 @@ policy {
     read: *
     write: [Client, Job, Review]
     where Job: { designerId: @me }
-    where Client: { anyOf: [{ designerId: @me }, { designerId: null }] }
+    where Client: { any_of: [{ designerId: @me }, { designerId: null }] }
   }
 
   allow accounting -> database crm {

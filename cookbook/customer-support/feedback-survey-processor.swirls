@@ -34,7 +34,7 @@ workflow process_nps {
         category: category
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

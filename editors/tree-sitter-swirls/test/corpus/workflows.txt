@@ -8,7 +8,7 @@ workflow notify {
 
   root {
     type: code
-    inputSchema: contact_input
+    input_schema: contact_input
     code: @ts { return context.nodes.root.input }
   }
 
@@ -148,7 +148,7 @@ inline subgraph
 workflow top {
   node each_item {
     type: map
-    maxItems: 10
+    max_items: 10
     concurrency: 2
 
     subgraph {

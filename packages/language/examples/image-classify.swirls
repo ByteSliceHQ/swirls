@@ -102,8 +102,8 @@ workflow classify_image {
   root {
     type: code
     label: "Entry"
-    inputSchema: image_classify_input
-    outputSchema: @json {
+    input_schema: image_classify_input
+    output_schema: @json {
       {
         "type": "object",
         "required": ["image", "hint"],
@@ -133,7 +133,7 @@ workflow classify_image {
     description: "Vision model reads the uploaded image (auto-attached from context) and returns structured labels."
     model: "google/gemini-2.5-flash"
     temperature: 0.2
-    maxTokens: 500
+    max_tokens: 500
     schema: @json {
       {
         "type": "object",
@@ -173,8 +173,8 @@ workflow extract_image_text {
   root {
     type: code
     label: "Entry"
-    inputSchema: image_only_input
-    outputSchema: @json {
+    input_schema: image_only_input
+    output_schema: @json {
       {
         "type": "object",
         "required": ["image"],
@@ -200,7 +200,7 @@ workflow extract_image_text {
     description: "Read visible text from the attached image."
     model: "google/gemini-2.5-flash"
     temperature: 0.1
-    maxTokens: 1200
+    max_tokens: 1200
     schema: @json {
       {
         "type": "object",
@@ -230,8 +230,8 @@ workflow caption_image {
   root {
     type: code
     label: "Entry"
-    inputSchema: image_only_input
-    outputSchema: @json {
+    input_schema: image_only_input
+    output_schema: @json {
       {
         "type": "object",
         "required": ["image"],
@@ -257,7 +257,7 @@ workflow caption_image {
     description: "Write a short caption for the attached image."
     model: "google/gemini-2.5-flash"
     temperature: 0.4
-    maxTokens: 120
+    max_tokens: 120
     schema: @json {
       {
         "type": "object",
@@ -286,8 +286,8 @@ workflow remix_image {
   root {
     type: code
     label: "Entry"
-    inputSchema: remix_input
-    outputSchema: @json {
+    input_schema: remix_input
+    output_schema: @json {
       {
         "type": "object",
         "required": ["image", "prompt"],
@@ -334,7 +334,7 @@ agent vision_assistant {
   secrets: vision_svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 8
+  max_steps: 8
   tools: [ classify_image, extract_image_text, caption_image, remix_image ]
   system: @ts {
     return [

@@ -1,5 +1,5 @@
 // AI node example: one node of every kind (text, object, image, audio, video, embed).
-// Shared fields (provider, model, prompt, temperature, maxTokens) at root; kind-specific in options.
+// Shared fields (provider, model, prompt, temperature, max_tokens) at root; kind-specific in options.
 
 form ai_demo_form {
   label: "AI Demo"
@@ -24,7 +24,7 @@ workflow ai_tasks_demo {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["topic"],
@@ -34,7 +34,7 @@ workflow ai_tasks_demo {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["topic"],
@@ -61,7 +61,7 @@ workflow ai_tasks_demo {
       return `Write two sentences about "${topic}" in a neutral tone.`
     }
     temperature: 0.7
-    maxTokens: 200
+    max_tokens: 200
   }
 
   node gen_object {
@@ -90,7 +90,7 @@ workflow ai_tasks_demo {
   node gen_image {
     type: ai
     label: "Generate image"
-    description: "AI kind: image. Outputs a file handle, or a list of handles when options.n is above 1. Options: n, size, aspectRatio, resolution, quality, format, background, seed."
+    description: "AI kind: image. Outputs a file handle, or a list of handles when options.n is above 1. Options: n, size, aspect_ratio, resolution, quality, format, background, seed."
     kind: image
     model: "openai/gpt-image-2"
     prompt: @ts {
@@ -123,7 +123,7 @@ workflow ai_tasks_demo {
   node gen_video {
     type: ai
     label: "Generate video"
-    description: "AI kind: video. Outputs a file handle. Options: duration, resolution, aspectRatio, size, audio, seed."
+    description: "AI kind: video. Outputs a file handle. Options: duration, resolution, aspect_ratio, size, audio, seed."
     kind: video
     model: "google/veo-3.1-lite"
     prompt: @ts {
@@ -133,7 +133,7 @@ workflow ai_tasks_demo {
     options: {
       duration: 4
       resolution: "720p"
-      aspectRatio: "16:9"
+      aspect_ratio: "16:9"
     }
   }
 

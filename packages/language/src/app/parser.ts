@@ -7,6 +7,7 @@
 import { APP_BRAND_TOKEN_KEYS, isAppBrandTokenKey } from '@swirls/definition/app-brand-tokens'
 
 import type { SourceRange } from '../ast'
+import { fieldNameInSource } from '../field-names'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type {
@@ -2056,7 +2057,7 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
           healthPathRange = range
         }
       } else {
-        d.error(`app ${key} must be a quoted string`, valTok ?? t)
+        d.error(`app ${fieldNameInSource(key)} must be a quoted string`, valTok ?? t)
       }
 
       continue
@@ -2090,7 +2091,7 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
         privateDatabase = val
         privateDatabaseRange = valTok ? { ...valTok.range } : undefined
       } else {
-        d.error('app privateDatabase must be true or false', valTok ?? t)
+        d.error('app private_database must be true or false', valTok ?? t)
       }
 
       continue

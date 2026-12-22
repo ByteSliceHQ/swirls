@@ -17,7 +17,7 @@ workflow generate_newsletter {
     code: @ts {
       return { week_of: new Date().toISOString().split("T")[0] }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -31,7 +31,7 @@ workflow generate_newsletter {
     type: scrape
     label: "Scrape company blog"
     url: @ts { return "https://byteslice.co/blog" }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 
@@ -39,7 +39,7 @@ workflow generate_newsletter {
     type: scrape
     label: "Scrape industry news"
     url: @ts { return "https://news.ycombinator.com" }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 

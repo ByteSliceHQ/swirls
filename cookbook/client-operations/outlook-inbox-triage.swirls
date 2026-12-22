@@ -28,7 +28,7 @@ workflow triage_inbox {
     code: @ts {
       return { maxMessages: 25, digestTo: "owner@client-company.com" }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -57,13 +57,13 @@ workflow triage_inbox {
     type: map
     label: "Classify each message"
     items: @ts { return context.nodes.fetch_unread.output.value || [] }
-    maxItems: 25
+    max_items: 25
 
     subgraph {
       root {
         type: code
         label: "Extract fields"
-        inputSchema: @json {
+        input_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -83,7 +83,7 @@ workflow triage_inbox {
             from: from
           }
         }
-        outputSchema: @json {
+        output_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -147,17 +147,17 @@ workflow triage_inbox {
       const rows = context.nodes.classify_each.output || []
       return rows.map(r => r.pack).filter(m => m && m.category === "noise")
     }
-    maxItems: 25
+    max_items: 25
 
     subgraph {
       root {
         type: code
         label: "Message id"
-        inputSchema: @json {
+        input_schema: @json {
           { "type": "object", "properties": { "id": { "type": "string" } } }
         }
         code: @ts { return { id: context.iteration.item.id } }
-        outputSchema: @json {
+        output_schema: @json {
           { "type": "object", "properties": { "id": { "type": "string" } } }
         }
       }

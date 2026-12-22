@@ -58,12 +58,12 @@ workflow shaped {
   root {
     type: code
     secrets: { billing: [API_TOKEN] }
-    inputSchema: @shape {
+    input_schema: @shape {
       /** Raw text to normalize */
       value: string
       tone?: "friendly" | "formal"
     }
-    outputSchema: @shape { normalized: string }
+    output_schema: @shape { normalized: string }
     code: @ts(
       input = root.input
       token = secrets.billing.API_TOKEN
@@ -128,7 +128,7 @@ workflow shaped {
     const result = parse(`
 workflow long_running {
   label: "Long running"
-  executionTokenTtl: "3h"
+  execution_token_ttl: "3h"
   root {
     type: code
     code: @ts { return {} }
@@ -151,7 +151,7 @@ workflow long_running {
     const result = parse(`
 workflow invalid_ttl {
   label: "Invalid TTL"
-  executionTokenTtl: "2.5h"
+  execution_token_ttl: "2.5h"
   root {
     type: code
     code: @ts { return {} }
@@ -161,7 +161,7 @@ workflow invalid_ttl {
     expect(result.errors).toEqual([])
 
     expect(() => buildDeploymentDefinitionPayload(result.ast)).toThrow(
-      'executionTokenTtl must be a quoted whole-number duration between 5m and 24h',
+      'execution_token_ttl must be a quoted whole-number duration between 5m and 24h',
     )
   })
 
@@ -668,7 +668,7 @@ workflow loop_smoke {
     type: map
     label: "Map"
     items: @ts { return [{ value: 1 }] }
-    maxItems: 10
+    max_items: 10
     subgraph {
       root {
         type: code
@@ -724,7 +724,7 @@ graph foo {
   root {
     type: code
     label: "r"
-    outputSchema: shared
+    output_schema: shared
     code: @ts { return { x: "a" } }
   }
 }
@@ -983,7 +983,7 @@ workflow notify {
   label: "Notify"
   root {
     label: "Start"
-    inputSchema: @json { { "type": "object" } }
+    input_schema: @json { { "type": "object" } }
   }
   node send {
     type: email
@@ -1107,8 +1107,8 @@ workflow g {
       title: @ts { return "Approve " + context.nodes.root.output.title }
       description: @ts { return "Check it" }
       content: @ts { return { kind: "markdown", markdown: "# " + context.nodes.root.output.title } }
-      approvedOutput: @ts { return { sent: true } }
-      rejectedOutput: @sql { SELECT false AS sent }
+      approved_output: @ts { return { sent: true } }
+      rejected_output: @sql { SELECT false AS sent }
       schema: notes
     }
   }
@@ -1155,7 +1155,7 @@ workflow g {
     code: @ts { return {} }
     review: {
       content: @ts { return "Draft" }
-      rejectedOutput: @sql { SELECT 1 }
+      rejected_output: @sql { SELECT 1 }
       schema: notes
     }
   }
@@ -1565,7 +1565,7 @@ agent sre_assistant {
     operation: uptime
     device: @ts { return context.nodes.root.output.deviceId }
     input: { verbose: true }
-    waitSeconds: 120
+    wait_seconds: 120
   }
   flow { root -> run }
 }
@@ -1619,7 +1619,7 @@ workflow write_ledger {
     type: shell
     computer: clerk
     command: "date >> /disks/ledger/log.txt"
-    timeoutSeconds: 90
+    timeout_seconds: 90
   }
   flow { root -> write }
 }
@@ -1733,7 +1733,7 @@ secret model_keys {
 
 computer site_desk {
   label: "Website desk"
-  resources: { cpus: 1, memoryMiB: 2048 }
+  resources: { cpus: 1, memory_mib: 2048 }
   repos: [
     self,
     { repo: "granby-site", access: change, title: "Seasonal rate update" },
@@ -2241,7 +2241,7 @@ test('bundles workflow-only MCP channels and direct grants with resolved input s
     workflow quote {
       label: "Quote"
       description: "Create a quote"
-      root { type: code inputSchema: quote_input code: @ts { return {} } }
+      root { type: code input_schema: quote_input code: @ts { return {} } }
     }
     connector customers {}
     channel sales { platform: mcp connector: customers workflows: [quote] }

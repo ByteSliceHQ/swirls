@@ -46,7 +46,7 @@ workflow review_previews {
   root {
     type: code
     label: "Accept request"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["customer", "email", "quarter"],
@@ -57,7 +57,7 @@ workflow review_previews {
         }
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["customer", "email", "quarter", "months", "revenue"],
@@ -290,7 +290,7 @@ workflow review_previews {
     label: "Send report"
     description: "Send the approved report to the customer."
     from: "Reports <noreply@swirls.ai>"
-    replyTo: "reports@example.com"
+    reply_to: "reports@example.com"
     to: @ts {
       return context.nodes.root.output.email
     }

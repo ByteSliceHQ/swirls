@@ -577,10 +577,24 @@ export interface SwirlsFile {
   mocks: MockDecl[]
   /** Hosted test suites (`playbook name { case / eval … }`). */
   playbooks: PlaybookDecl[]
+  /** Fields written with a deprecated camelCase name. Absent when there are none. */
+  deprecatedFields?: DeprecatedField[]
+}
+
+/** A field key written in camelCase (`maxTokens`) instead of snake_case (`max_tokens`). */
+export interface DeprecatedField {
+  /** The key as written. */
+  name: string
+  /** The key to write instead. */
+  replacement: string
+  /** The range of the key. */
+  range: SourceRange
 }
 
 export interface Diagnostic {
   message: string
   range: SourceRange
   severity?: 'error' | 'warning'
+  /** Set when `range` is a deprecated spelling, so an editor can strike it through. */
+  deprecated?: boolean
 }

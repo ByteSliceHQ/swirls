@@ -56,7 +56,7 @@ goal generate_quote {
   invariant {
     minimum_margin {
       before: [send_quote]
-      onViolation: block
+      on_violation: block
       check: @ts { return ${marginExpr} }
     }
   }

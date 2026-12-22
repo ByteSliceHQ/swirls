@@ -523,7 +523,7 @@ function validateDatabaseNode(
     if (privateDbAppNames.has(databaseCv.value)) {
       out.push(
         diag(
-          `Database node cannot access app "${databaseCv.value}"'s privateDatabase directly — app-private databases are isolated from workflow database nodes; call the app's API instead (e.g. via apps.${databaseCv.value}.url)`,
+          `Database node cannot access app "${databaseCv.value}"'s private_database directly — app-private databases are isolated from workflow database nodes; call the app's API instead (e.g. via apps.${databaseCv.value}.url)`,
           databaseCv.range,
         ),
       )

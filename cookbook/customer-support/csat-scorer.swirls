@@ -26,7 +26,7 @@ workflow score_csat {
     type: code
     label: "Extract interaction"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

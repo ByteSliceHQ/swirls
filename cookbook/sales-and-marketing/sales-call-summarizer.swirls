@@ -25,7 +25,7 @@ workflow summarize_call {
     type: code
     label: "Extract transcript"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

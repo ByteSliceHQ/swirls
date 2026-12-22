@@ -12,7 +12,7 @@ mock review_gate {
   node: review_draft
   review: {
     auto: approve
-    formData: @json { { "approved": true } }
+    form_data: @json { { "approved": true } }
   }
 }
 
@@ -83,7 +83,7 @@ playbook smoke {
 
     judge: {
       rubric: criteria
-      minScore: 0.7
+      min_score: 0.7
       severity: soft
     }
   }

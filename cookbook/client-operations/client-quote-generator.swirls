@@ -44,9 +44,9 @@ workflow generate_quote {
   root {
     type: code
     label: "Receive request"
-    inputSchema: quote_request_payload
+    input_schema: quote_request_payload
     code: @ts { return context.nodes.root.input }
-    outputSchema: quote_request_payload
+    output_schema: quote_request_payload
   }
 
   node draft_quote {

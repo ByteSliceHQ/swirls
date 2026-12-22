@@ -31,7 +31,7 @@ workflow record_event {
     type: code
     label: "Store event"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -51,7 +51,7 @@ workflow generate_report {
     type: code
     label: "Start"
     code: @ts { return { date: new Date().toISOString().split("T")[0] } }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

@@ -43,7 +43,7 @@ workflow notify {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["channel", "text"],
@@ -53,7 +53,7 @@ workflow notify {
         }
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

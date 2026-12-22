@@ -24,7 +24,7 @@ workflow check_quality {
     type: code
     label: "Extract record"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

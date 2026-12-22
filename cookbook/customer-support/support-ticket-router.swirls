@@ -30,7 +30,7 @@ workflow route_ticket {
     type: code
     label: "Parse ticket"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

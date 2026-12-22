@@ -520,7 +520,7 @@ export function validateAppBlocks(
         if (!app.healthPath.startsWith('/')) {
           out.push(
             diag(
-              `App "${app.name}" healthPath "${app.healthPath}" must start with "/"`,
+              `App "${app.name}" health_path "${app.healthPath}" must start with "/"`,
               app.healthPathRange ?? app.range,
             ),
           )

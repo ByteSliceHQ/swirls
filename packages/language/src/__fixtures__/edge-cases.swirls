@@ -14,13 +14,13 @@ workflow edge_graph {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "additionalProperties": true

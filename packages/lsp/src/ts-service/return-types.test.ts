@@ -74,7 +74,7 @@ graph g {
   root {
     type: code
     label: "R"
-    outputSchema: shared
+    output_schema: shared
     code: @ts { return { k: 1 } }
   }
 }
@@ -443,7 +443,7 @@ graph g {
     objective: @ts {
       return "q"
     }
-    searchQueries: @ts { return ["a"] }
+    search_queries: @ts { return ["a"] }
   }
   flow { p -> p }
 }
@@ -467,7 +467,7 @@ graph g {
     type: parallel
     operation: search
     objective: @ts { return "q" }
-    searchQueries: @ts { return ["a", "b"] }
+    search_queries: @ts { return ["a", "b"] }
   }
   flow { p -> p }
 }
@@ -521,7 +521,7 @@ graph g {
     type: parallel
     operation: search
     objective: @ts { return "q" }
-    searchQueries: @ts { return ["a"] }
+    search_queries: @ts { return ["a"] }
   }
   node next {
     type: code
@@ -660,7 +660,7 @@ graph g {
   root {
     type: code
     label: "R"
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["path", "file"],
@@ -712,7 +712,7 @@ graph g {
   root {
     type: code
     label: "Entry"
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["image", "hint"],
@@ -902,12 +902,12 @@ graph g {
   node each_item {
     type: fanout
     items: @ts { return context.nodes.root.output.items }
-    maxItems: 10
+    max_items: 10
     concurrency: 2
     subgraph {
       root {
         type: code
-        inputSchema: @json { { "type": "object", "properties": { "x": { "type": "number" } } } }
+        input_schema: @json { { "type": "object", "properties": { "x": { "type": "number" } } } }
         code: @ts { return context.iteration.item }
       }
     }

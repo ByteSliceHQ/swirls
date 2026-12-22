@@ -29,7 +29,7 @@ workflow generate_kb_article {
     type: code
     label: "Extract request"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -81,7 +81,7 @@ workflow generate_kb_article {
       const outline = context.nodes.research.output
       return "Write a complete knowledge base article based on this outline. Use markdown formatting. Be clear and concise.\n\nTitle: " + outline.title + "\n\nOutline:\n" + JSON.stringify(outline.sections)
     }
-    maxTokens: 2000
+    max_tokens: 2000
     temperature: 0.5
   }
 

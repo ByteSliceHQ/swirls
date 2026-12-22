@@ -33,7 +33,7 @@ workflow review_contract {
     type: code
     label: "Extract contract"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

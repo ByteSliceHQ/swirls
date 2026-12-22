@@ -591,7 +591,7 @@ function buildDeploymentWorkflowPayload(
 
     if (parsedTtlSeconds === null || parsedTtlSeconds < 5 * 60 || parsedTtlSeconds > 24 * 60 * 60) {
       throw new Error(
-        `Workflow "${g.name}": executionTokenTtl must be a quoted whole-number duration between 5m and 24h`,
+        `Workflow "${g.name}": execution_token_ttl must be a quoted whole-number duration between 5m and 24h`,
       )
     }
 

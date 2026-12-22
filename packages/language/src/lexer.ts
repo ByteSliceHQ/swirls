@@ -80,6 +80,10 @@ const KEYWORDS = new Set([
   'judge',
 ])
 
+export function isKeyword(word: string): boolean {
+  return KEYWORDS.has(word)
+}
+
 export type TokenKind =
   | 'block_comment'
   | 'keyword'
@@ -124,6 +128,11 @@ export type FencedBlockLang =
 export interface Token {
   kind: TokenKind
   value: string | number | boolean
+  /**
+   * For a field key rewritten to its AST name in `value`, the key as it is in
+   * the source. See `normalizeFieldNames`.
+   */
+  sourceValue?: string
   range: SourceRange
   /** For fenced_block, the raw code inside the block. */
   fencedContent?: string

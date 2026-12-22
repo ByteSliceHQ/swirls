@@ -29,7 +29,7 @@ workflow fetch_weather {
     code: @ts {
       return { city: "San Francisco", units: "imperial" }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

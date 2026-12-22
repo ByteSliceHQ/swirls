@@ -4,6 +4,7 @@
 
 import type { SourceRange } from '../ast'
 import { readDurationValue } from '../duration'
+import { fieldNameInSource } from '../field-names'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type {
@@ -143,7 +144,7 @@ function parseResources(
     }
 
     if (typeof val !== 'number') {
-      d.error(`resources.${key} must be a number`, valTok)
+      d.error(`resources.${fieldNameInSource(key)} must be a number`, valTok)
       continue
     }
 

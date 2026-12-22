@@ -14,7 +14,7 @@ decision support_triage {
   provider: typesafe
   model: "jev-1.13.0"
   secrets: decision_vendor
-  inputSchema: support_request
+  input_schema: support_request
   questions: {
     department: { type: choice, instructions: "Which team should handle the request?", criteria: { billing: "Billing and payments", technical: "Product faults or technical help", other: "No listed team fits" } },
     urgent: { type: noul, instructions: "Does the request describe a time-sensitive issue?" },
@@ -32,8 +32,8 @@ agent support_writer {
 workflow decision_triage {
   root {
     type: code
-    inputSchema: support_request
-    outputSchema: support_request
+    input_schema: support_request
+    output_schema: support_request
     code: @ts { return context.nodes.root.input }
   }
   node assess {

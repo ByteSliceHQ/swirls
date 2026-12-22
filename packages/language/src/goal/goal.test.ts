@@ -71,7 +71,7 @@ goal generate_quote {
   invariant {
     minimum_margin {
       before: [send_quote]
-      onViolation: block
+      on_violation: block
       check: @ts { return { pass: context.args.margin >= 0.15 } }
     }
     no_unapproved_discount {

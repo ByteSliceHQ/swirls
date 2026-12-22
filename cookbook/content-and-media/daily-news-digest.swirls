@@ -16,7 +16,7 @@ workflow build_digest {
     type: code
     label: "Start"
     code: @ts { return { timestamp: new Date().toISOString() } }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -45,13 +45,13 @@ workflow build_digest {
     type: map
     label: "Fetch each story"
     items: @ts { return context.nodes.fetch_stories.output.ids }
-    maxItems: 5
+    max_items: 5
 
     subgraph {
       root {
         type: http
         label: "Fetch story"
-        inputSchema: @json { { "type": "number" } }
+        input_schema: @json { { "type": "number" } }
         url: @ts { return "https://hacker-news.firebaseio.com/v0/item/" + context.iteration.item + ".json" }
       }
     }

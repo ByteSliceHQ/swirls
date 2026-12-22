@@ -16,8 +16,8 @@ workflow send_reminder {
   description: "Sends an invoice reminder"
   root {
     type: code
-    inputSchema: @json { { "type": "object", "properties": { "invoiceId": { "type": "string" } } } }
-    outputSchema: @json { { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
+    input_schema: @json { { "type": "object", "properties": { "invoiceId": { "type": "string" } } } }
+    output_schema: @json { { "type": "object", "properties": { "ok": { "type": "boolean" } } } }
     code: @ts { return { ok: true } }
   }
 }

@@ -30,7 +30,7 @@ workflow generate_calendar {
     type: code
     label: "Extract brief"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

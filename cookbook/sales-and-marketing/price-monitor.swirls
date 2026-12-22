@@ -17,7 +17,7 @@ workflow monitor_prices {
     code: @ts {
       return { checked_at: new Date().toISOString() }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -31,7 +31,7 @@ workflow monitor_prices {
     type: scrape
     label: "Scrape pricing page"
     url: @ts { return "https://competitor.example.com/pricing" }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 

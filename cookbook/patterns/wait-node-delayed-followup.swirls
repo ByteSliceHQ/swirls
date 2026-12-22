@@ -24,7 +24,7 @@ workflow delayed_followup {
     type: code
     label: "Extract user"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

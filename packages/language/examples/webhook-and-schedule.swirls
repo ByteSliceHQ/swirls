@@ -34,8 +34,8 @@ workflow handle_event {
   root {
     type: code
     label: "Process"
-    inputSchema: inbound_event_payload
-    outputSchema: @json {
+    input_schema: inbound_event_payload
+    output_schema: @json {
       {
         "type": "object",
         "required": ["event", "payload", "at"], 

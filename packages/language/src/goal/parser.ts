@@ -229,7 +229,7 @@ function parseCheckEntry(
         onViolation = ref.value
         onViolationRange = ref.range
       } else {
-        d.error('onViolation must be block or review', d.peek())
+        d.error('on_violation must be block or review', d.peek())
 
         if (!ref) {
           d.parseValue()

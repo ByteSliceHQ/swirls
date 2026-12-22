@@ -17,7 +17,7 @@ mock review_gate {
   node: review_draft
   review: {
     auto: approve
-    formData: @json { { "approved": true } }
+    form_data: @json { { "approved": true } }
   }
 }
 `
@@ -82,7 +82,7 @@ playbook smoke {
       status: completed
       duration: { max: "2m" }
       called: [root]
-      notCalled: [linkedin_create_post]
+      not_called: [linkedin_create_post]
       order: [root]
     }
   }
@@ -138,7 +138,7 @@ playbook quality {
     judge: {
       rubric: criteria
       criteria: "Draft is coherent and on-topic. Score 0-1."
-      minScore: 0.7
+      min_score: 0.7
       severity: soft
       label: draft_voice
       model: "google/gemini-2.5-flash"

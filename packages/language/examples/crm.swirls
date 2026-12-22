@@ -447,7 +447,7 @@ workflow crm_search_contacts {
   root {
     type: code
     label: "Normalize search"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["query"],
@@ -458,7 +458,7 @@ workflow crm_search_contacts {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["query", "limit"],
@@ -528,7 +528,7 @@ workflow crm_search_companies {
   root {
     type: code
     label: "Normalize search"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["query"],
@@ -539,7 +539,7 @@ workflow crm_search_companies {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["query", "limit"],
@@ -603,7 +603,7 @@ workflow crm_search_deals {
   root {
     type: code
     label: "Normalize search"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["query"],
@@ -614,7 +614,7 @@ workflow crm_search_deals {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["query", "limit"],
@@ -697,7 +697,7 @@ workflow crm_create_company {
   root {
     type: code
     label: "Normalize company"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["name"],
@@ -709,7 +709,7 @@ workflow crm_create_company {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["name", "domain", "industry"],
@@ -784,7 +784,7 @@ workflow crm_create_contact {
   root {
     type: code
     label: "Normalize contact"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["email", "firstName", "lastName"],
@@ -798,7 +798,7 @@ workflow crm_create_contact {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["email", "firstName", "lastName", "title", "companyId"],
@@ -866,7 +866,7 @@ workflow crm_create_deal {
   root {
     type: code
     label: "Normalize deal"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["title", "amount", "companyId"],
@@ -883,7 +883,7 @@ workflow crm_create_deal {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["title", "amount", "companyId", "contactId", "stage"],
@@ -1018,7 +1018,7 @@ workflow crm_update_deal_stage {
   root {
     type: code
     label: "Normalize stage change"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["dealId", "stage"],
@@ -1032,7 +1032,7 @@ workflow crm_update_deal_stage {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["dealId", "stage"],
@@ -1104,7 +1104,7 @@ workflow crm_list_pipeline {
   root {
     type: code
     label: "Normalize filter"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -1117,7 +1117,7 @@ workflow crm_list_pipeline {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["stage", "limit"],
@@ -1183,7 +1183,7 @@ workflow crm_log_activity {
   root {
     type: code
     label: "Normalize activity"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["type", "note"],
@@ -1196,7 +1196,7 @@ workflow crm_log_activity {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["type", "note", "contactId", "dealId"],
@@ -1265,7 +1265,7 @@ workflow crm_qualify_lead {
   root {
     type: code
     label: "Normalize lead"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["companyName", "email", "firstName", "lastName", "dealTitle"],
@@ -1283,7 +1283,7 @@ workflow crm_qualify_lead {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["companyName", "domain", "industry", "email", "firstName", "lastName", "title", "dealTitle", "amount"],
@@ -1406,7 +1406,7 @@ workflow crm_activity_summary {
   root {
     type: code
     label: "Summarize"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["type", "note"],
@@ -1417,7 +1417,7 @@ workflow crm_activity_summary {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["summary"],
@@ -1442,7 +1442,7 @@ workflow crm_ensure_company_folder {
   root {
     type: code
     label: "Normalize company id"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["companyId"],
@@ -1452,7 +1452,7 @@ workflow crm_ensure_company_folder {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["companyId"],
@@ -1528,7 +1528,7 @@ workflow crm_save_company_note {
   root {
     type: code
     label: "Normalize asset"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["companyId", "kind", "title", "body"],
@@ -1541,7 +1541,7 @@ workflow crm_save_company_note {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["companyId", "kind", "title", "body", "path"],
@@ -1634,7 +1634,7 @@ workflow crm_save_company_asset {
   root {
     type: code
     label: "Normalize PDF asset"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["companyId", "title", "file"],
@@ -1649,7 +1649,7 @@ workflow crm_save_company_asset {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["companyId", "title", "file", "path"],
@@ -1750,7 +1750,7 @@ workflow crm_list_company_assets {
   root {
     type: code
     label: "Normalize company id"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["companyId"],
@@ -1760,7 +1760,7 @@ workflow crm_list_company_assets {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["companyId"],
@@ -2089,7 +2089,7 @@ agent crm_assistant {
   secrets: crm_svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 12
+  max_steps: 12
   disks: [crm_assets]
   tools: [
     crm_search_contacts,
@@ -2325,7 +2325,7 @@ app crm_desk {
       right: [widget.user_menu]
     }
     rightbar {
-      defaultState: "collapsed"
+      default_state: "collapsed"
       resizable: true
     }
   }

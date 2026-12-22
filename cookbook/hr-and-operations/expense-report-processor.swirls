@@ -31,7 +31,7 @@ workflow process_expense {
     type: code
     label: "Extract expense"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

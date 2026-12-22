@@ -28,7 +28,7 @@ workflow generate_image {
     type: code
     label: "Extract request"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -57,7 +57,7 @@ workflow generate_image {
     kind: image
     model: "google/gemini-2.5-flash-image"
     prompt: @ts { return context.nodes.create_prompt.output }
-    options: { aspectRatio: "1:1" }
+    options: { aspect_ratio: "1:1" }
   }
 
   node result {

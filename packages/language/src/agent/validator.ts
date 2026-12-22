@@ -15,6 +15,7 @@ import type {
 } from '../ast'
 import type { ComputerDecl } from '../computer/ast'
 import type { DiskDecl } from '../disk/ast'
+import { fieldNameInSource } from '../field-names'
 import type { GoalDecl } from '../goal/ast'
 import { resolveNamedSchemasFromDecls } from '../schema'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
@@ -83,14 +84,14 @@ function validateWalletDecl(decl: AgentWalletDecl, label: string): Diagnostic[] 
     if (decl.maxPerCall <= 0) {
       out.push(
         diag(
-          `${label}: wallet.maxPerCall must be a positive number`,
+          `${label}: wallet.max_per_call must be a positive number`,
           decl.maxPerCallRange ?? decl.range,
         ),
       )
     } else if (decl.budget !== undefined && decl.maxPerCall > decl.budget) {
       out.push(
         diag(
-          `${label}: wallet.maxPerCall must be less than or equal to wallet.budget`,
+          `${label}: wallet.max_per_call must be less than or equal to wallet.budget`,
           decl.maxPerCallRange ?? decl.range,
         ),
       )
@@ -118,7 +119,7 @@ function validateAgentSamplingFields(decl: AgentDecl, providerKey: string): Diag
   if (decl.maxTokens !== undefined && (!Number.isInteger(decl.maxTokens) || decl.maxTokens < 1)) {
     out.push(
       diag(
-        `${label}: maxTokens must be a whole number of 1 or more`,
+        `${label}: max_tokens must be a whole number of 1 or more`,
         decl.maxTokensRange ?? decl.range,
       ),
     )
@@ -331,7 +332,7 @@ function validateToolWorkflowShape(
   if (!root?.inputSchema && !root?.inputSchemaRef) {
     out.push(
       diag(
-        `Agent tool workflow "${workflowName}" must declare inputSchema on the root node`,
+        `Agent tool workflow "${workflowName}" must declare input_schema on the root node`,
         root?.range ?? at,
       ),
     )
@@ -349,7 +350,7 @@ function validateToolWorkflowShape(
     if (effective !== undefined && toolInputSchemaPropsInvalid(effective)) {
       out.push(
         diag(
-          `Agent tool workflow "${workflowName}" root inputSchema must declare a non-empty properties object. Add at least one input property so the agent can call the tool.`,
+          `Agent tool workflow "${workflowName}" root input_schema must declare a non-empty properties object. Add at least one input property so the agent can call the tool.`,
           root?.range ?? at,
         ),
       )
@@ -887,34 +888,36 @@ function sandboxFieldAdvice(decl: AgentSandboxDecl): string[] {
   const sized = (['cpus', 'memoryMiB', 'diskGiB'] as const).filter((field) => decl[field] != null)
 
   if (sized.length > 0) {
+    const written = sized.map(fieldNameInSource)
+
     const names =
-      sized.length > 1
-        ? `${sized.slice(0, -1).join(', ')} and ${sized.at(-1) ?? ''}`
-        : sized.join('')
+      written.length > 1
+        ? `${written.slice(0, -1).join(', ')} and ${written.at(-1) ?? ''}`
+        : written.join('')
 
     advice.push(
-      `move ${names} to resources: { ${sized.map((field) => `${field}: ${String(decl[field])}`).join(', ')} }`,
+      `move ${names} to resources: { ${sized.map((field) => `${fieldNameInSource(field)}: ${String(decl[field])}`).join(', ')} }`,
     )
   }
 
   if (decl.autoStopMinutes != null) {
     advice.push(
       decl.autoStopMinutes > 0
-        ? `autoStopMinutes becomes idle: "${decl.autoStopMinutes}m"`
-        : 'drop autoStopMinutes: 0 (leave idle: unset)',
+        ? `auto_stop_minutes becomes idle: "${decl.autoStopMinutes}m"`
+        : 'drop auto_stop_minutes: 0 (leave idle: unset)',
     )
   }
 
   if (decl.autoDeleteMinutes != null) {
     advice.push(
       decl.autoDeleteMinutes > 0
-        ? `autoDeleteMinutes becomes keep: "${decl.autoDeleteMinutes}m"`
-        : 'drop autoDeleteMinutes (leave keep: unset for one machine per run)',
+        ? `auto_delete_minutes becomes keep: "${decl.autoDeleteMinutes}m"`
+        : 'drop auto_delete_minutes (leave keep: unset for one machine per run)',
     )
   }
 
   if (decl.autoArchiveMinutes != null) {
-    advice.push('drop autoArchiveMinutes, which has no replacement')
+    advice.push('drop auto_archive_minutes, which has no replacement')
   }
 
   if (decl.ephemeral != null) {
@@ -934,7 +937,7 @@ function sandboxRefusal(decl: AgentSandboxDecl, label: string): Diagnostic {
   const where =
     advice.length > 0
       ? ` On the computer, ${advice.join('; ')}.`
-      : ' Its fields go to the computer: cpus, memoryMiB and diskGiB to resources, autoStopMinutes to idle, autoDeleteMinutes to keep; autoArchiveMinutes and ephemeral are dropped.'
+      : ' Its fields go to the computer: cpus, memory_mib and disk_gib to resources, auto_stop_minutes to idle, auto_delete_minutes to keep; auto_archive_minutes and ephemeral are dropped.'
 
   return diag(
     `${label}: sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead.${where}`,

@@ -273,7 +273,7 @@ app crm {
   path: "apps/crm"
   framework: tanstack_start
   access: staff
-  privateDatabase: true
+  private_database: true
   databases: [bookings_db]
   workflows: [new_contact]
   agents: [spool_assistant]
@@ -282,7 +282,7 @@ app crm {
   disks: [attachments]
   secrets: [vendor_keys.RESEND_API_KEY]
   migrate: "bun run db:migrate"
-  healthPath: "/healthz"
+  health_path: "/healthz"
   crons: [
     { path: "/api/cron/sequences", schedule: "*/5 * * * *" }
   ]
@@ -445,12 +445,12 @@ app crm {
   path: "."
   framework: tanstack_start
   access: staff
-  privateDatabase: true
+  private_database: true
   databases: [bookings_db]
   workflows: [notify_crm]
   secrets: [vendor_keys.RESEND_API_KEY]
   migrate: "bun run db:migrate"
-  healthPath: "/healthz"
+  health_path: "/healthz"
 }
 `,
         },
@@ -490,7 +490,7 @@ workflow peek_private_db {
 app crm {
   label: "Sales CRM"
   path: "."
-  privateDatabase: true
+  private_database: true
 }
 `,
         },
@@ -500,7 +500,7 @@ app crm {
     expect(blocked.ok).toBe(false)
 
     expect(
-      blocked.diagnostics.some((d) => d.message.includes('app "crm"\'s privateDatabase')),
+      blocked.diagnostics.some((d) => d.message.includes('app "crm"\'s private_database')),
     ).toBe(true)
   })
 })
