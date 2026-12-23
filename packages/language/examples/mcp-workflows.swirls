@@ -9,7 +9,7 @@ workflow prepare_quote {
   description: "Calculate a draft quote from an item price and quantity. Does not save or send the quote."
   root {
     type: code
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {

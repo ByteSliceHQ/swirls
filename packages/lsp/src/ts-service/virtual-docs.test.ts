@@ -82,7 +82,7 @@ trigger t { form:f -> g enabled: true }
 workflow captured {
   root {
     type: code
-    inputSchema: @shape {
+    input_schema: @shape {
       value: string
       tone?: "friendly" | "formal"
     }

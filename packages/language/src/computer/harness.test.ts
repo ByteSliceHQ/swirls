@@ -197,7 +197,7 @@ describe('harness serialization', () => {
     provider: codex
   }
   software: { gh: "2.63.2" }
-  resources: { cpus: 2, memoryMiB: 4096 }
+  resources: { cpus: 2, memory_mib: 4096 }
 }
 `
 
@@ -243,7 +243,7 @@ describe('harness validation', () => {
       diagnostics(`computer box {
   harness: { type: coding, provider: claude }
   software: { gh: "2.63.2" }
-  resources: { cpus: 2, memoryMiB: 4096 }
+  resources: { cpus: 2, memory_mib: 4096 }
 }
 `),
     ).toEqual([])
@@ -281,7 +281,7 @@ describe('harness validation', () => {
   test('explicit resources below the harness minimum warn', () => {
     const found = diagnostics(`computer box {
   harness: { type: coding, provider: codex }
-  resources: { cpus: 1, memoryMiB: 2048 }
+  resources: { cpus: 1, memory_mib: 2048 }
 }
 `)
 
@@ -292,7 +292,7 @@ describe('harness validation', () => {
       ],
       [
         'warning',
-        'Computer "box" runs the codex harness with resources.memoryMiB: 2048; coding harnesses need at least 4096 MiB',
+        'Computer "box" runs the codex harness with resources.memory_mib: 2048; coding harnesses need at least 4096 MiB',
       ],
     ])
 
@@ -303,14 +303,16 @@ describe('harness validation', () => {
     expect(
       diagnostics(`computer box {
   harness: { type: coding, provider: codex }
-  resources: { diskGiB: 20 }
+  resources: { disk_gib: 20 }
 }
 `),
     ).toEqual([])
   })
 
   test('small resources without a harness do not warn', () => {
-    expect(diagnostics('computer box {\n  resources: { cpus: 1, memoryMiB: 512 }\n}\n')).toEqual([])
+    expect(diagnostics('computer box {\n  resources: { cpus: 1, memory_mib: 512 }\n}\n')).toEqual(
+      [],
+    )
   })
 
   test('a claude-code pin warns and points at the claude harness', () => {

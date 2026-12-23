@@ -28,6 +28,18 @@ Every AST node carries a `range`, which is what editor features and diagnostics 
 
 The files under [`examples/`](examples) cover each of them and are parsed and validated by the test suite.
 
+## Field names
+
+Every field of every block is written in `snake_case`: `input_schema`, `max_tokens`, `failure_policy`, `memory_mib`. Keys whose names are yours are never renamed: headers, parameters, secrets, columns, the properties of a JSON Schema.
+
+The camelCase spellings that some fields used to have (`inputSchema`, `maxTokens`) are **deprecated**. They still parse to the same AST, and `validate` returns a warning for each, with `deprecated: true` and the name to write instead. Writing both spellings of one field in a block is a duplicate field. To rewrite files in place:
+
+```sh
+bun run scripts/snake-case-fields.ts <file or directory>...
+```
+
+`toSnakeCaseFields(source)` does the same to a string, and `serialize` always writes `snake_case`. The AST and the deployment definition keep camelCase names: only the source changed. `fieldNameInSource` gives the name to show an author for an AST name. The names, and where each one applies, are in [`src/field-names.ts`](src/field-names.ts).
+
 ## Parsing behaviour worth knowing
 
 - **The parser always returns an AST.** On an error it reports it, skips to the next top-level block and carries on, so one broken block does not hide the rest of the file. Tools can keep working on the blocks that parsed.
@@ -36,7 +48,7 @@ The files under [`examples/`](examples) cover each of them and are parsed and va
 
 ## Review fields
 
-A node's `review:` block is parsed into `NodeDecl.reviewConfig`, a plain object. Its `title`, `description`, `content`, `approvedOutput` and `rejectedOutput` may each be a quoted string or an `@ts { … }` / `@sql { … }` block:
+A node's `review:` block is parsed into `NodeDecl.reviewConfig`, a plain object. Its `title`, `description`, `content`, `approved_output` and `rejected_output` may each be a quoted string or an `@ts { … }` / `@sql { … }` block:
 
 ```swirls
 review: {
@@ -53,7 +65,7 @@ Either way the field holds a string in `reviewConfig`: the literal, or the body 
 
 ## AI nodes
 
-An `ai` node has a `kind`, which fixes what the node outputs. `provider`, `model`, `prompt`, `temperature` and `maxTokens` are written beside `kind`. Options specific to the kind are written in `options`:
+An `ai` node has a `kind`, which fixes what the node outputs. `provider`, `model`, `prompt`, `temperature` and `max_tokens` are written beside `kind`. Options specific to the kind are written in `options`:
 
 ```swirls
 node speak {
@@ -79,12 +91,12 @@ A file handle is the `swirls.file` value of `@swirls/definition/file-values`.
 
 Every option is optional. `text` and `object` take none. A key not listed for a kind is unknown for that kind.
 
-| `kind`  | Options                                                                                                                                                                                                                                                                                                                          |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image` | `n` (integer, 1 to 10), `size` (string: `"1024x1024"`, or a tier such as `"2K"`), `aspectRatio` (string: `"16:9"`), `resolution` (string: `"1K"`, `"2K"`), `quality` (string: `"low"`, `"medium"`, `"high"`), `format` (`"png"`, `"jpeg"` or `"webp"`), `background` (`"auto"`, `"transparent"` or `"opaque"`), `seed` (integer) |
-| `audio` | `voice` (string; voices are specific to the model, and most models require one), `format` (`"mp3"` or `"wav"`; the default is `mp3`), `speed` (number), `instructions` (string: tone, pacing, emotion)                                                                                                                           |
-| `video` | `duration` (integer, in seconds), `resolution` (string: `"720p"`), `aspectRatio` (string), `size` (string: `"WIDTHxHEIGHT"`), `audio` (boolean: generate a sound track), `seed` (integer)                                                                                                                                        |
-| `embed` | `dimensions` (integer)                                                                                                                                                                                                                                                                                                           |
+| `kind`  | Options                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image` | `n` (integer, 1 to 10), `size` (string: `"1024x1024"`, or a tier such as `"2K"`), `aspect_ratio` (string: `"16:9"`), `resolution` (string: `"1K"`, `"2K"`), `quality` (string: `"low"`, `"medium"`, `"high"`), `format` (`"png"`, `"jpeg"` or `"webp"`), `background` (`"auto"`, `"transparent"` or `"opaque"`), `seed` (integer) |
+| `audio` | `voice` (string; voices are specific to the model, and most models require one), `format` (`"mp3"` or `"wav"`; the default is `mp3`), `speed` (number), `instructions` (string: tone, pacing, emotion)                                                                                                                            |
+| `video` | `duration` (integer, in seconds), `resolution` (string: `"720p"`), `aspect_ratio` (string), `size` (string: `"WIDTHxHEIGHT"`), `audio` (boolean: generate a sound track), `seed` (integer)                                                                                                                                        |
+| `embed` | `dimensions` (integer)                                                                                                                                                                                                                                                                                                            |
 
 The kinds are `aiKindSchema` in `@swirls/definition/schemas`, and the option schemas are beside it. The validator reports a `kind` or a `provider` that is not on its list, and names the list. It does not check `options`; the language server reports an option the kind does not take. [`examples/ai-tasks.swirls`](examples/ai-tasks.swirls) has one node of every kind.
 
@@ -95,7 +107,7 @@ A `computer` block describes a machine that `shell` steps and agents run on. Bes
 ```swirls
 computer site_desk {
   label: "Website desk"
-  resources: { cpus: 1, memoryMiB: 2048 }
+  resources: { cpus: 1, memory_mib: 2048 }
   repos: [
     self,
     { repo: "granby-site", access: change, title: "Seasonal rate update" }
@@ -141,17 +153,17 @@ node rebuild {
   type: shell
   computer: site_desk
   command: "npm ci && npm run build"
-  timeoutSeconds: 600
+  timeout_seconds: 600
 }
 ```
 
-| Key              | Value                                                                                       | Absent                |
-| ---------------- | ------------------------------------------------------------------------------------------- | --------------------- |
-| `computer`       | The name of a `computer` block. Required                                                    |                       |
-| `command`        | A quoted string, or `@ts` returning one. Required                                           |                       |
-| `timeoutSeconds` | A whole number of seconds from 1 to 3600: how long the command may run before it is stopped | The runtime's default |
+| Key               | Value                                                                                       | Absent                |
+| ----------------- | ------------------------------------------------------------------------------------------- | --------------------- |
+| `computer`        | The name of a `computer` block. Required                                                    |                       |
+| `command`         | A quoted string, or `@ts` returning one. Required                                           |                       |
+| `timeout_seconds` | A whole number of seconds from 1 to 3600: how long the command may run before it is stopped | The runtime's default |
 
-The validator refuses a `timeoutSeconds` that is not a whole number in that range (`SHELL_NODE_TIMEOUT_SECONDS_MAX` in `@swirls/definition/schemas`). A runtime may hold a step to less than it asks. A command has no input. A command that runs past its limit, or exits with a code other than 0, fails the step; the node's `failurePolicy` decides what happens next, as for any failed step.
+The validator refuses a `timeout_seconds` that is not a whole number in that range (`SHELL_NODE_TIMEOUT_SECONDS_MAX` in `@swirls/definition/schemas`). A runtime may hold a step to less than it asks. A command has no input. A command that runs past its limit, or exits with a code other than 0, fails the step; the node's `failure_policy` decides what happens next, as for any failed step.
 
 ### Secrets on a computer
 
@@ -175,7 +187,7 @@ The validator refuses a block or variable that is not declared, the same secret 
 | `computer:` and `disks:` | The same machine, with the agent's disks mounted beside the computer's own (a disk on both gets a warning) |
 | `sandbox:`               | An error: use `computer:`                                                                                  |
 
-`sandbox:`, on an agent or a profile, is an error that says where each field goes: `cpus`, `memoryMiB` and `diskGiB` to the computer's `resources`, `autoStopMinutes` to `idle`, `autoDeleteMinutes` to `keep`; `autoArchiveMinutes` and `ephemeral` are dropped.
+`sandbox:`, on an agent or a profile, is an error that says where each field goes: `cpus`, `memory_mib` and `disk_gib` to the computer's `resources`, `auto_stop_minutes` to `idle`, `auto_delete_minutes` to `keep`; `auto_archive_minutes` and `ephemeral` are dropped.
 
 ## Streams
 

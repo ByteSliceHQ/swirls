@@ -24,7 +24,7 @@ workflow estimate_topic_tokens {
   root {
     type: code
     label: "Accept topic"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -33,7 +33,7 @@ workflow estimate_topic_tokens {
         "required": ["topic"]
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

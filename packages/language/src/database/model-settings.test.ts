@@ -59,7 +59,7 @@ const FULL = crm(`
     timeline: true
     unique one_job_per_ref {
       fields: [ref]
-      where: { status: { notIn: [lost] } }
+      where: { status: { not_in: [lost] } }
       message: "A job already has this reference."
     }
     immutable: [ref, clientId]
@@ -284,9 +284,9 @@ describe('conditions', () => {
   model Job {
     lock {
       when: {
-        anyOf: [
+        any_of: [
           { status: closed },
-          { anyOf: [{ status: lost }] },
+          { any_of: [{ status: lost }] },
           { designerId: @me }
         ]
       }
@@ -294,7 +294,7 @@ describe('conditions', () => {
   }`),
       ),
     ).toEqual([
-      'Model Job lock when: anyOf is one level deep; its members cannot hold anyOf',
+      'Model Job lock when: any_of is one level deep; its members cannot hold any_of',
       "Model Job lock when: @me is the person asking, which only a database grant's where has",
     ])
   })
@@ -306,7 +306,7 @@ describe('conditions', () => {
       ),
     ).toEqual([
       'Model Job lock when: "ref" is required and is never null; test it with { empty: true } or another value',
-      'Model Job lock when: unknown operator "between"; a field test is a value, { in: [...] }, { notIn: [...] } or { empty: true|false }',
+      'Model Job lock when: unknown operator "between"; a field test is a value, { in: [...] }, { not_in: [...] } or { empty: true|false }',
     ])
   })
 

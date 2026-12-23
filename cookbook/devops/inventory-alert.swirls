@@ -21,7 +21,7 @@ workflow check_inventory {
     code: @ts {
       return { checked_at: new Date().toISOString() }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

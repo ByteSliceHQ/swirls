@@ -38,7 +38,7 @@ workflow publish_industry_brief {
         week: new Date().toISOString().slice(0, 10)
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

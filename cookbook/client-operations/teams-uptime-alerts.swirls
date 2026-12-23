@@ -46,7 +46,7 @@ workflow check_client_sites {
         ]
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -71,13 +71,13 @@ workflow check_client_sites {
     type: map
     label: "Check each site"
     items: @ts { return context.nodes.root.output.sites }
-    maxItems: 20
+    max_items: 20
 
     subgraph {
       root {
         type: code
         label: "Site under test"
-        inputSchema: @json {
+        input_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -89,7 +89,7 @@ workflow check_client_sites {
           }
         }
         code: @ts { return context.iteration.item }
-        outputSchema: @json {
+        output_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -106,9 +106,9 @@ workflow check_client_sites {
         type: http
         label: "Ping site"
         url: @ts { return context.nodes.root.output.url }
-        failurePolicy: {
+        failure_policy: {
           strategy: "fallback"
-          fallbackValue: {}
+          fallback_value: {}
         }
       }
 

@@ -14,7 +14,7 @@ agent my_agent {
   provider: openai
   model: "gpt-4o"
   secrets: ai_creds
-  maxSteps: 5
+  max_steps: 5
   tools: [ tool_a, tool_b ]
 
   profile r1 {
@@ -29,10 +29,10 @@ workflow tool_a {
   root {
     label: "Root"
     type: code
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "required": ["x"], "properties": { "x": { "type": "string" } } }
     }
-    outputSchema: @json {
+    output_schema: @json {
       { "type": "object", "required": ["y"], "properties": { "y": { "type": "number" } } }
     }
     code: @ts { return {} }
@@ -45,10 +45,10 @@ workflow tool_b {
   root {
     label: "Root"
     type: code
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": {}, "additionalProperties": false }
     }
-    outputSchema: @json {
+    output_schema: @json {
       { "type": "object", "required": ["z"], "properties": { "z": { "type": "boolean" } } }
     }
     code: @ts { return {} }
@@ -94,12 +94,12 @@ agent a {
   secrets: s
   sandbox: {
     cpus: 2
-    memoryMiB: 2048
-    autoStopMinutes: 15
+    memory_mib: 2048
+    auto_stop_minutes: 15
   }
   profile r1 {
     description: "R"
-    sandbox: { autoStopMinutes: 5 }
+    sandbox: { auto_stop_minutes: 5 }
   }
 }
 
@@ -135,7 +135,7 @@ agent researcher {
   wallet: {
     budget: 50
     cadence: daily
-    maxPerCall: 2
+    max_per_call: 2
   }
 }
 
@@ -165,7 +165,7 @@ agent first {
   provider: anthropic
   model: "x"
   secrets: c
-  sandbox: { cpus: 1, autoDeleteMinutes: -1 }
+  sandbox: { cpus: 1, auto_delete_minutes: -1 }
   system: @ts { return "first" }
 }
 
@@ -231,7 +231,7 @@ agent researcher {
   wallet: {
     budget: 50
     cadence: weekly
-    maxPerCall: 2
+    max_per_call: 2
   }
 }
 `
@@ -239,7 +239,7 @@ agent researcher {
     const first = parse(src)
     expect(first.errors).toEqual([])
     const out = serialize(first.ast)
-    expect(out).toContain('wallet: { budget: 50, cadence: weekly, maxPerCall: 2 }')
+    expect(out).toContain('wallet: { budget: 50, cadence: weekly, max_per_call: 2 }')
     const round = parse(out)
     expect(round.errors).toEqual([])
     const wallet = round.ast.agent?.[0]?.wallet
@@ -557,7 +557,7 @@ ${body}
   })
 
   test('an agent without a context block leaves it absent', () => {
-    const { ast, errors } = parse(withAgentBody('  maxSteps: 5'))
+    const { ast, errors } = parse(withAgentBody('  max_steps: 5'))
     expect(errors).toEqual([])
     expect(ast.agent?.[0]?.context).toBeUndefined()
   })

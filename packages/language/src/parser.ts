@@ -10,6 +10,7 @@ import type {
   ConditionDecl,
   ConfigValue,
   DataTriggerOp,
+  DeprecatedField,
   EdgeDecl,
   FormDecl,
   FormVisibility,
@@ -36,6 +37,7 @@ import { parseConnectorBlock } from './connector/parser'
 import { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
 import { parseDecisionBlock } from './decision'
 import { parseDiskBlock } from './disk/parser'
+import { fieldNameInSource, normalizeFieldNames } from './field-names'
 import { parseGoalBlock } from './goal/parser'
 import type { Token } from './lexer'
 import { Lexer } from './lexer'
@@ -159,12 +161,14 @@ class Parser {
   private tokens: Token[]
   private index = 0
   private errors: ParseError[] = []
+  private deprecatedFields: DeprecatedField[]
   private lastBlockComment: string | undefined
 
   constructor(source: string) {
     const lexer = new Lexer(source)
     this.tokens = lexer.tokenize()
     this.errors.push(...lexer.errors)
+    this.deprecatedFields = normalizeFieldNames(this.tokens)
   }
 
   private eof(): boolean {
@@ -279,7 +283,7 @@ class Parser {
       const key = String(t.value)
 
       if (scope.has(key) && !REPEATABLE_KEYS.has(key) && !reportedLines.has(t.range.start.line)) {
-        this.error(`Duplicate property "${key}"`, t)
+        this.error(`Duplicate property "${t.sourceValue ?? key}"`, t)
       }
 
       scope.add(key)
@@ -819,6 +823,11 @@ class Parser {
 
     this.reportDuplicateKeys()
     this.reportUnclosedDelimiters()
+
+    if (this.deprecatedFields.length > 0) {
+      ast.deprecatedFields = this.deprecatedFields
+    }
+
     return { ast, errors: this.errors }
   }
 
@@ -1654,7 +1663,7 @@ class Parser {
     key = String(keyTok.value),
   ): void {
     if (seen.has(key)) {
-      this.error(`Duplicate ${block} property "${key}"`, keyTok)
+      this.error(`Duplicate ${block} property "${keyTok.sourceValue ?? key}"`, keyTok)
     }
 
     seen.add(key)
@@ -1911,7 +1920,10 @@ class Parser {
           valueTok.fencedLang === 'ts' &&
           valueTok.tsCaptureSource !== undefined
         ) {
-          this.error(`@ts capture lists are not supported on review field "${key}"`, valueTok)
+          this.error(
+            `@ts capture lists are not supported on review field "${fieldNameInSource(key)}"`,
+            valueTok,
+          )
         }
       }
 
@@ -2279,7 +2291,7 @@ class Parser {
 
       if (t.kind === 'keyword' && t.value === 'executionTokenTtl') {
         if (isSubgraph) {
-          this.error('executionTokenTtl is not valid inside subgraph { }', t)
+          this.error('execution_token_ttl is not valid inside subgraph { }', t)
         }
 
         this.noteProp(seen, block, t)
@@ -2290,7 +2302,7 @@ class Parser {
         if (typeof v === 'string') {
           executionTokenTtl = v
         } else {
-          this.error('executionTokenTtl must be a quoted duration like "150m"', t)
+          this.error('execution_token_ttl must be a quoted duration like "150m"', t)
         }
 
         continue
@@ -2672,7 +2684,7 @@ class Parser {
           } catch (error) {
             inputSchema = {}
             inputSchemaBlock = schemaBlockInfoFromToken(tok)
-            this.error(schemaBlockErrorMessage(tok, 'inputSchema', error), tok)
+            this.error(schemaBlockErrorMessage(tok, fieldNameInSource(key), error), tok)
           }
         } else if (next?.kind === 'identifier') {
           const idTok = this.advance()!
@@ -2702,7 +2714,7 @@ class Parser {
           } catch (error) {
             outputSchema = {}
             outputSchemaBlock = schemaBlockInfoFromToken(tok)
-            this.error(schemaBlockErrorMessage(tok, 'outputSchema', error), tok)
+            this.error(schemaBlockErrorMessage(tok, fieldNameInSource(key), error), tok)
           }
         } else if (
           next?.kind === 'identifier' &&
@@ -2987,14 +2999,14 @@ class Parser {
       const keyToken = this.tokens[this.index - 1] ?? this.peek()
 
       if (key === 'inputSchema') {
-        this.error('inputSchema is only allowed in root { } blocks', keyToken ?? this.peek()!)
+        this.error('input_schema is only allowed in root { } blocks', keyToken ?? this.peek()!)
         this.skipToNextBlock()
         return null
       }
 
       if (key === 'outputSchema') {
         this.error(
-          'Use "schema" instead of "outputSchema" in node blocks',
+          'Use "schema" instead of "output_schema" in node blocks',
           keyToken ?? this.peek()!,
         )
 

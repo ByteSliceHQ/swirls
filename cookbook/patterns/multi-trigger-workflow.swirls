@@ -48,7 +48,7 @@ workflow process_message {
         received_at: new Date().toISOString()
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

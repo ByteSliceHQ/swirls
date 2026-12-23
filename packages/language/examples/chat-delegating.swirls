@@ -17,7 +17,7 @@ agent researcher {
   secrets: research_svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 6
+  max_steps: 6
   team: [ research_specialist ]
   system: @ts {
     return [
@@ -34,7 +34,7 @@ agent research_specialist {
   secrets: research_svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 4
+  max_steps: 4
   tools: [ fake_search ]
   system: @ts {
     return [
@@ -53,7 +53,7 @@ workflow fake_search {
   root {
     type: code
     label: "Canned search"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["query"],
@@ -63,7 +63,7 @@ workflow fake_search {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["results"],

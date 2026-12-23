@@ -112,7 +112,7 @@ export function validateOperationBlocks(ast: SwirlsFile): Diagnostic[] {
       const range = operation.runAsRange ?? operation.range
 
       if (!RUN_AS.includes(operation.runAs)) {
-        out.push(diag('Operation "runAs" must be system or signed_in_user', range))
+        out.push(diag('Operation "run_as" must be system or signed_in_user', range))
       } else if (operation.runAs === 'signed_in_user') {
         out.push(
           diag(
@@ -344,7 +344,7 @@ export function validateDeviceNodes(
     ) {
       out.push(
         diag(
-          `Device node "waitSeconds" must be a whole number from ${MIN_WAIT_SECONDS} to ${DEVICE_NODE_WAIT_SECONDS_MAX}`,
+          `Device node "wait_seconds" must be a whole number from ${MIN_WAIT_SECONDS} to ${DEVICE_NODE_WAIT_SECONDS_MAX}`,
           waitCv.range,
         ),
       )

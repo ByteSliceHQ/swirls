@@ -35,7 +35,7 @@ workflow child {
   label: "Child"
   root {
     type: code
-    inputSchema: @json { { "type": "object" } }
+    input_schema: @json { { "type": "object" } }
     code: @ts { return context.nodes.root.input }
   }
 }
@@ -49,7 +49,7 @@ workflow parent {
   node workers {
     type: fanout
     items: @ts { return context.nodes.root.output.items }
-    maxItems: 20
+    max_items: 20
     concurrency: 8
     workflow: child
   }
@@ -70,14 +70,14 @@ workflow bad {
   node old_map {
     type: map
     items: @ts { return [] }
-    maxItems: 1
+    max_items: 1
     concurrency: 2
     workflow: bad
   }
   node bad_fanout {
     type: fanout
     items: @ts { return [] }
-    maxItems: 1.5
+    max_items: 1.5
     concurrency: 0
     workflow: bad
   }
@@ -97,7 +97,7 @@ workflow bad {
       hasDiagnostic(diagnostics, 'map node concurrency is not supported; use type: fanout'),
     ).toBe(true)
 
-    expect(hasDiagnostic(diagnostics, 'fanout node requires maxItems as a positive integer')).toBe(
+    expect(hasDiagnostic(diagnostics, 'fanout node requires max_items as a positive integer')).toBe(
       true,
     )
 
@@ -110,7 +110,7 @@ workflow bad {
     const valid = parse(`
 workflow long_running {
   label: "Long running"
-  executionTokenTtl: "3h"
+  execution_token_ttl: "3h"
   root {
     type: code
     code: @ts { return {} }
@@ -123,7 +123,7 @@ workflow long_running {
     const tooShort = parse(`
 workflow too_short {
   label: "Too short"
-  executionTokenTtl: "4m"
+  execution_token_ttl: "4m"
   root {
     type: code
     code: @ts { return {} }
@@ -133,14 +133,14 @@ workflow too_short {
     expect(
       hasDiagnostic(
         validate(tooShort.ast),
-        'Workflow executionTokenTtl must be between 5m and 24h',
+        'Workflow execution_token_ttl must be between 5m and 24h',
       ),
     ).toBe(true)
 
     const malformed = parse(`
 workflow malformed {
   label: "Malformed"
-  executionTokenTtl: "2.5h"
+  execution_token_ttl: "2.5h"
   root {
     type: code
     code: @ts { return {} }
@@ -150,7 +150,7 @@ workflow malformed {
     expect(
       hasDiagnostic(
         validate(malformed.ast),
-        'Workflow executionTokenTtl must be a quoted duration',
+        'Workflow execution_token_ttl must be a quoted duration',
       ),
     ).toBe(true)
   })
@@ -446,7 +446,7 @@ workflow g {
     label: "Bad op"
     operation: invalid_op
     objective: @ts { return "x" }
-    searchQueries: @ts { return ["a"] }
+    search_queries: @ts { return ["a"] }
   }
   flow {}
 }
@@ -477,10 +477,10 @@ workflow g {
       const { ast, errors } = parse(source)
       expect(errors.length).toBe(0)
       const diags = validate(ast)
-      expect(hasDiagnostic(diags, 'Parallel findall requires "entityType"')).toBe(true)
+      expect(hasDiagnostic(diags, 'Parallel findall requires "entity_type"')).toBe(true)
       expect(hasDiagnostic(diags, 'Parallel findall requires "generator"')).toBe(true)
-      expect(hasDiagnostic(diags, 'Parallel findall requires "matchConditions"')).toBe(true)
-      expect(hasDiagnostic(diags, 'Parallel findall requires "matchLimit"')).toBe(true)
+      expect(hasDiagnostic(diags, 'Parallel findall requires "match_conditions"')).toBe(true)
+      expect(hasDiagnostic(diags, 'Parallel findall requires "match_limit"')).toBe(true)
     })
 
     test('rejects user output schema (vendor-managed)', () => {
@@ -490,7 +490,7 @@ workflow g {
     type: parallel
     operation: search
     objective: @ts { return "x" }
-    searchQueries: @ts { return ["a"] }
+    search_queries: @ts { return ["a"] }
     schema: @json { { "type": "object" } }
   }
   flow {}
@@ -565,9 +565,9 @@ workflow g {
       'location: "US"',
       'country: "US"',
       'tbs: "qdr:m"',
-      'includeDomains: []',
-      'excludeDomains: []',
-      'scrapeFormats: []',
+      'include_domains: []',
+      'exclude_domains: []',
+      'scrape_formats: []',
     ])('rejects unsupported Telem option %s', (field) => {
       expect(
         hasDiagnostic(
@@ -651,7 +651,7 @@ workflow g {
     limit: 10
     sources: ["web", "news"]
     categories: ["research"]
-    includeDomains: ["example.com"]
+    include_domains: ["example.com"]
   }
   flow {}
 }
@@ -750,7 +750,7 @@ workflow g {
     type: disk
     disk: proj
     command: "ls"
-    outputSchema: @json { { "type": "string" } }
+    output_schema: @json { { "type": "string" } }
   }
 }
 `
@@ -1958,7 +1958,7 @@ workflow g {
   root {
     type: code
     label: "R"
-    inputSchema: remote_shape
+    input_schema: remote_shape
     code: @ts { return {} }
   }
   flow { }
@@ -2020,13 +2020,13 @@ workflow tool_g {
   root {
     type: code
     label: "R"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
@@ -2104,13 +2104,13 @@ workflow tool_g {
   root {
     type: code
     label: "R"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
@@ -2162,13 +2162,13 @@ workflow bare_tool {
   root {
     type: code
     label: "R"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
@@ -2208,7 +2208,7 @@ workflow bad_root {
   root {
     type: code
     label: "R"
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "additionalProperties": true
@@ -2233,7 +2233,7 @@ agent ag2 {
     expect(
       hasDiagnostic(
         diags,
-        'Agent tool workflow "bad_root" must declare inputSchema on the root node',
+        'Agent tool workflow "bad_root" must declare input_schema on the root node',
       ),
     ).toBe(true)
   })
@@ -2276,8 +2276,8 @@ workflow named_tool {
   root {
     type: code
     label: "Lookup"
-    inputSchema: tool_payload
-    outputSchema: tool_result
+    input_schema: tool_payload
+    output_schema: tool_result
     code: @ts { return { status: "ok" }; }
   }
 }
@@ -2297,7 +2297,7 @@ agent ag3 {
     expect(
       hasDiagnostic(
         diags,
-        'Agent tool workflow "named_tool" must declare inputSchema on the root node',
+        'Agent tool workflow "named_tool" must declare input_schema on the root node',
       ),
     ).toBe(false)
   })
@@ -2336,7 +2336,7 @@ agent ar {
   model: "gpt-4o-mini"
   profile r1 {
     description: "R"
-    sandbox: { autoStopMinutes: 10 }
+    sandbox: { auto_stop_minutes: 10 }
   }
 }
 `

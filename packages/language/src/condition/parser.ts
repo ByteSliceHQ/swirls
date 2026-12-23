@@ -151,7 +151,7 @@ function parseOperatorTest(d: ResourceParserDelegate): ConditionTestDecl | null 
     }
 
     if (!isNameToken(keyTok)) {
-      d.error('Expected in, notIn or empty', keyTok)
+      d.error('Expected in, not_in or empty', keyTok)
       skipValue(d)
       continue
     }
@@ -200,7 +200,7 @@ function parseOperatorTest(d: ResourceParserDelegate): ConditionTestDecl | null 
   }
 
   if (!test) {
-    d.error('Expected one of in, notIn or empty', open)
+    d.error('Expected one of in, not_in or empty', open)
   }
 
   return test
@@ -208,7 +208,7 @@ function parseOperatorTest(d: ResourceParserDelegate): ConditionTestDecl | null 
 
 function parseAnyOf(d: ResourceParserDelegate): ConditionDecl[] | null {
   if (d.peek()?.kind !== 'lbracket') {
-    d.error('anyOf takes a list of conditions: anyOf: [{ … }, { … }]', d.peek())
+    d.error('any_of takes a list of conditions: any_of: [{ … }, { … }]', d.peek())
     skipValue(d)
     return null
   }
@@ -291,7 +291,7 @@ export function parseCondition(d: ResourceParserDelegate): ConditionDecl | null 
 
     if (key === 'anyOf') {
       if (anyOf) {
-        d.error('A condition takes one anyOf', keyTok)
+        d.error('A condition takes one any_of', keyTok)
         skipValue(d)
         continue
       }

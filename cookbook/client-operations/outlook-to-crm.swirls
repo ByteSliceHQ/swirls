@@ -36,7 +36,7 @@ workflow sync_mail_to_crm {
       const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
       return { since: since }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": { "since": { "type": "string" } }
@@ -62,13 +62,13 @@ workflow sync_mail_to_crm {
     type: map
     label: "Upsert each contact"
     items: @ts { return context.nodes.fetch_mail.output.value || [] }
-    maxItems: 50
+    max_items: 50
 
     subgraph {
       root {
         type: code
         label: "Extract sender"
-        inputSchema: @json {
+        input_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -87,7 +87,7 @@ workflow sync_mail_to_crm {
             preview: m.bodyPreview || ""
           }
         }
-        outputSchema: @json {
+        output_schema: @json {
           {
             "type": "object",
             "properties": {

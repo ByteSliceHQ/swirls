@@ -7,10 +7,10 @@ agent concierge {
   secrets: svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 8
+  max_steps: 8
   temperature: 0.2
   tools: [ tool_fetch, tool_transform ]
-  sandbox: { cpus: 2, autoDeleteMinutes: -1 }
+  sandbox: { cpus: 2, auto_delete_minutes: -1 }
 
   profile analyst {
     description: "Transform only."

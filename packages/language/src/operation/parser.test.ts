@@ -13,7 +13,7 @@ operation collect_outlook_diagnostics {
   description: "Summarize recent Outlook errors."
   platform: windows
   timeout: 120
-  inputSchema: @json {
+  input_schema: @json {
     { "type": "object", "properties": { "lookbackHours": { "type": "integer" } } }
   }
   command: @ps {
@@ -296,12 +296,12 @@ describe('operation validation', () => {
   })
 
   test('should refuse a runAs it does not know', () => {
-    const source = 'operation o {\n  runAs: root\n  command: @sh { uptime }\n}\n'
-    expect(messages(source)).toEqual(['Operation "runAs" must be system or signed_in_user'])
+    const source = 'operation o {\n  run_as: root\n  command: @sh { uptime }\n}\n'
+    expect(messages(source)).toEqual(['Operation "run_as" must be system or signed_in_user'])
   })
 
   test('should warn that devices refuse signed_in_user for now', () => {
-    const { ast } = parse('operation o {\n  runAs: signed_in_user\n  command: @sh { uptime }\n}\n')
+    const { ast } = parse('operation o {\n  run_as: signed_in_user\n  command: @sh { uptime }\n}\n')
     expect(validate(ast).map((diagnostic) => diagnostic.severity)).toEqual(['warning'])
   })
 
@@ -343,7 +343,7 @@ describe('device nodes', () => {
     type: device
     operation: uptime
     devices: { tags: ["kiosk", "site:denver"], os: linux }
-    waitSeconds: 600
+    wait_seconds: 600
   }
 `)}`
 
@@ -476,12 +476,12 @@ ${workflow(`
     type: device
     operation: uptime
     devices: { os: linux }
-    waitSeconds: 86400
+    wait_seconds: 86400
   }
 `)}`
 
     expect(messages(source)).toEqual([
-      'Device node "waitSeconds" must be a whole number from 30 to 3600',
+      'Device node "wait_seconds" must be a whole number from 30 to 3600',
     ])
   })
 
@@ -508,7 +508,7 @@ workflow check_device {
   root {
     label: "Start"
     type: code
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": { "deviceId": { "type": "string" } },

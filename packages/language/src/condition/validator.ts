@@ -116,15 +116,15 @@ function validateLevel(
 
     if (nested) {
       out.push(
-        diag(`${ctx.label}: anyOf is one level deep; its members cannot hold anyOf`, anyOfRange),
+        diag(`${ctx.label}: any_of is one level deep; its members cannot hold any_of`, anyOfRange),
       )
     } else if (condition.anyOf.length === 0) {
-      out.push(diag(`${ctx.label}: anyOf needs at least one condition`, anyOfRange))
+      out.push(diag(`${ctx.label}: any_of needs at least one condition`, anyOfRange))
     }
 
     for (const member of condition.anyOf) {
       if (member.fields.length === 0 && member.anyOf === undefined) {
-        out.push(diag(`${ctx.label}: an empty condition in anyOf matches every row`, member.range))
+        out.push(diag(`${ctx.label}: an empty condition in any_of matches every row`, member.range))
       }
 
       validateLevel(member, ctx, true, out)
@@ -181,7 +181,7 @@ function validateLevel(
     if (t.op === 'unknown') {
       out.push(
         diag(
-          `${ctx.label}: unknown operator "${t.operator}"; a field test is a value, { in: [...] }, { notIn: [...] } or { empty: true|false }`,
+          `${ctx.label}: unknown operator "${t.operator}"; a field test is a value, { in: [...] }, { not_in: [...] } or { empty: true|false }`,
           t.operatorRange,
         ),
       )

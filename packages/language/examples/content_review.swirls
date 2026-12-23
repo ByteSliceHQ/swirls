@@ -32,8 +32,8 @@ workflow publish_article {
   root {
     type: code
     label: "Normalize submission"
-    inputSchema: article_submission_input
-    outputSchema: @json {
+    input_schema: article_submission_input
+    output_schema: @json {
       {
         "type": "object",
         "required": ["title", "body", "author_email", "category", "word_count", "submitted_at"],

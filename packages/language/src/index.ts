@@ -82,6 +82,7 @@ export type {
   DatabaseModelSettingsDecl,
   DatabaseUniqueRuleDecl,
   DataTriggerOp,
+  DeprecatedField,
   Diagnostic,
   DiskDecl,
   EdgeDecl,
@@ -152,6 +153,7 @@ export type {
   WorkflowDecl,
 } from './ast'
 export { isReviewCodeField, REVIEW_CODE_FIELDS } from './ast'
+export { fieldNameInSource, toSnakeCaseFields } from './field-names'
 export { channelResponsePolicyToDeploymentPayload } from './channel/validator'
 export { SWIRLS_HARNESSES } from './computer/harness'
 export { COMPUTER_REPO_KEYS } from './computer/parser'

@@ -25,7 +25,7 @@ workflow moderate_post {
     type: code
     label: "Extract post"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

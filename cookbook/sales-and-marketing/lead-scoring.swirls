@@ -27,7 +27,7 @@ workflow score_lead {
     type: code
     label: "Extract lead"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

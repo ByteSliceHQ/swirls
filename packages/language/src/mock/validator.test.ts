@@ -85,7 +85,7 @@ mock review_ok {
   node: review_draft
   review: {
     auto: approve
-    formData: @json {
+    form_data: @json {
       { "approved": true }
     }
   }
@@ -93,7 +93,7 @@ mock review_ok {
 `)
 
     expect(
-      diags.some((d) => d.message.includes('review formData') && d.message.includes('notes')),
+      diags.some((d) => d.message.includes('review form_data') && d.message.includes('notes')),
     ).toBe(true)
   })
 
@@ -128,7 +128,7 @@ mock review_ok {
   node: review_draft
   review: {
     auto: approve
-    formData: @json {
+    form_data: @json {
       { "approved": true, "notes": "LGTM" }
     }
   }
@@ -188,7 +188,7 @@ mock alpha_review {
   node: review_draft
   review: {
     auto: approve
-    formData: @json { { "approved": true } }
+    form_data: @json { { "approved": true } }
   }
 }
 
@@ -197,7 +197,7 @@ mock beta_review {
   node: review_draft
   review: {
     auto: approve
-    formData: @json { { "approved": true, "score": 1 } }
+    form_data: @json { { "approved": true, "score": 1 } }
   }
 }
 `)
@@ -243,7 +243,7 @@ mock create_thing {
 mock review_approve {
   review: {
     auto: approve
-    formData: @json { { "approved": true } }
+    form_data: @json { { "approved": true } }
   }
 }
 `)
@@ -262,7 +262,7 @@ mock gate {
   node: review_draft
   review: {
     auto: approve
-    formData: @json {
+    form_data: @json {
       { "approved": true }
     }
   }
@@ -307,7 +307,7 @@ workflow other {
     const diags = validate(localParsed.ast, { workspace })
 
     expect(
-      diags.some((d) => d.message.includes('review formData') && d.message.includes('score')),
+      diags.some((d) => d.message.includes('review form_data') && d.message.includes('score')),
     ).toBe(true)
   })
 })

@@ -129,7 +129,7 @@ database crm {
     timeline: true
     unique one_job_per_ref {
       fields: [ref]
-      where: { status: { notIn: [lost] } }
+      where: { status: { not_in: [lost] } }
       message: "A job already has this reference."
     }
     immutable: [ref, clientId]

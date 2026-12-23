@@ -19,6 +19,7 @@ import {
   createConnection,
   type Diagnostic,
   DiagnosticSeverity,
+  DiagnosticTag,
   type InitializeParams,
   type InitializeResult,
   type Location,
@@ -565,6 +566,7 @@ async function getDiagnostics(uri: string, document: TextDocument): Promise<Diag
       message: d.message,
       range: toLspRange(d.range),
       severity: d.severity === 'warning' ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+      ...(d.deprecated ? { tags: [DiagnosticTag.Deprecated] } : {}),
     })
   }
 

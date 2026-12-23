@@ -52,7 +52,7 @@ workflow notify_pr {
         changed_files: pr.changed_files || 0
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -89,7 +89,7 @@ workflow notify_pr {
       const pr = context.nodes.root.output
       return "Write a 1-2 sentence summary of this pull request for a Slack notification.\n\nTitle: " + pr.title + "\nDescription: " + pr.body + "\nFiles changed: " + pr.changed_files + " (+" + pr.additions + " -" + pr.deletions + ")"
     }
-    maxTokens: 150
+    max_tokens: 150
   }
 
   node post_slack {

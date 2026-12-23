@@ -24,7 +24,7 @@ workflow process_contact {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["email"],
@@ -34,7 +34,7 @@ workflow process_contact {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["email"],

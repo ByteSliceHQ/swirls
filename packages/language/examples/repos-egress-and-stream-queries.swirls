@@ -16,14 +16,14 @@ disk notes {
 computer report_box {
   label: "Report box"
   software: { python3: "3.12.7" }
-  resources: { cpus: 1, memoryMiB: 1024 }
+  resources: { cpus: 1, memory_mib: 1024 }
   repos: [self]
 }
 
 /* A working copy of the cabin's website; what it changes becomes a change the owner ships. */
 computer site_desk {
   label: "Website desk"
-  resources: { cpus: 1, memoryMiB: 2048 }
+  resources: { cpus: 1, memory_mib: 2048 }
   repos: [
     { repo: "granby-site", access: change, title: "Seasonal rate update" },
     { repo: "booking-scripts", path: "tools/booking", ref: "main", depth: full }
@@ -61,7 +61,7 @@ workflow record_charge {
   root {
     type: code
     label: "Charge"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "properties": {

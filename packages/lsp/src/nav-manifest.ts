@@ -231,7 +231,7 @@ app crm {
   path: "apps/crm"
   framework: tanstack_start
   access: staff
-  privateDatabase: true
+  private_database: true
   databases: [bookings_db]
   workflows: [new_contact]
   agents: [spool_assistant]

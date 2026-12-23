@@ -174,7 +174,7 @@ describe('ai node root fields', () => {
     expect(
       diagnosticsFor(
         'text',
-        'provider: openrouter\n    temperature: 0.2\n    maxTokens: 100\n    options: {}',
+        'provider: openrouter\n    temperature: 0.2\n    max_tokens: 100\n    options: {}',
       ),
     ).toEqual([])
   })
@@ -183,7 +183,7 @@ describe('ai node root fields', () => {
     const diags = diagnosticsFor('text', 'voice: "af_heart"')
 
     expect(diags.map((d) => d.message)).toEqual([
-      'Unknown property "voice" for ai node. Root-level allowed: kind, provider, model, prompt, temperature, maxTokens, options',
+      'Unknown property "voice" for ai node. Root-level allowed: kind, provider, model, prompt, temperature, max_tokens, options',
     ])
   })
 })
@@ -211,7 +211,7 @@ describe('ai node options per kind', () => {
 
     expect(diagnosticsFor('video', 'options: { voice: "af_heart" }').map((d) => d.message)).toEqual(
       [
-        'Unknown option "voice" for ai kind "video". Kind-specific options: aspectRatio, audio, duration, resolution, seed, size',
+        'Unknown option "voice" for ai kind "video". Kind-specific options: aspect_ratio, audio, duration, resolution, seed, size',
       ],
     )
 
@@ -221,7 +221,7 @@ describe('ai node options per kind', () => {
 
     expect(diagnosticsFor('image', 'options: { voice: "af_heart" }').map((d) => d.message)).toEqual(
       [
-        'Unknown option "voice" for ai kind "image". Kind-specific options: aspectRatio, background, format, n, quality, resolution, seed, size',
+        'Unknown option "voice" for ai kind "image". Kind-specific options: aspect_ratio, background, format, n, quality, resolution, seed, size',
       ],
     )
   })

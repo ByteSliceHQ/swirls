@@ -6,7 +6,7 @@ workflow external_code_demo {
   root {
     type: code
     label: "Normalize email"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["email"],
@@ -16,7 +16,7 @@ workflow external_code_demo {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["email"],

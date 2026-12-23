@@ -27,7 +27,7 @@ workflow register_attendee {
     type: code
     label: "Extract registration"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

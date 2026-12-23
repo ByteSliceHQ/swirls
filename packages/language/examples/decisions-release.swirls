@@ -8,7 +8,7 @@ decision release_customer_decision {
   provider: typesafe
   model: "jev-1.13.0"
   secrets: release_customer
-  inputSchema: release_message
+  input_schema: release_message
   questions: {
     topic: { type: choice, instructions: "Choose a topic", criteria: { billing: "Invoices and payments", other: "Other" } },
     urgent: { type: noul, instructions: "Does this require immediate action?" },
@@ -48,7 +48,7 @@ decision release_managed_decision {
   provider: typesafe
   model: "jev-1.13.0"
   secrets: release_managed
-  inputSchema: release_message
+  input_schema: release_message
   questions: {
     topic: { type: choice, instructions: "Choose a topic", criteria: { billing: "Invoices and payments", other: "Other" } },
     urgent: { type: noul, instructions: "Does this require immediate action?" },

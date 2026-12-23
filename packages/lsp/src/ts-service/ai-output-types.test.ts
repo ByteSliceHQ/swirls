@@ -51,7 +51,7 @@ describe('aiOutputTypeString', () => {
     expect(aiOutputTypeString(aiNode('image'))).toBe(SWIRLS_FILE_HANDLE_TS)
 
     expect(
-      aiOutputTypeString(aiNode('image', 'prompt: "A cat."\n    options: { aspectRatio: "1:1" }')),
+      aiOutputTypeString(aiNode('image', 'prompt: "A cat."\n    options: { aspect_ratio: "1:1" }')),
     ).toBe(SWIRLS_FILE_HANDLE_TS)
 
     expect(aiOutputTypeString(aiNode('image', 'prompt: "A cat."\n    options: { n: 1 }'))).toBe(

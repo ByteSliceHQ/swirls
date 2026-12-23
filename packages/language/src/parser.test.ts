@@ -24,14 +24,14 @@ workflow child {
   label: "Child"
   root {
     type: code
-    inputSchema: @json { { "type": "object" } }
+    input_schema: @json { { "type": "object" } }
     code: @ts { return context.nodes.root.input }
   }
 }
 
 workflow parent {
   label: "Parent"
-  executionTokenTtl: "3h"
+  execution_token_ttl: "3h"
   concurrency: 16
   root {
     type: code
@@ -40,7 +40,7 @@ workflow parent {
   node explore {
     type: fanout
     items: @ts { return context.nodes.root.output.items }
-    maxItems: 20
+    max_items: 20
     concurrency: 8
     workflow: child
   }
@@ -411,9 +411,9 @@ workflow g {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "x": { "type": "string" } } }
-    }    outputSchema: @json {
+    }    output_schema: @json {
       { "type": "object", "properties": { "x": { "type": "string" } } }
     }    code: @ts {
       return context.nodes.root.input
@@ -480,7 +480,7 @@ workflow g {
     }  }
   node bad {
     type: code
-    inputSchema: @json {
+    input_schema: @json {
       {}
     }    code: @ts {
       return {}
@@ -491,7 +491,7 @@ workflow g {
 
       const { errors } = parse(source)
       expect(errors.length).toBeGreaterThan(0)
-      expect(errors.some((e) => e.message.includes('inputSchema'))).toBe(true)
+      expect(errors.some((e) => e.message.includes('input_schema'))).toBe(true)
     })
 
     test('node with outputSchema reports parse error', () => {
@@ -505,7 +505,7 @@ workflow g {
     }  }
   node bad {
     type: code
-    outputSchema: @json {
+    output_schema: @json {
       {}
     }    code: @ts {
       return {}
@@ -518,7 +518,7 @@ workflow g {
       expect(errors.length).toBeGreaterThan(0)
 
       expect(
-        errors.some((e) => e.message.includes('schema') && e.message.includes('outputSchema')),
+        errors.some((e) => e.message.includes('schema') && e.message.includes('output_schema')),
       ).toBe(true)
     })
   })
@@ -619,7 +619,7 @@ workflow g {
     secrets: {
       svc: [MY_KEY, OPENROUTER_API_KEY]
     }
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": {} }
     }
     url: "https://example.com"
@@ -947,8 +947,8 @@ workflow g {
   root {
     type: code
     label: "R"
-    inputSchema: contact_payload
-    outputSchema: contact_payload
+    input_schema: contact_payload
+    output_schema: contact_payload
     code: @ts { return {} }
   }
   node n {
@@ -1030,8 +1030,8 @@ workflow g {
     review: {
       enabled: true
       content: @sql { SELECT body FROM drafts }
-      approvedOutput: @ts { return { ok: true } }
-      rejectedOutput: @ts { return { ok: false } }
+      approved_output: @ts { return { ok: true } }
+      rejected_output: @ts { return { ok: false } }
     }
   }
   flow {

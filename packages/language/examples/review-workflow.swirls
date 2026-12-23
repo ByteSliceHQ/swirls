@@ -27,8 +27,8 @@ workflow content_pipeline {
   root {
     type: code
     label: "Entry"
-    inputSchema: content_piece
-    outputSchema: content_piece
+    input_schema: content_piece
+    output_schema: content_piece
     code: @ts {
       const { title, body } = context.nodes.root.input
       return { title: title?.trim() ?? "", body: body?.trim() ?? "" }

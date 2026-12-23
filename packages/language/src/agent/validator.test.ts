@@ -58,7 +58,7 @@ workflow worker {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "x": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -93,7 +93,7 @@ agent a {
   wallet: {
     budget: 10
     cadence: daily
-    maxPerCall: 20
+    max_per_call: 20
   }
 }
 `
@@ -103,7 +103,7 @@ agent a {
 
     expect(
       errors.some((e) =>
-        e.message.includes('maxPerCall must be less than or equal to wallet.budget'),
+        e.message.includes('max_per_call must be less than or equal to wallet.budget'),
       ),
     ).toBe(true)
   })
@@ -118,7 +118,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object" }
     }
     code: @ts { return {} }
@@ -154,7 +154,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": {} }
     }
     code: @ts { return {} }
@@ -190,10 +190,10 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "company_name": { "type": "string" } } }
     }
-    outputSchema: @json {
+    output_schema: @json {
       { "type": "object", "properties": { "result": { "type": "string" } } }
     }
     code: @ts { return { result: "" } }
@@ -236,7 +236,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: empty_input
+    input_schema: empty_input
     code: @ts { return {} }
   }
 }
@@ -275,7 +275,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "company_name": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -317,7 +317,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "company_name": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -359,7 +359,7 @@ workflow read_aloud {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "text": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -402,7 +402,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "company_name": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -444,7 +444,7 @@ workflow company_info {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       { "type": "object", "properties": { "company_name": { "type": "string" } } }
     }
     code: @ts { return {} }
@@ -703,20 +703,20 @@ ${body}
 `)
 
     return validateAgentBlocks(ast).filter(
-      (e) => e.message.includes('maxTokens') || e.message.includes('temperature'),
+      (e) => e.message.includes('max_tokens') || e.message.includes('temperature'),
     )
   }
 
   test('accepts a maxTokens of one and above', () => {
-    expect(samplingErrors('  maxTokens: 1')).toEqual([])
-    expect(samplingErrors('  maxTokens: 4096')).toEqual([])
+    expect(samplingErrors('  max_tokens: 1')).toEqual([])
+    expect(samplingErrors('  max_tokens: 4096')).toEqual([])
   })
 
   test('rejects a maxTokens below one', () => {
     for (const value of ['0', '-1']) {
       expect(
-        samplingErrors(`  maxTokens: ${value}`).some((e) =>
-          e.message.includes('maxTokens must be a whole number of 1 or more'),
+        samplingErrors(`  max_tokens: ${value}`).some((e) =>
+          e.message.includes('max_tokens must be a whole number of 1 or more'),
         ),
       ).toBe(true)
     }
@@ -724,8 +724,8 @@ ${body}
 
   test('rejects a fractional maxTokens', () => {
     expect(
-      samplingErrors('  maxTokens: 100.5').some((e) =>
-        e.message.includes('maxTokens must be a whole number of 1 or more'),
+      samplingErrors('  max_tokens: 100.5').some((e) =>
+        e.message.includes('max_tokens must be a whole number of 1 or more'),
       ),
     ).toBe(true)
   })
@@ -738,11 +738,11 @@ agent support {
   provider: openrouter
   model: "anthropic/claude-sonnet-5"
   secrets: s
-  maxTokens: 0
+  max_tokens: 0
 }
 `)
 
-    const error = validateAgentBlocks(ast).find((e) => e.message.includes('maxTokens'))
+    const error = validateAgentBlocks(ast).find((e) => e.message.includes('max_tokens'))
     expect(error?.range.start.line).toBe(8)
   })
 
@@ -920,7 +920,7 @@ agent worker {
     sandbox: { }
   }
   profile other {
-    sandbox: { memoryMiB: 256 }
+    sandbox: { memory_mib: 256 }
   }
 }
 `
@@ -937,7 +937,7 @@ agent worker {
     ])
 
     expect(found[2]?.message).toBe(
-      'Agent "worker" profile "other": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move memoryMiB to resources: { memoryMiB: 256 }.',
+      'Agent "worker" profile "other": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move memory_mib to resources: { memory_mib: 256 }.',
     )
 
     expect(validate(ast).some((diagnostic) => diagnostic.message.includes('disks'))).toBe(false)
@@ -1002,10 +1002,10 @@ agent worker {
   model: "gpt-4o-mini"
   secrets: s
   disks: [ kb ]
-  sandbox: { cpus: 1, memoryMiB: 512 }
+  sandbox: { cpus: 1, memory_mib: 512 }
   profile oncall {
     description: "On call"
-    sandbox: { autoStopMinutes: 5 }
+    sandbox: { auto_stop_minutes: 5 }
   }
 }
 workflow g {
@@ -1021,11 +1021,11 @@ workflow g {
     expect(found.map((diagnostic) => [diagnostic.severity, diagnostic.message])).toEqual([
       [
         'error',
-        'Agent "worker": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move cpus and memoryMiB to resources: { cpus: 1, memoryMiB: 512 }.',
+        'Agent "worker": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, move cpus and memory_mib to resources: { cpus: 1, memory_mib: 512 }.',
       ],
       [
         'error',
-        'Agent "worker" profile "oncall": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, autoStopMinutes becomes idle: "5m".',
+        'Agent "worker" profile "oncall": sandbox: is no longer accepted. Declare a computer block and set computer: on the agent instead. On the computer, auto_stop_minutes becomes idle: "5m".',
       ],
     ])
   })

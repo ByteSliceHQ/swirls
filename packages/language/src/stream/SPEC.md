@@ -141,7 +141,7 @@ These keys MUST NOT appear on a **`type: stream`** node; if present, a conformin
 - **`querySql`**
 - **`query`**
 
-Any other key not listed in §4.1 (and not `failurePolicy`) MUST be reported as unknown. `groupBy` is reported with the right spelling, `group_by`.
+Any other key not listed in §4.1 (and not `failure_policy`) MUST be reported as unknown. `groupBy` is reported with the right spelling, `group_by`.
 
 ### 4.4. `StreamFilter` (normative)
 

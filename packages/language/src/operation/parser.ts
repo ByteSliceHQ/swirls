@@ -4,6 +4,7 @@
  */
 
 import type { JsonBlockInfo, JsonSchemaLiteral, SourceRange } from '../ast'
+import { fieldNameInSource } from '../field-names'
 import type { Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import {
@@ -63,7 +64,7 @@ function parseJsonSchema(
   const tok = d.peek()
 
   if (!isSchemaBlockToken(tok)) {
-    d.error(`Operation "${key}" must be an @json { } or @shape { } block`, tok)
+    d.error(`Operation "${fieldNameInSource(key)}" must be an @json { } or @shape { } block`, tok)
     d.parseValue()
     return {}
   }
@@ -77,9 +78,9 @@ function parseJsonSchema(
       return { schema: result.schema, block: result.block }
     }
 
-    d.error(`Operation "${key}" must be a JSON object`, tok)
+    d.error(`Operation "${fieldNameInSource(key)}" must be a JSON object`, tok)
   } catch (error) {
-    d.error(schemaBlockErrorMessage(tok, `operation "${key}"`, error), tok)
+    d.error(schemaBlockErrorMessage(tok, `operation "${fieldNameInSource(key)}"`, error), tok)
     return { block: schemaBlockInfoFromToken(tok) }
   }
 
@@ -190,7 +191,7 @@ export function parseOperationBlock(
         valueTok?.kind !== 'keyword' &&
         valueTok?.kind !== 'string'
       ) {
-        d.error(`Operation "${key}" must be a name`, valueTok)
+        d.error(`Operation "${fieldNameInSource(key)}" must be a name`, valueTok)
         d.parseValue()
         continue
       }

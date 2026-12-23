@@ -34,7 +34,7 @@ workflow process_data {
     type: code
     label: "Extract data"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

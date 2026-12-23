@@ -31,7 +31,7 @@ workflow search_web {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["topic"],
@@ -41,7 +41,7 @@ workflow search_web {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["topic"],

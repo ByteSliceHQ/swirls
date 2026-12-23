@@ -32,7 +32,7 @@ workflow parallel_web_research {
   root {
     type: code
     label: "Entry"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["topic", "extractUrl"],
@@ -43,7 +43,7 @@ workflow parallel_web_research {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["topic", "extractUrl"],
@@ -69,7 +69,7 @@ workflow parallel_web_research {
     objective: @ts {
       return context.nodes.root.output.topic
     }
-    searchQueries: @ts {
+    search_queries: @ts {
       return ["Founding year UN", "Year of founding United Nations"]
     }
     mode: fast

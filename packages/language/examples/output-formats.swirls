@@ -42,7 +42,7 @@ workflow output_formats_demo {
   root {
     type: code
     label: "Accept topic"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["topic"],
@@ -51,7 +51,7 @@ workflow output_formats_demo {
         }
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["topic", "slug"],

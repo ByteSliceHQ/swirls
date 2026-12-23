@@ -17,7 +17,7 @@ workflow scan_competitors {
     code: @ts {
       return { scanned_at: new Date().toISOString() }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -31,7 +31,7 @@ workflow scan_competitors {
     type: scrape
     label: "Scrape competitor homepage"
     url: @ts { return "https://stripe.com" }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 
@@ -39,7 +39,7 @@ workflow scan_competitors {
     type: scrape
     label: "Scrape competitor changelog"
     url: @ts { return "https://stripe.com/blog" }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 

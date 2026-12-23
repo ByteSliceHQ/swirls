@@ -32,8 +32,8 @@ workflow helper_graph {
   root {
     type: code
     label: "Double"
-    inputSchema: subgraph_numeric_value
-    outputSchema: subgraph_numeric_value
+    input_schema: subgraph_numeric_value
+    output_schema: subgraph_numeric_value
     code: @ts {
       const v = context.nodes.root.input.value
       return { value: v * 2 }
@@ -49,8 +49,8 @@ workflow main_graph {
   root {
     type: code
     label: "Entry"
-    inputSchema: subgraph_numeric_value
-    outputSchema: subgraph_numeric_value
+    input_schema: subgraph_numeric_value
+    output_schema: subgraph_numeric_value
     code: @ts {
       return { value: context.nodes.root.input.value }
     }

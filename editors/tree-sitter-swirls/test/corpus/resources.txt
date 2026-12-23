@@ -185,7 +185,7 @@ computer pr_bot {
   label: "PR bot"
   software: { gh: "2.63.2", "claude-code": "1.0.0" }
   disks: [kb]
-  resources: { cpus: 2, memoryMiB: 1024 }
+  resources: { cpus: 2, memory_mib: 1024 }
 }
 
 --------------------------------------------------------------------------------

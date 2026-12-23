@@ -19,7 +19,7 @@ agent slack_orchestrator {
   secrets: orchestrator_svc
   provider: openrouter
   model: "google/gemini-3.1-flash-lite"
-  maxSteps: 16
+  max_steps: 16
   team: [ poem_writer, text_transformer ]
   disks: [ project_disk ]
   system: @ts {

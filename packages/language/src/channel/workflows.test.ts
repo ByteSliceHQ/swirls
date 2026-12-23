@@ -9,7 +9,7 @@ const workflow = `workflow quote {
   description: "Create a customer quote"
   root {
     type: code
-    inputSchema: @json { { "type": "object", "properties": {} } }
+    input_schema: @json { { "type": "object", "properties": {} } }
     code: @ts { return {} }
   }
 }`
@@ -57,7 +57,7 @@ describe('MCP workflow DSL', () => {
     const messages = validateChannelBlocks(result.ast).map((error) => error.message)
     expect(messages.some((message) => message.includes('requires a description'))).toBe(true)
 
-    expect(messages.some((message) => message.includes('requires an object inputSchema'))).toBe(
+    expect(messages.some((message) => message.includes('requires an object input_schema'))).toBe(
       true,
     )
   })

@@ -65,7 +65,7 @@ workflow score_leads {
       ORDER BY created_at DESC
       LIMIT 20
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "array",
         "items": {

@@ -58,6 +58,7 @@ import type {
 import { isReviewCodeField } from './ast'
 import type { ChannelDecl } from './channel/ast'
 import type { ConditionDecl, ConditionScalarDecl } from './condition/ast'
+import { toSnakeCaseFields } from './field-names'
 import type { MockDecl } from './mock/ast'
 import type { OperationDecl } from './operation/ast'
 import type {
@@ -480,7 +481,7 @@ function serializeApp(a: AppDecl): string {
   }
 
   if (a.privateDatabase != null) {
-    lines.push(`  privateDatabase: ${a.privateDatabase}`)
+    lines.push(`  private_database: ${a.privateDatabase}`)
   }
 
   if (a.databases != null) {
@@ -526,7 +527,7 @@ function serializeApp(a: AppDecl): string {
   }
 
   if (a.healthPath != null) {
-    lines.push(`  healthPath: ${escapeString(a.healthPath)}`)
+    lines.push(`  health_path: ${escapeString(a.healthPath)}`)
   }
 
   if (a.crons != null) {
@@ -1118,28 +1119,28 @@ function serializeRoot(n: NodeDecl): string {
   }
 
   if (n.inputSchemaRef != null && n.inputSchemaRef !== '') {
-    lines.push(`    inputSchema: ${n.inputSchemaRef}`)
+    lines.push(`    input_schema: ${n.inputSchemaRef}`)
   } else if (n.inputSchema != null) {
     if (n.inputSchemaBlock != null) {
       lines.push(
-        `    inputSchema: ${fenced(n.inputSchemaBlock.lang ?? 'json', n.inputSchemaBlock.code, '    ')}`,
+        `    input_schema: ${fenced(n.inputSchemaBlock.lang ?? 'json', n.inputSchemaBlock.code, '    ')}`,
       )
     } else {
-      lines.push(`    inputSchema: ${serializeObjectLiteral(n.inputSchema, '    ')}`)
+      lines.push(`    input_schema: ${serializeObjectLiteral(n.inputSchema, '    ')}`)
     }
   }
 
   if (n.outputArtifactSchemaType != null && n.outputArtifactSchemaType !== '') {
-    lines.push(`    outputSchema: artifact(${escapeString(n.outputArtifactSchemaType)})`)
+    lines.push(`    output_schema: artifact(${escapeString(n.outputArtifactSchemaType)})`)
   } else if (n.outputSchemaRef != null && n.outputSchemaRef !== '') {
-    lines.push(`    outputSchema: ${n.outputSchemaRef}`)
+    lines.push(`    output_schema: ${n.outputSchemaRef}`)
   } else if (n.outputSchema != null) {
     if (n.outputSchemaBlock != null) {
       lines.push(
-        `    outputSchema: ${fenced(n.outputSchemaBlock.lang ?? 'json', n.outputSchemaBlock.code, '    ')}`,
+        `    output_schema: ${fenced(n.outputSchemaBlock.lang ?? 'json', n.outputSchemaBlock.code, '    ')}`,
       )
     } else {
-      lines.push(`    outputSchema: ${serializeObjectLiteral(n.outputSchema, '    ')}`)
+      lines.push(`    output_schema: ${serializeObjectLiteral(n.outputSchema, '    ')}`)
     }
   }
 
@@ -1370,11 +1371,13 @@ function serializeCondition(c: ConditionDecl): string {
       value = `{ ${t.operator}: null }`
     }
 
-    return `${serializeName(f.field)}: ${value}`
+    // Bare, a column of this name would be the operator.
+    const field = f.field === 'any_of' ? escapeString(f.field) : serializeName(f.field)
+    return `${field}: ${value}`
   })
 
   if (c.anyOf !== undefined) {
-    parts.push(`anyOf: [${c.anyOf.map(serializeCondition).join(', ')}]`)
+    parts.push(`any_of: [${c.anyOf.map(serializeCondition).join(', ')}]`)
   }
 
   return parts.length > 0 ? `{ ${parts.join(', ')} }` : '{}'
@@ -1511,7 +1514,7 @@ function serializeWallet(w: AgentWalletDecl, indent: string): string {
   }
 
   if (w.maxPerCall != null) {
-    inner.push(`maxPerCall: ${w.maxPerCall}`)
+    inner.push(`max_per_call: ${w.maxPerCall}`)
   }
 
   return `${indent}wallet: { ${inner.join(', ')} }`
@@ -1558,23 +1561,23 @@ function serializeSandbox(s: AgentSandboxDecl, indent: string): string {
   }
 
   if (s.memoryMiB != null) {
-    inner.push(`memoryMiB: ${s.memoryMiB}`)
+    inner.push(`memory_mib: ${s.memoryMiB}`)
   }
 
   if (s.diskGiB != null) {
-    inner.push(`diskGiB: ${s.diskGiB}`)
+    inner.push(`disk_gib: ${s.diskGiB}`)
   }
 
   if (s.autoStopMinutes != null) {
-    inner.push(`autoStopMinutes: ${s.autoStopMinutes}`)
+    inner.push(`auto_stop_minutes: ${s.autoStopMinutes}`)
   }
 
   if (s.autoArchiveMinutes != null) {
-    inner.push(`autoArchiveMinutes: ${s.autoArchiveMinutes}`)
+    inner.push(`auto_archive_minutes: ${s.autoArchiveMinutes}`)
   }
 
   if (s.autoDeleteMinutes != null) {
-    inner.push(`autoDeleteMinutes: ${s.autoDeleteMinutes}`)
+    inner.push(`auto_delete_minutes: ${s.autoDeleteMinutes}`)
   }
 
   if (s.ephemeral != null) {
@@ -1656,11 +1659,11 @@ function serializeAgent(a: AgentDecl): string {
   }
 
   if (a.maxTokens != null) {
-    lines.push(`  maxTokens: ${a.maxTokens}`)
+    lines.push(`  max_tokens: ${a.maxTokens}`)
   }
 
   if (a.maxSteps != null) {
-    lines.push(`  maxSteps: ${a.maxSteps}`)
+    lines.push(`  max_steps: ${a.maxSteps}`)
   }
 
   const agentTools = serializeIdentifierList(a.tools)
@@ -1858,11 +1861,11 @@ function serializeComputer(computer: ComputerDecl): string {
     }
 
     if (computer.resources.memoryMiB != null) {
-      inner.push(`memoryMiB: ${computer.resources.memoryMiB}`)
+      inner.push(`memory_mib: ${computer.resources.memoryMiB}`)
     }
 
     if (computer.resources.diskGiB != null) {
-      inner.push(`diskGiB: ${computer.resources.diskGiB}`)
+      inner.push(`disk_gib: ${computer.resources.diskGiB}`)
     }
 
     if (inner.length > 0) {
@@ -1911,7 +1914,7 @@ function serializeOperation(operation: OperationDecl): string {
   }
 
   if (operation.runAs) {
-    lines.push(`  runAs: ${operation.runAs}`)
+    lines.push(`  run_as: ${operation.runAs}`)
   }
 
   if (operation.timeout != null) {
@@ -2011,7 +2014,7 @@ function serializeWorkflow(w: WorkflowDecl): string {
   }
 
   if (w.executionTokenTtl != null) {
-    lines.push(`  executionTokenTtl: ${escapeString(w.executionTokenTtl)}`)
+    lines.push(`  execution_token_ttl: ${escapeString(w.executionTokenTtl)}`)
   }
 
   if (w.achieves != null) {
@@ -2361,7 +2364,7 @@ function serializeMock(m: MockDecl): string {
     lines.push(`    auto: ${m.review.auto}`)
 
     if (m.review.formData) {
-      lines.push(`    formData: ${fenced('json', m.review.formData.code, '    ')}`)
+      lines.push(`    form_data: ${fenced('json', m.review.formData.code, '    ')}`)
     }
 
     lines.push('  }')
@@ -2429,7 +2432,7 @@ function serializeAssertion(a: ExpectAssertion, indent: string): string[] {
     case 'called':
       return [`${indent}called: [${a.names.join(', ')}]`]
     case 'notCalled':
-      return [`${indent}notCalled: [${a.names.join(', ')}]`]
+      return [`${indent}not_called: [${a.names.join(', ')}]`]
     case 'order':
       return [`${indent}order: [${a.names.join(', ')}]`]
     case 'path':
@@ -2480,7 +2483,7 @@ function serializeJudge(judge: JudgeDecl, indent: string): string {
   }
 
   if (judge.minScore != null) {
-    parts.push(`minScore: ${judge.minScore}`)
+    parts.push(`min_score: ${judge.minScore}`)
   }
 
   if (judge.severity) {
@@ -2783,7 +2786,7 @@ function serializeGoal(g: GoalDecl): string {
       }
 
       if (inv.onViolation) {
-        lines.push(`      onViolation: ${inv.onViolation}`)
+        lines.push(`      on_violation: ${inv.onViolation}`)
       }
 
       const checkText = serializeTsConfigValue(inv.check, '      ')
@@ -3032,5 +3035,6 @@ export function serialize(ast: SwirlsFile): string {
     )
   }
 
-  return parts.join('\n').replaceAll(VERBATIM, '')
+  // Node config and nested objects are written from the AST, by their AST names.
+  return toSnakeCaseFields(parts.join('\n').replaceAll(VERBATIM, ''))
 }

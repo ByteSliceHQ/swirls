@@ -259,7 +259,7 @@ describe('getCompletions', () => {
     const items = getCompletions(doc, { line: 3, character: 4 })
     const labels = items.map((item) => item.label)
     expect(labels).toContain('items')
-    expect(labels).toContain('maxItems')
+    expect(labels).toContain('max_items')
     expect(labels).toContain('concurrency')
     expect(labels).toContain('subgraph')
     expect(labels).toContain('workflow')

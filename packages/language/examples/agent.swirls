@@ -1,7 +1,7 @@
 // Example: webhook → `agent` node with graph-backed tools and role-specific tool sets.
 //
 // Requires OPENROUTER_API_KEY (see `secrets` → `svc` mapping). Tools are trivial code graphs
-// with graph `description` + root JSON `inputSchema`, as required for LLM tools.
+// with graph `description` + root JSON `input_schema`, as required for LLM tools.
 
 secret svc {
   label: "Vendor keys"
@@ -13,7 +13,7 @@ agent concierge {
   secrets: svc
   provider: openrouter
   model: "openai/gpt-4o-mini"
-  maxSteps: 8
+  max_steps: 8
   system: @ts {
     return "You help format user requests. Prefer tools over guessing.";
   }
@@ -36,7 +36,7 @@ workflow tool_fetch_stub {
   root {
     type: code
     label: "Fetch stub"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["url"],
@@ -46,7 +46,7 @@ workflow tool_fetch_stub {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["body"],
@@ -71,7 +71,7 @@ workflow tool_transform_stub {
   root {
     type: code
     label: "Transform stub"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["text"],
@@ -81,7 +81,7 @@ workflow tool_transform_stub {
         "additionalProperties": false
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["text"],
@@ -133,7 +133,7 @@ workflow demo_agent_open {
     type: agent
     label: "Orchestrator"
     agent: concierge
-    inputSchema: inbound_url
+    input_schema: inbound_url
     prompt: @ts {
       const i = context.nodes.root.input
       const url = typeof i.url === "string" && i.url.trim() !== "" ? i.url : "https://example.com"
@@ -154,7 +154,7 @@ workflow demo_agent_analyst_role {
     label: "Analyst orchestrator"
     agent: concierge
     profile: analyst
-    inputSchema: inbound_url
+    input_schema: inbound_url
     prompt: @ts {
       const hint = context.nodes.root.input.hint ?? ""
       return (

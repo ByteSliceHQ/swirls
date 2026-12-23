@@ -26,7 +26,7 @@ workflow enrich_companies {
     type: code
     label: "Start"
     code: @ts { return { batchSize: 25 } }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": { "batchSize": { "type": "number" } }
@@ -65,13 +65,13 @@ workflow enrich_companies {
         }
       }).filter(c => c.record_id && c.name && !c.description)
     }
-    maxItems: 25
+    max_items: 25
 
     subgraph {
       root {
         type: code
         label: "Company"
-        inputSchema: @json {
+        input_schema: @json {
           {
             "type": "object",
             "properties": {
@@ -82,7 +82,7 @@ workflow enrich_companies {
           }
         }
         code: @ts { return context.iteration.item }
-        outputSchema: @json {
+        output_schema: @json {
           {
             "type": "object",
             "properties": {

@@ -15,7 +15,7 @@ agent swirls_engineer {
   secrets: openrouter
   provider: openrouter
   model: "google/gemini-2.5-pro"
-  maxSteps: 8
+  max_steps: 8
   skills: [swirls_lang]
   system: @ts {
     return [

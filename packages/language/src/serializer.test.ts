@@ -239,7 +239,7 @@ describe('serialize', () => {
     const first = parse(`
 workflow concurrent {
   label: "Concurrent"
-  executionTokenTtl: "150m"
+  execution_token_ttl: "150m"
   concurrency: 12
   root {
     type: code
@@ -249,7 +249,7 @@ workflow concurrent {
 
     expect(first.errors).toEqual([])
     const output = serialize(first.ast)
-    expect(output).toContain('executionTokenTtl: "150m"')
+    expect(output).toContain('execution_token_ttl: "150m"')
     expect(output).toContain('concurrency: 12')
     const second = parse(output)
     expect(second.errors).toEqual([])
@@ -608,7 +608,7 @@ Line two\` }
         'content: @sql { SELECT body FROM drafts WHERE id = {{context.nodes.root.output.id}} }',
       )
 
-      expect(out).toContain('approvedOutput: @ts { return { ok: true } }')
+      expect(out).toContain('approved_output: @ts { return { ok: true } }')
     })
 
     test('keeps a literal a quoted string, even one of several lines', () => {
@@ -618,7 +618,7 @@ Line two\` }
       // Before kinds were recorded, a literal holding a newline came back as @ts.
       expect(out).toContain('description: "Looks like code:\\nreturn 1"')
       expect(out).toContain('title: "Plain"')
-      expect(out).toContain('rejectedOutput: "return { ok: false }"')
+      expect(out).toContain('rejected_output: "return { ok: false }"')
     })
 
     test('parse -> serialize -> parse keeps every review value and kind', () => {

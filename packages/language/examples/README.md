@@ -48,13 +48,13 @@
 
 | File | What it shows |
 |------|----------------|
-| **loop-batch-pipeline.swirls** | `map` with inline multi-node `subgraph`, `merge`, then `while` with `condition` / `update` / `maxIterations`, `context.iteration`. |
+| **loop-batch-pipeline.swirls** | `map` with inline multi-node `subgraph`, `merge`, then `while` with `condition` / `update` / `max_iterations`, `context.iteration`. |
 
 ## Reviews
 
 | File | What it shows |
 |------|----------------|
-| **review-workflow.swirls** | Review `schema`, `context.reviews`, inline object-literal `inputSchema` / `outputSchema`. |
+| **review-workflow.swirls** | Review `schema`, `context.reviews`, inline object-literal `input_schema` / `output_schema`. |
 | **content_review.swirls** | AI screen, review with **`actions:`**, switch routing on `context.reviews.*.decision`, Resend branches. |
 | **review-previews.swirls** | What a reviewer is shown: review `content: @ts { }` returning Markdown, a `mixed` envelope (image + video + HTML + a stored file), and an `email` envelope; a review on an `email` node with no `content`; an upstream node with `format: markdown`; a code node returning a `swirls.blob`. |
 
@@ -74,6 +74,6 @@
 | **disk.swirls** | Top-level `disk { id, region, secrets: }`, `type: disk` with `disk:` + `command:` (Swirls Cloud: Archil `disk.exec`). |
 | **vendor-keys.swirls** | Shared `PARALLEL_API_KEY`, `FIRECRAWL_API_KEY`, `RESEND_API_KEY` declarations for integration examples (one block name per key, project-wide). |
 | **parallel-web-research.swirls** | `parallel` `operation: search` and `extract`. |
-| **parallel-findall.swirls** | `operation: findall`, polling fields, `matchConditions`. |
+| **parallel-findall.swirls** | `operation: findall`, polling fields, `match_conditions`. |
 
 `search-telem.swirls` demonstrates optional Telem web discovery with its own secret block; set `telem_research::TELEM_API_KEY` in project secrets.

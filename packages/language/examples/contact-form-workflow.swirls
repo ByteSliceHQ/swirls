@@ -38,8 +38,8 @@ workflow process_form {
   root {
     type: code
     label: "Entry"
-    inputSchema: contact_message
-    outputSchema: contact_message
+    input_schema: contact_message
+    output_schema: contact_message
     code: @ts {
       const { name, email, message } = context.nodes.root.input
 

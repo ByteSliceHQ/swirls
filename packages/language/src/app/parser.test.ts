@@ -116,7 +116,7 @@ app support_center {
       right: [widget.user_menu]
     }
     rightbar {
-      defaultState: "collapsed"
+      default_state: "collapsed"
       resizable: true
     }
   }
@@ -1145,7 +1145,7 @@ app crm {
   path: "apps/crm"
   framework: tanstack_start
   access: staff
-  privateDatabase: true
+  private_database: true
   databases: [bookings_db]
   workflows: [new_contact, enrich_contact]
   agents: [spool_assistant]
@@ -1154,7 +1154,7 @@ app crm {
   disks: [attachments]
   secrets: [vendor_keys.RESEND_API_KEY]
   migrate: "bun run db:migrate"
-  healthPath: "/healthz"
+  health_path: "/healthz"
   crons: [
     { path: "/api/cron/sequences", schedule: "*/5 * * * *" },
     { path: "/api/cron/mail-sync", schedule: "*/15 * * * *" }
@@ -1326,7 +1326,7 @@ app bad {
   path: "../outside"
   framework: nextjs
   access: everyone
-  healthPath: "healthz"
+  health_path: "healthz"
   crons: [
     { path: "no-slash", schedule: "" }
   ]
@@ -1348,7 +1348,7 @@ app mixed {
     expect(msgs.some((m) => m.includes('relative path'))).toBe(true)
     expect(msgs.some((m) => m.includes('framework "nextjs" is not supported'))).toBe(true)
     expect(msgs.some((m) => m.includes('access "everyone" is not supported'))).toBe(true)
-    expect(msgs.some((m) => m.includes('healthPath "healthz" must start with "/"'))).toBe(true)
+    expect(msgs.some((m) => m.includes('health_path "healthz" must start with "/"'))).toBe(true)
     expect(msgs.some((m) => m.includes('cron path "no-slash" must start with "/"'))).toBe(true)
     expect(msgs.some((m) => m.includes('requires a non-empty "schedule"'))).toBe(true)
     expect(msgs.some((m) => m.includes('cannot mix v2 web app fields'))).toBe(true)
@@ -1359,7 +1359,7 @@ app mixed {
 app crm {
   label: "Sales CRM"
   path: "apps/crm"
-  privateDatabase: true
+  private_database: true
 }
 
 workflow sync {
@@ -1375,7 +1375,7 @@ workflow sync {
 
     expect(local.errors).toEqual([])
     const localMsgs = validate(local.ast).map((d) => d.message)
-    expect(localMsgs.some((m) => m.includes('app "crm"\'s privateDatabase'))).toBe(true)
+    expect(localMsgs.some((m) => m.includes('app "crm"\'s private_database'))).toBe(true)
     expect(localMsgs.some((m) => m.includes('apps.crm.url'))).toBe(true)
 
     const crossFile = parse(`
@@ -1440,6 +1440,6 @@ workflow sync {
     }
 
     const crossMsgs = validate(crossFile.ast, { workspace }).map((d) => d.message)
-    expect(crossMsgs.some((m) => m.includes('app "crm"\'s privateDatabase'))).toBe(true)
+    expect(crossMsgs.some((m) => m.includes('app "crm"\'s private_database'))).toBe(true)
   })
 })

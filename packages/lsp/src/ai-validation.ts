@@ -10,7 +10,12 @@ import {
   aiNodeConfigSchema,
   aiVideoOptionsSchema,
 } from '@swirls/definition/schemas'
-import type { ConfigValue, NodeDecl, SourceRange } from '@swirls/language'
+import {
+  type ConfigValue,
+  fieldNameInSource,
+  type NodeDecl,
+  type SourceRange,
+} from '@swirls/language'
 
 interface AiValidationDiagnostic {
   message: string
@@ -93,7 +98,7 @@ export function getAiNodeOptionsDiagnostics(nodes: NodeDecl[]): AiValidationDiag
 
         if (range) {
           out.push({
-            message: `Unknown property "${key}" for ai node. Root-level allowed: ${ROOT_KEYS.join(', ')}`,
+            message: `Unknown property "${fieldNameInSource(key)}" for ai node. Root-level allowed: ${ROOT_KEYS.map(fieldNameInSource).join(', ')}`,
             range,
             severity: 'error',
           })
@@ -115,11 +120,11 @@ export function getAiNodeOptionsDiagnostics(nodes: NodeDecl[]): AiValidationDiag
       for (const key of Object.keys(options)) {
         if (!allowedOptions.has(key)) {
           const cv = options[key]
-          const allowed = [...allowedOptions].sort()
+          const allowed = [...allowedOptions].map(fieldNameInSource).sort()
           const allowedStr = allowed.length > 0 ? allowed.join(', ') : 'none (omit options)'
 
           out.push({
-            message: `Unknown option "${key}" for ai kind "${kind}". Kind-specific options: ${allowedStr}`,
+            message: `Unknown option "${fieldNameInSource(key)}" for ai kind "${kind}". Kind-specific options: ${allowedStr}`,
             range: cv.range,
             severity: 'error',
           })

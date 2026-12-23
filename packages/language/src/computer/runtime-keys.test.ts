@@ -366,7 +366,7 @@ describe('computer runtime keys round-trip through the serializer', () => {
     const source = `
 computer site_desk {
   label: "Website desk"
-  resources: { cpus: 1, memoryMiB: 2048 }
+  resources: { cpus: 1, memory_mib: 2048 }
   repos: [
     self,
     { repo: "granby-site", path: "site", ref: "main", access: change, title: "Seasonal rate update", depth: full, submodules: true, lfs: true },

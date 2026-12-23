@@ -4,7 +4,7 @@ workflow triage_lead {
   root {
     type: code
     label: "Lead"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["database", "model", "id", "op"],
@@ -57,7 +57,7 @@ workflow request_review {
   root {
     type: code
     label: "Closed job"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["id"],

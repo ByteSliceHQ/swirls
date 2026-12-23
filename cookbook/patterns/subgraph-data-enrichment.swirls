@@ -24,7 +24,7 @@ workflow enrich_company {
     type: code
     label: "Receive company"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
@@ -39,7 +39,7 @@ workflow enrich_company {
     type: scrape
     label: "Scrape company site"
     url: @ts { return "https://" + context.nodes.root.output.domain }
-    onlyMainContent: true
+    only_main_content: true
     formats: ["markdown"]
   }
 
@@ -79,7 +79,7 @@ workflow process_company {
     type: code
     label: "Extract input"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

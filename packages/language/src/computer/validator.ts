@@ -188,7 +188,7 @@ function validateResources(computer: ComputerDecl): Diagnostic[] {
   if (resources.memoryMiB !== undefined && resources.memoryMiB < 128) {
     out.push(
       diag(
-        `${label}: resources.memoryMiB must be at least 128`,
+        `${label}: resources.memory_mib must be at least 128`,
         resources.memoryMiBRange ?? resources.range,
       ),
     )
@@ -197,7 +197,7 @@ function validateResources(computer: ComputerDecl): Diagnostic[] {
   if (resources.diskGiB !== undefined && resources.diskGiB < 1) {
     out.push(
       diag(
-        `${label}: resources.diskGiB must be at least 1`,
+        `${label}: resources.disk_gib must be at least 1`,
         resources.diskGiBRange ?? resources.range,
       ),
     )
@@ -295,7 +295,7 @@ function validateHarness(
   if (resources.memoryMiB !== undefined && resources.memoryMiB < HARNESS_MIN_MEMORY_MIB) {
     out.push(
       diag(
-        `${label} runs the ${harness.provider} harness with resources.memoryMiB: ${resources.memoryMiB}; coding harnesses need at least ${HARNESS_MIN_MEMORY_MIB} MiB`,
+        `${label} runs the ${harness.provider} harness with resources.memory_mib: ${resources.memoryMiB}; coding harnesses need at least ${HARNESS_MIN_MEMORY_MIB} MiB`,
         resources.memoryMiBRange ?? resources.range,
         'warning',
       ),
@@ -482,7 +482,7 @@ export function validateShellNodes(
     ) {
       out.push(
         diag(
-          `Shell node "timeoutSeconds" must be a whole number of seconds from 1 to ${SHELL_NODE_TIMEOUT_SECONDS_MAX}`,
+          `Shell node "timeout_seconds" must be a whole number of seconds from 1 to ${SHELL_NODE_TIMEOUT_SECONDS_MAX}`,
           timeoutCv.range ?? node.range,
         ),
       )

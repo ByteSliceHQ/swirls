@@ -34,7 +34,7 @@ workflow fetch_repo_stats {
     code: @ts {
       return { repo: "owner/repo" }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {

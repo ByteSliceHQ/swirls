@@ -43,6 +43,7 @@ import {
 import { validateDecisions } from './decision'
 import { validateDiskBlocks, validateDiskNodes } from './disk/validator'
 import { DURATION_SYNTAX_HINT, parseDurationSeconds } from './duration'
+import { fieldNameInSource } from './field-names'
 import {
   resolvedOutputSchemaLiteralForNode,
   schemaCompatibleWithOutputFormat,
@@ -387,7 +388,7 @@ function loopRootMustHaveInputSchema(bodyNodes: NodeDecl[], range: SourceRange):
 
   if (!hasLiteral && !hasRef) {
     return [
-      diag('map/fanout/while subgraph root must declare inputSchema for typed iteration', range),
+      diag('map/fanout/while subgraph root must declare input_schema for typed iteration', range),
     ]
   }
 
@@ -615,7 +616,7 @@ function validateMapWhileNode(
     const maxCv = node.configFields.maxItems
 
     if (!maxCv || maxCv.kind !== 'number' || typeof maxCv.value !== 'number' || maxCv.value < 1) {
-      out.push(diag('map node requires maxItems as a positive number', maxCv?.range ?? node.range))
+      out.push(diag('map node requires max_items as a positive number', maxCv?.range ?? node.range))
     }
 
     const conc = node.configFields.concurrency
@@ -641,7 +642,7 @@ function validateMapWhileNode(
       !Number.isInteger(maxCv.value)
     ) {
       out.push(
-        diag('fanout node requires maxItems as a positive integer', maxCv?.range ?? node.range),
+        diag('fanout node requires max_items as a positive integer', maxCv?.range ?? node.range),
       )
     }
 
@@ -675,7 +676,10 @@ function validateMapWhileNode(
       !Number.isInteger(maxIt.value)
     ) {
       out.push(
-        diag('while node requires maxIterations as a positive integer', maxIt?.range ?? node.range),
+        diag(
+          'while node requires max_iterations as a positive integer',
+          maxIt?.range ?? node.range,
+        ),
       )
     }
   }
@@ -706,6 +710,15 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
   const workspace = options?.workspace
   const host = options?.host
+
+  for (const { name, replacement, range } of ast.deprecatedFields ?? []) {
+    out.push({
+      message: `"${name}" is deprecated; write "${replacement}". Fields are written in snake_case.`,
+      range,
+      severity: 'warning',
+      deprecated: true,
+    })
+  }
 
   out.push(...validateCaptureLocations(ast))
 
@@ -1075,9 +1088,11 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
       const seconds = parseDurationSeconds(workflow.executionTokenTtl)
 
       if (seconds === null) {
-        out.push(diag(`Workflow executionTokenTtl must be ${DURATION_SYNTAX_HINT}`, workflow.range))
+        out.push(
+          diag(`Workflow execution_token_ttl must be ${DURATION_SYNTAX_HINT}`, workflow.range),
+        )
       } else if (seconds < 5 * 60 || seconds > 24 * 60 * 60) {
-        out.push(diag('Workflow executionTokenTtl must be between 5m and 24h', workflow.range))
+        out.push(diag('Workflow execution_token_ttl must be between 5m and 24h', workflow.range))
       }
     }
 
@@ -1201,7 +1216,9 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
               : field in node.configFields
 
           if (!has) {
-            out.push(diag(`Node type "${node.type}" requires "${field}"`, node.range))
+            out.push(
+              diag(`Node type "${node.type}" requires "${fieldNameInSource(field)}"`, node.range),
+            )
           }
         }
       }
@@ -1316,7 +1333,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         }
 
         if (opVal === 'search' && !('searchQueries' in node.configFields)) {
-          out.push(diag('Parallel search requires "searchQueries"', node.range))
+          out.push(diag('Parallel search requires "search_queries"', node.range))
         }
 
         if (opVal === 'extract' && !('urls' in node.configFields)) {
@@ -1325,7 +1342,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
         if (opVal === 'findall') {
           if (!('entityType' in node.configFields)) {
-            out.push(diag('Parallel findall requires "entityType"', node.range))
+            out.push(diag('Parallel findall requires "entity_type"', node.range))
           }
 
           if (!('generator' in node.configFields)) {
@@ -1333,11 +1350,11 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           }
 
           if (!('matchConditions' in node.configFields)) {
-            out.push(diag('Parallel findall requires "matchConditions"', node.range))
+            out.push(diag('Parallel findall requires "match_conditions"', node.range))
           }
 
           if (!('matchLimit' in node.configFields)) {
-            out.push(diag('Parallel findall requires "matchLimit"', node.range))
+            out.push(diag('Parallel findall requires "match_limit"', node.range))
           }
         }
       }
@@ -1365,7 +1382,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             if (cv) {
               out.push(
                 diag(
-                  `Search "${field}" is not supported by Telem yet; use provider: firecrawl`,
+                  `Search "${fieldNameInSource(field)}" is not supported by Telem yet; use provider: firecrawl`,
                   cv.range ?? node.range,
                 ),
               )
@@ -1401,7 +1418,13 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           }
 
           if (cv.kind !== 'array') {
-            out.push(diag(`Search "${field}" must be an array of strings`, cv.range ?? node.range))
+            out.push(
+              diag(
+                `Search "${fieldNameInSource(field)}" must be an array of strings`,
+                cv.range ?? node.range,
+              ),
+            )
+
             return
           }
 
@@ -1409,7 +1432,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             if (item.kind !== 'string') {
               out.push(
                 diag(
-                  `Search "${field}" entries must be strings`,
+                  `Search "${fieldNameInSource(field)}" entries must be strings`,
                   item.range ?? cv.range ?? node.range,
                 ),
               )
@@ -1439,7 +1462,13 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           }
 
           if (cv.kind !== 'array') {
-            out.push(diag(`Search "${field}" must be an array of strings`, cv.range ?? node.range))
+            out.push(
+              diag(
+                `Search "${fieldNameInSource(field)}" must be an array of strings`,
+                cv.range ?? node.range,
+              ),
+            )
+
             continue
           }
 
@@ -1447,7 +1476,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
             if (item.kind !== 'string') {
               out.push(
                 diag(
-                  `Search "${field}" entries must be strings`,
+                  `Search "${fieldNameInSource(field)}" entries must be strings`,
                   item.range ?? cv.range ?? node.range,
                 ),
               )
@@ -1580,7 +1609,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
           if (!parsedOv.success) {
             out.push(
               diag(
-                `Invalid artifact onViolation "${ovCv.value}". Must be one of: ${artifactOnViolationSchema.options.join(', ')}`,
+                `Invalid artifact on_violation "${ovCv.value}". Must be one of: ${artifactOnViolationSchema.options.join(', ')}`,
                 ovCv.range ?? node.range,
               ),
             )
@@ -1599,7 +1628,8 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
 
         if (!result.success) {
           for (const issue of result.error.issues) {
-            const path = issue.path.filter(Boolean).join('.')
+            const [field = '', ...rest] = issue.path.filter(Boolean).map(String)
+            const path = [fieldNameInSource(field), ...rest].join('.')
 
             const msg = path ? `review: ${path} — ${issue.message}` : `review: ${issue.message}`
 
@@ -1610,7 +1640,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         if (rawRc.approvedOutput !== undefined) {
           out.push(
             diag(
-              'review: "approvedOutput" is deprecated; prefer a dedicated `type: artifact` node with downstream steps',
+              'review: "approved_output" is deprecated; prefer a dedicated `type: artifact` node with downstream steps',
               node.range,
               'warning',
             ),
@@ -1620,7 +1650,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         if (rawRc.rejectedOutput !== undefined) {
           out.push(
             diag(
-              'review: "rejectedOutput" is deprecated; prefer `onReject: "output"` with a downstream `switch` node',
+              'review: "rejected_output" is deprecated; prefer `on_reject: "output"` with a downstream `switch` node',
               node.range,
               'warning',
             ),

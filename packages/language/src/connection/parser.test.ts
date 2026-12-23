@@ -423,12 +423,12 @@ workflow w {
     type: map
     label: "fan"
     items: @ts { return [] }
-    maxItems: 10
+    max_items: 10
     subgraph {
       root {
         type: http
         label: "post"
-        inputSchema: item_shape
+        input_schema: item_shape
         url: "https://example.com"
         connection: missing_conn
       }
@@ -460,12 +460,12 @@ workflow w {
     type: map
     label: "fan"
     items: @ts { return [] }
-    maxItems: 10
+    max_items: 10
     subgraph {
       root {
         type: http
         label: "post"
-        inputSchema: item_shape
+        input_schema: item_shape
         url: "https://example.com"
         connection: slack_sales
       }

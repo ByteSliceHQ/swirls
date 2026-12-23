@@ -74,7 +74,7 @@ workflow process_lead {
   root {
     type: code
     label: "Normalize"
-    inputSchema: @json {
+    input_schema: @json {
       {
         "type": "object",
         "required": ["name", "email", "message"],
@@ -85,7 +85,7 @@ workflow process_lead {
         }
       }
     }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "required": ["name", "email", "message"],

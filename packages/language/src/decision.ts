@@ -1,6 +1,7 @@
 import { type DecisionDefinition, decisionDefinitionSchema } from '@swirls/definition/decision'
 
 import type { ConfigValue, Diagnostic, SourceRange, SwirlsFile } from './ast'
+import { fieldNameInSource } from './field-names'
 import type { ResourceParserDelegate } from './parser-delegate'
 import { resolveNamedSchemasFromDecls } from './schema/named-schema-resolve'
 import {
@@ -111,7 +112,7 @@ export function parseDecisionBlock(
     }
 
     if (Object.hasOwn(fields, key)) {
-      d.error(`Duplicate decision property "${key}"`, token)
+      d.error(`Duplicate decision property "${token.sourceValue ?? key}"`, token)
     }
 
     fieldRanges[key] = d.peek()?.range ?? token.range
@@ -128,7 +129,10 @@ export function parseDecisionBlock(
         try {
           fields[key] = parseSchemaBlockToken(value).schema
         } catch (error) {
-          d.error(schemaBlockErrorMessage(value, `decision ${key}`, error), value)
+          d.error(
+            schemaBlockErrorMessage(value, `decision ${fieldNameInSource(key)}`, error),
+            value,
+          )
         }
       } else if (key === 'questions' && value.fencedLang === 'json') {
         try {
@@ -137,7 +141,7 @@ export function parseDecisionBlock(
           d.error(`Invalid JSON in decision ${key}`, value)
         }
       } else {
-        d.error(`Decision ${key} must be literal`, value)
+        d.error(`Decision ${fieldNameInSource(key)} must be literal`, value)
       }
     } else {
       fields[key] = parseLiteral(d)
@@ -227,8 +231,10 @@ export function validateDecisions(
 
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
+        const [field = '', ...rest] = issue.path.map(String)
+
         add(
-          `Decision ${d.name}.${issue.path.join('.')}: ${issue.message}`,
+          `Decision ${d.name}.${[fieldNameInSource(field), ...rest].join('.')}: ${issue.message}`,
           d.fieldRanges[String(issue.path[0])] ?? d.range,
         )
       }
@@ -301,7 +307,10 @@ export function validateDecisions(
 
       for (const key of Object.keys(node.configFields)) {
         if (!['decision', 'state', 'model', 'failurePolicy'].includes(key)) {
-          add(`Decision node does not accept "${key}"`, node.configFields[key]!.range)
+          add(
+            `Decision node does not accept "${fieldNameInSource(key)}"`,
+            node.configFields[key]!.range,
+          )
         }
       }
 

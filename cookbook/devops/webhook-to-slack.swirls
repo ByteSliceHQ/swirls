@@ -27,7 +27,7 @@ workflow forward_to_slack {
     type: code
     label: "Parse event"
     code: @ts { return context.nodes.root.input }
-    outputSchema: @json {
+    output_schema: @json {
       {
         "type": "object",
         "properties": {
