@@ -1373,6 +1373,7 @@ export function buildDefinitionPayloadWithSites(
         path: a.path ?? '.',
         framework: a.framework ?? 'tanstack_start',
         access: a.access ?? 'public',
+        ...(a.identity !== undefined ? { identity: a.identity } : {}),
         privateDatabase: a.privateDatabase ?? false,
         ...(a.databases !== undefined ? { databases: a.databases } : {}),
         ...(a.workflows !== undefined ? { workflows: a.workflows } : {}),

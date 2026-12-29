@@ -906,6 +906,11 @@ export const deploymentDefinitionAppSchema = z.object({
   framework: appFrameworkSchema.optional(),
   /** Access model (`'public' | 'staff' | 'custom'`, defaults to `'public'`). */
   access: appAccessSchema.optional(),
+  /**
+   * The identity provider that signs in this app's customers, by the name it was
+   * registered under. Only an `access: 'custom'` app has one.
+   */
+  identity: z.string().min(1).optional(),
   /** Provision an app-private managed Postgres DB unreachable by workflow `database` nodes. */
   privateDatabase: z.boolean().optional(),
   /** Shared `.swirls` `database` block names bound to this app. */
@@ -1817,6 +1822,7 @@ export {
   type SwarmTriggerAction,
 } from './swarm'
 export {
+  DATA_CONDITION_CLAIM,
   DATA_CONDITION_MAX_TESTS,
   DATA_CONDITION_ME,
   DATA_CONDITION_OPERATORS,

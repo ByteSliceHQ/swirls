@@ -1205,6 +1205,65 @@ app crm {
     expect(serializedTwice).toBe(serializedOnce)
   })
 
+  test('a custom app names the identity provider that signs in its customers', () => {
+    const { ast, errors } = parse(`
+app portal {
+  label: "Client portal"
+  path: "apps/portal"
+  access: custom
+  identity: clients
+}
+`)
+
+    expect(errors).toEqual([])
+    expect(validate(ast).filter((d) => d.severity !== 'warning')).toEqual([])
+    expect(ast.apps[0]!.identity).toBe('clients')
+
+    const reparsed = parse(serialize(ast))
+    expect(reparsed.errors).toEqual([])
+    expect(reparsed.ast.apps[0]!.identity).toBe('clients')
+  })
+
+  test.each(['access: staff', 'access: public', ''])(
+    'refuses identity on an app that has no customers to sign in (%s)',
+    (access) => {
+      const { ast, errors } = parse(`
+app portal {
+  path: "apps/portal"
+  ${access}
+  identity: clients
+}
+`)
+
+      expect(errors).toEqual([])
+
+      expect(
+        validate(ast)
+          .filter((d) => d.severity === 'error')
+          .map((d) => d.message),
+      ).toEqual([
+        'App "portal" names an identity provider for its customers, which only an access: custom app has',
+      ])
+    },
+  )
+
+  test('refuses an identity that is not a name', () => {
+    const { ast } = parse(`
+app portal {
+  path: "apps/portal"
+  access: custom
+  identity: "https://clerk.example.com"
+}
+`)
+
+    const messages = validate(ast)
+      .filter((d) => d.severity === 'error')
+      .map((d) => d.message)
+
+    expect(messages).toHaveLength(1)
+    expect(messages[0]).toStartWith('App "portal" identity: ')
+  })
+
   test('allows minimal zero-touch external app without label or pages', () => {
     const { ast, errors } = parse(`
 app acme_web {

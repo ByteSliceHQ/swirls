@@ -285,6 +285,9 @@ export interface AppDecl {
   /** Access model (`'public' | 'staff' | 'custom'`, defaults to `'public'`). */
   access?: string
   accessRange?: SourceRange
+  /** The identity provider that signs in the customers of an `access: custom` app, by name. */
+  identity?: string
+  identityRange?: SourceRange
   /** App-private managed Postgres DB unreachable by workflow `database` nodes. */
   privateDatabase?: boolean
   privateDatabaseRange?: SourceRange
@@ -342,6 +345,7 @@ export function hasAppWebFields(app: AppDecl): boolean {
     app.path !== undefined ||
     app.framework !== undefined ||
     app.access !== undefined ||
+    app.identity !== undefined ||
     app.privateDatabase !== undefined ||
     app.databases !== undefined ||
     app.workflows !== undefined ||

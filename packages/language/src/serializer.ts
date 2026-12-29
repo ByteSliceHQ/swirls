@@ -59,6 +59,7 @@ import { isReviewCodeField } from './ast'
 import type { ChannelDecl } from './channel/ast'
 import type { ConditionDecl, ConditionScalarDecl } from './condition/ast'
 import { toSnakeCaseFields } from './field-names'
+import { AT_ME, claimNameOf, isClaimName } from './lexer'
 import type { MockDecl } from './mock/ast'
 import type { OperationDecl } from './operation/ast'
 import type {
@@ -478,6 +479,10 @@ function serializeApp(a: AppDecl): string {
   if (a.access != null) {
     const acc = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(a.access) ? a.access : escapeString(a.access)
     lines.push(`  access: ${acc}`)
+  }
+
+  if (a.identity != null) {
+    lines.push(`  identity: ${serializeName(a.identity)}`)
   }
 
   if (a.privateDatabase != null) {
@@ -1345,8 +1350,8 @@ function serializeConditionScalar(v: ConditionScalarDecl): string {
   }
 
   if (typeof v.value === 'string') {
-    if (v.value === '@me') {
-      return '@me'
+    if (v.value === AT_ME || isClaimName(claimNameOf(v.value) ?? '')) {
+      return v.value
     }
 
     return v.bare && BARE_WORD.test(v.value) ? v.value : escapeString(v.value)

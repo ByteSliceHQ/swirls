@@ -1523,6 +1523,7 @@ const APP_BLOCK_PROPERTIES: CompletionItem[] = [
   ['path', 'Relative path of the app inside the repository'],
   ['framework', 'Web framework, e.g. tanstack_start'],
   ['access', 'public | staff | custom'],
+  ['identity', 'Identity provider that signs in the customers of a custom app, by name'],
   ['private_database', 'Provision a database only this app reaches'],
   ['databases', 'Database blocks [ a, b ] the app binds'],
   ['workflows', 'Workflows [ a, b ] the app may run'],

@@ -554,6 +554,20 @@
         "actions": ["slack_post_message", "create_invoice", "get_invoice"],
         "queries": ["open_jobs", "client_jobs"],
         "pages": []
+      },
+      {
+        "id": "id-26",
+        "name": "portal",
+        "label": "Client portal",
+        "description": "A client's jobs",
+        "kind": "web",
+        "path": "apps/portal",
+        "framework": "tanstack_start",
+        "access": "custom",
+        "identity": "clients",
+        "privateDatabase": false,
+        "databases": ["crm"],
+        "pages": []
       }
     ],
     "roles": [
@@ -574,11 +588,36 @@
         "description": "Look only",
         "match": [],
         "assigned": true
+      },
+      {
+        "name": "client",
+        "description": "A client, in the portal",
+        "match": [
+          {
+            "claim": "org_role",
+            "op": "eq",
+            "values": ["org:member"]
+          }
+        ]
       }
     ],
     "policies": [
       {
         "grants": [
+          {
+            "effect": "allow",
+            "role": "client",
+            "database": "crm",
+            "read": ["Client", "Job"],
+            "where": {
+              "Client": {
+                "id": "@claim.org_id"
+              },
+              "Job": {
+                "clientId": "@claim.org_id"
+              }
+            }
+          },
           {
             "effect": "allow",
             "role": "designer",
@@ -666,5 +705,5 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "bb8c8c2e4302e19cb9ad36ce59896b738f57f137e21f142f138b1620b80327e2"
+  "definitionFingerprint": "33580111a026c088a021d55292675da27783328e5476887e0ef6c546dd7f1fd4"
 }

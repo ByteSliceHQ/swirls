@@ -56,6 +56,7 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'repoRange' ||
         key === 'frameworkRange' ||
         key === 'accessRange' ||
+        key === 'identityRange' ||
         key === 'privateDatabaseRange' ||
         key === 'databasesRanges' ||
         key === 'workflowsRanges' ||

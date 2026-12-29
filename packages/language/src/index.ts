@@ -217,7 +217,16 @@ export {
   mergeActionDecls,
   mergeConnectionDecls,
 } from './integration/node-config'
-export { AT_ME, type FencedBlockLang, Lexer, type Token, type TokenKind, tokenize } from './lexer'
+export {
+  AT_CLAIM,
+  AT_ME,
+  claimNameOf,
+  type FencedBlockLang,
+  Lexer,
+  type Token,
+  type TokenKind,
+  tokenize,
+} from './lexer'
 export { isInteractiveMcpAuth, isStaticMcpAuth } from './mcp/ast'
 export { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
 export type { MockAiConfig, MockDecl, MockMode, MockReviewConfig } from './mock/ast'

@@ -273,6 +273,30 @@ export function validateAppBlocks(
     return options?.workspace?.secrets.get(blockName)?.vars
   }
 
+  function validateIdentity(app: AppDecl): void {
+    if (app.identity === undefined) {
+      return
+    }
+
+    const at = app.identityRange ?? app.range
+    const name = resourceNameSchema.safeParse(app.identity)
+
+    if (!name.success) {
+      out.push(
+        diag(`App "${app.name}" identity: ${name.error.issues[0]?.message ?? 'Invalid name'}`, at),
+      )
+    }
+
+    if (app.access !== 'custom') {
+      out.push(
+        diag(
+          `App "${app.name}" names an identity provider for its customers, which only an access: custom app has`,
+          at,
+        ),
+      )
+    }
+  }
+
   function validateV2BindingList(
     app: AppDecl,
     kind: string,
@@ -466,6 +490,7 @@ export function validateAppBlocks(
         )
       }
 
+      validateIdentity(app)
       validateV2BindingList(app, 'database', app.databases, app.databasesRanges, databaseNames)
       validateV2BindingList(app, 'workflow', app.workflows, app.workflowsRanges, workflowNames)
       validateV2BindingList(app, 'agent', app.agents, app.agentsRanges, agentNames)

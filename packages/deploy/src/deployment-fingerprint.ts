@@ -312,6 +312,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       ...(a.path !== undefined ? { path: a.path } : {}),
       ...(a.framework !== undefined ? { framework: a.framework } : {}),
       ...(a.access !== undefined ? { access: a.access } : {}),
+      ...(a.identity !== undefined ? { identity: a.identity } : {}),
       ...(a.privateDatabase !== undefined ? { privateDatabase: a.privateDatabase } : {}),
       ...(a.databases !== undefined ? { databases: [...a.databases].sort() } : {}),
       ...(a.workflows !== undefined ? { workflows: [...a.workflows].sort() } : {}),
