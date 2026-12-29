@@ -376,6 +376,7 @@ function emptySwirlsFile(): SwirlsFile {
     decisions: [],
     mcp: [],
     networks: [],
+    identities: [],
     channels: [],
     queries: [],
     connections: [],
@@ -503,6 +504,7 @@ export function mergeMounts(
       take('agent', ast.agent, merged.agent)
       take('mcp', ast.mcp, merged.mcp)
       take('network', ast.networks, merged.networks)
+      take('identity', ast.identities, merged.identities)
       take('channel', ast.channels, merged.channels)
       take('query', ast.queries, merged.queries)
       take('connection', ast.connections, merged.connections)
@@ -1641,6 +1643,14 @@ export function buildDefinitionPayloadWithSites(
     ...(m.networkRef !== undefined ? { networkRef: m.networkRef } : {}),
   }))
 
+  const identityBlocks = (stripped.identities ?? []).map((identity) => ({
+    id: blockId('identity', merged.identities, identity.name),
+    name: identity.name,
+    label: identity.label,
+    description: identity.description,
+    claims: identity.claims.map((claim) => claim.name),
+  }))
+
   const networkBlocks = (stripped.networks ?? []).map((network) => ({
     id: blockId('network', merged.networks, network.name),
     name: network.name,
@@ -1761,6 +1771,7 @@ export function buildDefinitionPayloadWithSites(
     connectionBlocks,
     mcpBlocks,
     networkBlocks,
+    ...(identityBlocks.length > 0 ? { identityBlocks } : {}),
     connectorBlocks,
     actionBlocks,
     streams,

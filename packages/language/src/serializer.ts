@@ -33,6 +33,7 @@ import type {
   GoalDecl,
   McpDecl,
   MigrationDecl,
+  IdentityDecl,
   NetworkDecl,
   NodeDecl,
   PolicyDecl,
@@ -862,6 +863,22 @@ function serializeMcp(m: McpDecl): string {
   }
 
   return `mcp ${m.name} {\n${lines.join('\n')}\n}\n`
+}
+
+function serializeIdentity(i: IdentityDecl): string {
+  const lines: string[] = []
+
+  if (i.label != null) {
+    lines.push(`  label: ${escapeString(i.label)}`)
+  }
+
+  if (i.description != null) {
+    lines.push(`  description: ${escapeString(i.description)}`)
+  }
+
+  lines.push(`  claims: [${i.claims.map(({ name }) => serializeName(name)).join(', ')}]`)
+
+  return `identity ${i.name} {\n${lines.join('\n')}\n}\n`
 }
 
 function serializeNetwork(n: NetworkDecl): string {
@@ -2970,6 +2987,10 @@ export function serialize(ast: SwirlsFile): string {
 
   for (const m of ast.mcp ?? []) {
     parts.push(withDoc(m, serializeMcp(m)))
+  }
+
+  for (const identity of ast.identities ?? []) {
+    parts.push(withDoc(identity, serializeIdentity(identity)))
   }
 
   for (const network of ast.networks ?? []) {

@@ -50,6 +50,7 @@ import {
 } from './format-output-compat'
 import { validateGoalBlocks } from './goal/validator'
 import type { LanguageHost } from './host'
+import { validateIdentityBlocks } from './identity/validator'
 import { validateIntegrationNodes } from './integration/validator'
 import { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
 import { validateMockBlocks } from './mock/validator'
@@ -1005,6 +1006,7 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
   out.push(...validateAppBlocks(ast, { workspace, host }))
 
   out.push(...validateNetworkBlocks(ast, { workspace }))
+  out.push(...validateIdentityBlocks(ast, { workspace }))
 
   const mockSchemaLiterals = new Map<string, JsonSchemaLiteral>(workspace?.schemaLiterals ?? [])
 

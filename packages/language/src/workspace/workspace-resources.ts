@@ -13,6 +13,7 @@ import type { DatabaseDecl } from '../database/ast'
 import type { DecisionDecl } from '../decision'
 import type { DiskDecl } from '../disk/ast'
 import type { GoalDecl } from '../goal/ast'
+import type { IdentityDecl } from '../identity/ast'
 import type { McpDecl } from '../mcp/ast'
 import type { OperationDecl } from '../operation/ast'
 import { type ParseResult, parse as parseSource } from '../parser'
@@ -76,6 +77,8 @@ export type WorkspaceResourceIndex = {
   mcp: ResourceDeclMap
   /** Top-level `network` block declaration sites. */
   networks?: ResourceDeclMap
+  /** Top-level `identity` block declaration sites. */
+  identities?: ResourceDeclMap
   /** Top-level `channel` block declaration sites. */
   channels: ResourceDeclMap
   /** Top-level `query` block declaration sites. */
@@ -106,6 +109,8 @@ export type WorkspaceResourceIndex = {
   databaseBlocks: Map<string, DatabaseDecl>
   /** Disk block bodies for cross-file node validation. */
   diskBlocks: Map<string, DiskDecl>
+  /** Identity block bodies: what an app may name, and the claims a grant may test. */
+  identityBlocks?: Map<string, IdentityDecl>
   /** Computer block bodies for cross-file `shell` validation. */
   computerBlocks: Map<string, ComputerDecl>
   /** Stream block bodies, for stream triggers that would feed themselves. */
@@ -202,6 +207,8 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     decisionBlocks: new Map(),
     mcp: emptyDeclMap(),
     networks: emptyDeclMap(),
+    identities: emptyDeclMap(),
+    identityBlocks: new Map(),
     channels: emptyDeclMap(),
     queries: emptyDeclMap(),
     connector: emptyDeclMap(),
@@ -292,6 +299,7 @@ const RESOURCE_MAP_KINDS: Array<{
     | 'decisions'
     | 'mcp'
     | 'networks'
+    | 'identities'
     | 'channels'
     | 'queries'
     | 'connector'
@@ -323,6 +331,7 @@ const RESOURCE_MAP_KINDS: Array<{
   { key: 'decisions', label: 'decision' },
   { key: 'mcp', label: 'mcp' },
   { key: 'networks', label: 'network' },
+  { key: 'identities', label: 'identity' },
   { key: 'channels', label: 'channel' },
   { key: 'queries', label: 'query' },
   { key: 'connector', label: 'connector' },
@@ -495,6 +504,11 @@ export function buildWorkspaceResourceIndex(args: {
       if (idx.networks) {
         pushSite(idx.networks, network.name, siteFromRange(relativePath, network.range))
       }
+    }
+
+    for (const identity of ast.identities ?? []) {
+      pushSite(idx.identities!, identity.name, siteFromRange(relativePath, identity.range))
+      idx.identityBlocks!.set(identity.name, identity)
     }
 
     for (const ch of ast.channels ?? []) {

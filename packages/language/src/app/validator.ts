@@ -231,6 +231,11 @@ export function validateAppBlocks(
     options?.workspace?.agent,
   )
 
+  const identityNames = nameLookup(
+    new Set((ast.identities ?? []).map((identity) => identity.name)),
+    options?.workspace?.identities,
+  )
+
   const databaseNames = nameLookup(
     new Set((ast.databases ?? []).map((d) => d.name)),
     options?.workspace?.databases,
@@ -279,18 +284,15 @@ export function validateAppBlocks(
     }
 
     const at = app.identityRange ?? app.range
-    const name = resourceNameSchema.safeParse(app.identity)
 
-    if (!name.success) {
-      out.push(
-        diag(`App "${app.name}" identity: ${name.error.issues[0]?.message ?? 'Invalid name'}`, at),
-      )
+    if (!identityNames.has(app.identity)) {
+      out.push(diag(`App "${app.name}" references undefined identity "${app.identity}"`, at))
     }
 
     if (app.access !== 'custom') {
       out.push(
         diag(
-          `App "${app.name}" names an identity provider for its customers, which only an access: custom app has`,
+          `App "${app.name}" names an identity for its customers, which only an access: custom app has`,
           at,
         ),
       )

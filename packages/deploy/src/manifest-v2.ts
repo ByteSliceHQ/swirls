@@ -128,6 +128,7 @@ const ENTRIES = [
   ['decision', 'decisionBlocks', 'decisions'],
   ['mcp', 'mcpBlocks', 'mcp'],
   ['network', 'networkBlocks', 'networks'],
+  ['identity', 'identityBlocks', 'identities'],
   ['channel', 'channelBlocks', 'channels'],
   ['connection', 'connectionBlocks', 'connections'],
   ['connector', 'connectorBlocks', 'connector'],

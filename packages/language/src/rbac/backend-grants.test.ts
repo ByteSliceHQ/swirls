@@ -281,6 +281,7 @@ policy {
 
 describe('claims of the customer asking', () => {
   const grant = (where: string) => `
+identity crew { claims: [org_id, "app:crew-id"] }
 policy {
   allow designer -> database crm {
     read: [Client, Job]
@@ -308,6 +309,12 @@ policy {
     ])
   })
 
+  test('a claim is one some identity lists', () => {
+    expect(check(grant('Job: { designerId: @claim.org_idd }'))).toEqual([
+      'Grant where Job: no identity lists claim "org_idd" (they list org_id, app:crew-id)',
+    ])
+  })
+
   test('a claim is compared with text only', () => {
     const { ast } = parse(`
 database ledger {
@@ -318,6 +325,7 @@ database ledger {
     }
   }
 }
+identity clients { claims: [org_role, limit] }
 role client { match { org_role: "org:member" } }
 policy { allow client -> database ledger { read: * where Entry: { total: @claim.limit } } }
 `)

@@ -45,6 +45,7 @@ export const deploymentSourceResourceKindSchema = z.enum([
   'decision',
   'mcp',
   'network',
+  'identity',
   'channel',
   'connection',
   'connector',

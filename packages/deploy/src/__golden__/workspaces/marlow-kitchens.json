@@ -406,10 +406,18 @@
     ],
     "mcpBlocks": [],
     "networkBlocks": [],
+    "identityBlocks": [
+      {
+        "id": "id-21",
+        "name": "clients",
+        "label": "Client sign-in",
+        "claims": ["org_id", "org_role"]
+      }
+    ],
     "connectorBlocks": [],
     "actionBlocks": [
       {
-        "id": "id-21",
+        "id": "id-22",
         "name": "slack_post_message",
         "label": "Post a Slack message",
         "provider": "slack",
@@ -441,7 +449,7 @@
         }
       },
       {
-        "id": "id-22",
+        "id": "id-23",
         "name": "create_invoice",
         "label": "Create an invoice",
         "provider": "ledgerline",
@@ -481,7 +489,7 @@
         }
       },
       {
-        "id": "id-23",
+        "id": "id-24",
         "name": "get_invoice",
         "label": "Read an invoice",
         "provider": "ledgerline",
@@ -515,7 +523,7 @@
     ],
     "streams": [
       {
-        "id": "id-24",
+        "id": "id-25",
         "name": "review_requests",
         "label": "Review requests",
         "workflowName": "request_review",
@@ -539,7 +547,7 @@
     "views": [],
     "apps": [
       {
-        "id": "id-25",
+        "id": "id-26",
         "name": "command",
         "label": "Marlow Command",
         "description": "Leads, jobs, reviews and money in one place",
@@ -556,7 +564,7 @@
         "pages": []
       },
       {
-        "id": "id-26",
+        "id": "id-27",
         "name": "portal",
         "label": "Client portal",
         "description": "A client's jobs",
@@ -705,5 +713,5 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "33580111a026c088a021d55292675da27783328e5476887e0ef6c546dd7f1fd4"
+  "definitionFingerprint": "4f8333a9a6c86019f38584005a48b68c233a36950d7e2e26384247097386af18"
 }

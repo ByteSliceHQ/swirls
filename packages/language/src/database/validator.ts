@@ -283,6 +283,7 @@ function validateModelSettings(
           schema,
           label: `Unique rule "${rule.name}" where`,
           allowMe: false,
+          claims: new Set(),
         }),
       )
     }
@@ -307,6 +308,7 @@ function validateModelSettings(
           schema,
           label: `Model ${settings.model} lock when`,
           allowMe: false,
+          claims: new Set(),
         }),
       )
     }

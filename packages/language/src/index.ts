@@ -102,6 +102,8 @@ export type {
   McpAuthMode,
   McpDecl,
   MigrationDecl,
+  IdentityClaimDecl,
+  IdentityDecl,
   NetworkDatabaseExposureDecl,
   NetworkDecl,
   NetworkExposeDecl,
@@ -231,6 +233,7 @@ export { isInteractiveMcpAuth, isStaticMcpAuth } from './mcp/ast'
 export { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
 export type { MockAiConfig, MockDecl, MockMode, MockReviewConfig } from './mock/ast'
 export { validateMockBlocks } from './mock/validator'
+export { validateIdentityBlocks } from './identity/validator'
 export { validateNetworkBlocks } from './network/validator'
 export { type ParseError, type ParseResult, parse } from './parser'
 export type {

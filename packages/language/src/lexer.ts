@@ -59,6 +59,7 @@ const KEYWORDS = new Set([
   'decision',
   'mcp',
   'network',
+  'identity',
   'channel',
   'query',
   'connection',

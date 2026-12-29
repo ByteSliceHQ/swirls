@@ -20,6 +20,8 @@ export interface ConditionContext {
   label: string
   /** True where the person asking has a meaning, as `@me` and `@claim.<name>`: grant `where`. */
   allowMe: boolean
+  /** The claims some `identity` lists, which are the ones `@claim.<name>` may name. */
+  claims: ReadonlySet<string>
 }
 
 function diag(message: string, range: SourceRange): Diagnostic {
@@ -67,6 +69,15 @@ function checkValue(
       out.push(
         diag(
           `${ctx.label}: ${String(value.value)} is a claim of the customer asking, which only a database grant's where has`,
+          value.range,
+        ),
+      )
+    } else if (!ctx.claims.has(claim)) {
+      out.push(
+        diag(
+          ctx.claims.size === 0
+            ? `${ctx.label}: ${String(value.value)} needs an identity block that lists "${claim}" in its claims`
+            : `${ctx.label}: no identity lists claim "${claim}" (they list ${[...ctx.claims].join(', ')})`,
           value.range,
         ),
       )

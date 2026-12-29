@@ -9,6 +9,7 @@ import type { Diagnostic, SourceRange, SwirlsFile } from '../ast'
 import { validateCondition } from '../condition/validator'
 import type { DatabaseDecl } from '../database/ast'
 import { type PrismaSchemaInfo, readPrismaSchema } from '../database/prisma-schema'
+import { declaredClaims } from '../identity/validator'
 import type { WorkspaceResourceIndex } from '../workspace/workspace-resources'
 import { nameLookup } from '../workspace/workspace-resources'
 import type { DatabaseGrantModelsDecl, PolicyGrant } from './ast'
@@ -156,6 +157,7 @@ function validateDatabaseGrant(
         schema,
         label: `Grant where ${where.model}`,
         allowMe: true,
+        claims: declaredClaims(ast, workspace),
       }),
     )
   }

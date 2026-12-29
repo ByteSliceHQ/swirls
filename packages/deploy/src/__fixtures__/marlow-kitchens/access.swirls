@@ -11,6 +11,12 @@ role viewer {
   description: "Look only"
 }
 
+/* Who signs in Marlow Kitchens' clients, and what is said about each. */
+identity clients {
+  label: "Client sign-in"
+  claims: [org_id, org_role]
+}
+
 /* A client of Marlow Kitchens, as the portal's identity provider vouches for them. */
 role client {
   description: "A client, in the portal"

@@ -51,7 +51,7 @@ export const NAV_REF_ALLOWLIST = new Set([
 ])
 
 export const AST_NAV_REF_FIELD_PATTERN =
-  /^\s+(?:\w+RefRange|\w+Ranges|agentRange|connectionRange|connectorRange|workflowNameRange|workflowRange|actionRange|nodeRange|mocksRange|roleRange|secretsRefRange|skillNameRange|claimRange|valueRange|effectRange|platformRange|modeRange|providerRange|regionRange|visibilityRange|versionRange)\??:/
+  /^\s+(?:\w+RefRange|\w+Ranges|agentRange|connectionRange|connectorRange|identityRange|workflowNameRange|workflowRange|actionRange|nodeRange|mocksRange|roleRange|secretsRefRange|skillNameRange|claimRange|valueRange|effectRange|platformRange|modeRange|providerRange|regionRange|visibilityRange|versionRange)\??:/
 
 export type NavRefsConfig = {
   refSubstring?: string
@@ -329,6 +329,14 @@ channel finance {
 }
 `
 
+const INLINE_APP_IDENTITY = `identity clients { claims: [org_id] }
+app portal {
+  path: "apps/portal"
+  access: custom
+  identity: clients
+}
+`
+
 /** Behavioral and structural navigation cases. */
 export const NAV_DEFINITION_CASES: NavDefinitionCase[] = [
   // Declaration smoke (header → same block)
@@ -504,6 +512,20 @@ export const NAV_DEFINITION_CASES: NavDefinitionCase[] = [
     line: 8,
     refSubstring: 'slack_ws',
     expectedDefSubstring: 'connection slack_ws',
+  },
+  {
+    name: 'app-identity',
+    astField: 'identityRange',
+    inline: INLINE_APP_IDENTITY,
+    line: 4,
+    refSubstring: 'clients',
+    expectedDefSubstring: 'identity clients',
+    refs: {
+      refSubstring: 'identity clients',
+      includeDeclaration: true,
+      minLocations: 2,
+      mustIncludeLines: [0, 4],
+    },
   },
   {
     name: 'channel-connector',

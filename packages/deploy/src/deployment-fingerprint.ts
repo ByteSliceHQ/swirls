@@ -434,6 +434,15 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       networkRef: m.networkRef,
     }))
 
+  const identityBlocks = [...(def.identityBlocks ?? [])]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((identity) => ({
+      name: identity.name,
+      label: identity.label,
+      description: identity.description,
+      claims: [...identity.claims].sort(),
+    }))
+
   const networkBlocks = [...(def.networkBlocks ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((network) => ({
@@ -524,6 +533,12 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
   out.connectionBlocks = connectionBlocks
   out.mcpBlocks = mcpBlocks
   out.networkBlocks = networkBlocks
+
+  // Absent when there are none, so a deployment without identities keeps its fingerprint.
+  if (identityBlocks.length > 0) {
+    out.identityBlocks = identityBlocks
+  }
+
   out.connectorBlocks = connectorBlocks
   out.actionBlocks = actionBlocks
 

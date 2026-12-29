@@ -269,6 +269,16 @@
           "patterns": [{ "include": "#block-body" }]
         },
         {
+          "name": "meta.block.identity.swirls",
+          "begin": "\\b(identity)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*\\{",
+          "beginCaptures": {
+            "1": { "name": "keyword.declaration.swirls" },
+            "2": { "name": "entity.name.type.swirls" }
+          },
+          "end": "\\}",
+          "patterns": [{ "include": "#block-body" }]
+        },
+        {
           "name": "meta.block.network.swirls",
           "begin": "\\b(network)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*\\{",
           "beginCaptures": {

@@ -1205,8 +1205,9 @@ app crm {
     expect(serializedTwice).toBe(serializedOnce)
   })
 
-  test('a custom app names the identity provider that signs in its customers', () => {
+  test('a custom app names the identity that signs in its customers', () => {
     const { ast, errors } = parse(`
+identity clients { claims: [org_id] }
 app portal {
   label: "Client portal"
   path: "apps/portal"
@@ -1228,6 +1229,7 @@ app portal {
     'refuses identity on an app that has no customers to sign in (%s)',
     (access) => {
       const { ast, errors } = parse(`
+identity clients { claims: [org_id] }
 app portal {
   path: "apps/portal"
   ${access}
@@ -1242,26 +1244,26 @@ app portal {
           .filter((d) => d.severity === 'error')
           .map((d) => d.message),
       ).toEqual([
-        'App "portal" names an identity provider for its customers, which only an access: custom app has',
+        'App "portal" names an identity for its customers, which only an access: custom app has',
       ])
     },
   )
 
-  test('refuses an identity that is not a name', () => {
+  test('refuses an identity no block declares', () => {
     const { ast } = parse(`
 app portal {
   path: "apps/portal"
   access: custom
-  identity: "https://clerk.example.com"
+  identity: cleints
 }
+identity clients { claims: [org_id] }
 `)
 
     const messages = validate(ast)
       .filter((d) => d.severity === 'error')
       .map((d) => d.message)
 
-    expect(messages).toHaveLength(1)
-    expect(messages[0]).toStartWith('App "portal" identity: ')
+    expect(messages).toEqual(['App "portal" references undefined identity "cleints"'])
   })
 
   test('allows minimal zero-touch external app without label or pages', () => {

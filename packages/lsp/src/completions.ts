@@ -193,6 +193,11 @@ const TOP_LEVEL_KEYWORDS: CompletionItem[] = [
     detail: 'Declare an inbound OAuth application slot (label, description) for MCP channels',
   },
   {
+    label: 'identity',
+    kind: CompletionItemKind.Keyword,
+    detail: 'Declare who signs in the customers of your apps, and the claims made about them',
+  },
+  {
     label: 'network',
     kind: CompletionItemKind.Keyword,
     detail: 'Declare a private connectivity boundary and exposure allowlist',
@@ -988,6 +993,24 @@ const MCP_BLOCK_PROPERTIES: CompletionItem[] = [
   },
 ]
 
+const IDENTITY_BLOCK_PROPERTIES: CompletionItem[] = [
+  {
+    label: 'label',
+    kind: CompletionItemKind.Property,
+    detail: 'Display label for the identity',
+  },
+  {
+    label: 'description',
+    kind: CompletionItemKind.Property,
+    detail: 'Who signs in with it',
+  },
+  {
+    label: 'claims',
+    kind: CompletionItemKind.Property,
+    detail: 'What the provider says about a person, which roles and grants may test',
+  },
+]
+
 const NETWORK_BLOCK_PROPERTIES: CompletionItem[] = [
   {
     label: 'label',
@@ -1390,6 +1413,7 @@ type BlockContextType =
   | 'connector'
   | 'channel'
   | 'network'
+  | 'identity'
   | 'node'
   | 'root'
   | 'flow'
@@ -1427,6 +1451,7 @@ const BLOCK_PATTERNS: { type: BlockContextType; regex: RegExp }[] = [
   { type: 'mcp', regex: /\bmcp\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'channel', regex: /\bchannel\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'connector', regex: /\bconnector\s+[a-zA-Z0-9_]+\s*\{/g },
+  { type: 'identity', regex: /\bidentity\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'network', regex: /\bnetwork\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'stream', regex: /\bstream\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'node', regex: /\bnode\s+[a-zA-Z0-9_]+\s*\{/g },
@@ -1523,7 +1548,7 @@ const APP_BLOCK_PROPERTIES: CompletionItem[] = [
   ['path', 'Relative path of the app inside the repository'],
   ['framework', 'Web framework, e.g. tanstack_start'],
   ['access', 'public | staff | custom'],
-  ['identity', 'Identity provider that signs in the customers of a custom app, by name'],
+  ['identity', 'Identity block that signs in the customers of a custom app'],
   ['private_database', 'Provision a database only this app reaches'],
   ['databases', 'Database blocks [ a, b ] the app binds'],
   ['workflows', 'Workflows [ a, b ] the app may run'],
@@ -1795,6 +1820,8 @@ export function getCompletions(
         return CONNECTOR_BLOCK_PROPERTIES
       case 'network':
         return NETWORK_BLOCK_PROPERTIES
+      case 'identity':
+        return IDENTITY_BLOCK_PROPERTIES
       case 'stream':
         return STREAM_PROPERTIES
       default:
@@ -1815,7 +1842,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network)\s+[a-zA-Z0-9_]*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network|identity)\s+[a-zA-Z0-9_]*$/.test(
       trimmed,
     )
   ) {
@@ -1823,7 +1850,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network)\s*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network|identity)\s*$/.test(
       trimmed,
     )
   ) {
@@ -2058,6 +2085,8 @@ export function getCompletions(
         return CONNECTOR_BLOCK_PROPERTIES
       case 'network':
         return NETWORK_BLOCK_PROPERTIES
+      case 'identity':
+        return IDENTITY_BLOCK_PROPERTIES
       case 'stream':
         return STREAM_PROPERTIES
       default:

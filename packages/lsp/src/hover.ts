@@ -12,6 +12,7 @@ import type {
   ComputerHarnessDecl,
   ConnectionDecl,
   ConnectorDecl,
+  IdentityDecl,
   DatabaseDecl,
   DiskDecl,
   FormDecl,
@@ -110,6 +111,7 @@ type SwirlsDeclaration =
   | { type: 'channel'; decl: ChannelDecl }
   | { type: 'connection'; decl: ConnectionDecl }
   | { type: 'connector'; decl: ConnectorDecl }
+  | { type: 'identity'; decl: IdentityDecl }
   | { type: 'action'; decl: ActionDecl }
   | { type: 'query'; decl: QueryDecl }
   | { type: 'goal'; decl: GoalDecl }
@@ -361,6 +363,16 @@ export function getDeclarationAtPosition(
 
     if (connector) {
       return { type: 'connector', decl: connector }
+    }
+  }
+
+  const identityMatch = trimmed.match(/^\s*identity\s+([a-zA-Z0-9_]+)/)
+
+  if (identityMatch && (word === 'identity' || word === identityMatch[1])) {
+    const identity = ast.identities?.find((i) => i.name === identityMatch[1])
+
+    if (identity) {
+      return { type: 'identity', decl: identity }
     }
   }
 
