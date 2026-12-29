@@ -388,11 +388,69 @@ function validateDatabaseModels(db: DatabaseDecl): Diagnostic[] {
   return out
 }
 
+/**
+ * A database with `connection:` belongs to the customer, so nothing that needs a
+ * table or an index of ours in it is allowed.
+ */
+function validateConnectedDatabase(db: DatabaseDecl, connectionNames: Set<string>): Diagnostic[] {
+  const out: Diagnostic[] = []
+
+  if (db.connectionRef === undefined) {
+    return out
+  }
+
+  if (!connectionNames.has(db.connectionRef)) {
+    out.push(
+      diag(
+        `Database "${db.name}" references undefined connection "${db.connectionRef}"`,
+        db.connectionRefRange ?? db.range,
+      ),
+    )
+  }
+
+  for (const connection of db.connections ?? []) {
+    out.push(
+      diag(
+        `Database "${db.name}" is reached through connection "${db.connectionRef}", so it cannot declare connection "${connection.name}" { } of its own`,
+        connection.range,
+      ),
+    )
+  }
+
+  for (const settings of db.models ?? []) {
+    for (const rule of settings.unique) {
+      out.push(
+        diag(
+          `Unique rule "${rule.name}" needs an index, and Swirls does not change a connected database; add the index there and remove this rule`,
+          rule.nameRange,
+        ),
+      )
+    }
+
+    if (settings.timeline === true) {
+      out.push(
+        diag(
+          `Model ${settings.model} timeline needs a table of the platform's, and Swirls does not change a connected database`,
+          settings.timelineRange ?? settings.range,
+        ),
+      )
+    }
+  }
+
+  return out
+}
+
 export function validateDatabaseBlocks(
   ast: SwirlsFile,
-  _options?: { workspace?: WorkspaceResourceIndex },
+  options?: { workspace?: WorkspaceResourceIndex },
 ): Diagnostic[] {
   const out: Diagnostic[] = []
+
+  const accounts = nameLookup(
+    new Set((ast.connections ?? []).map((c) => c.name)),
+    options?.workspace?.connections,
+  )
+
   const blocks = ast.databases ?? []
   const names = new Set<string>()
 
@@ -416,6 +474,7 @@ export function validateDatabaseBlocks(
       out.push(...validateDatabaseConnection(connection, connectionNames))
     }
 
+    out.push(...validateConnectedDatabase(r, accounts))
     out.push(...validateDatabaseModels(r))
   }
 
@@ -425,6 +484,7 @@ export function validateDatabaseBlocks(
 function validateMigrationBlock(
   m: MigrationDecl,
   databaseNames: Set<string>,
+  connectedNames: ReadonlySet<string>,
   orderByDatabase: Map<string, Map<number, MigrationDecl>>,
 ): Diagnostic[] {
   const out: Diagnostic[] = []
@@ -435,6 +495,13 @@ function validateMigrationBlock(
     out.push(
       diag(
         `Migration "${m.name}" references database "${m.database}" which is not defined`,
+        m.databaseRange,
+      ),
+    )
+  } else if (connectedNames.has(m.database)) {
+    out.push(
+      diag(
+        `Migration "${m.name}" targets database "${m.database}", which is reached through a connection; migrate it where the customer manages it`,
         m.databaseRange,
       ),
     )
@@ -484,6 +551,12 @@ export function validateMigrationBlocks(
     options?.workspace?.databases,
   )
 
+  const connectedNames = new Set(
+    [...(ast.databases ?? []), ...(options?.workspace?.databaseBlocks.values() ?? [])]
+      .filter((d) => d.connectionRef !== undefined)
+      .map((d) => d.name),
+  )
+
   const names = new Set<string>()
   const orderByDatabase = new Map<string, Map<number, MigrationDecl>>()
 
@@ -496,7 +569,43 @@ export function validateMigrationBlocks(
 
     names.add(m.name)
 
-    out.push(...validateMigrationBlock(m, databaseNames, orderByDatabase))
+    out.push(...validateMigrationBlock(m, databaseNames, connectedNames, orderByDatabase))
+  }
+
+  return out
+}
+
+/** The keys of a node written with `run`, which one that runs a `query` block does not take. */
+const RUN_KEYS = ['database', 'operation', 'run', 'condition'] as const
+
+/** A `database` node that runs a `query` block: `query: <name>` with optional `params`. */
+function validateQueryNode(node: NodeDecl, queryNames: Set<string>): Diagnostic[] {
+  const out: Diagnostic[] = []
+  const { query, params } = node.configFields
+
+  if (query?.kind !== 'string') {
+    out.push(diag('Database node "query" must be a query block name', query?.range ?? node.range))
+  } else if (!queryNames.has(query.value)) {
+    out.push(
+      diag(`Database node references query "${query.value}" which is not defined`, query.range),
+    )
+  }
+
+  for (const key of RUN_KEYS) {
+    const extra = node.configFields[key]
+
+    if (extra) {
+      out.push(
+        diag(
+          `Database node with "query" does not take "${key}"; the query block says what it reads`,
+          extra.range,
+        ),
+      )
+    }
+  }
+
+  if (params && params.kind !== 'ts_block' && params.kind !== 'ts_file_ref') {
+    out.push(diag('Database node "params" must be a @ts block', params.range))
   }
 
   return out
@@ -513,9 +622,18 @@ function validateDatabaseNode(
   node: NodeDecl,
   databaseNames: Set<string>,
   privateDbAppNames: Set<string>,
+  queryNames: Set<string>,
 ): Diagnostic[] {
   const out: Diagnostic[] = []
   const cf = node.configFields
+
+  if (cf.query) {
+    return validateQueryNode(node, queryNames)
+  }
+
+  if (cf.params) {
+    out.push(diag('Database node "params" goes with "query"', cf.params.range))
+  }
 
   const databaseCv = cf.database
 
@@ -582,6 +700,11 @@ export function validateDatabaseNodes(
     options?.workspace?.databases,
   )
 
+  const queryNames = nameLookup(
+    new Set((ast.queries ?? []).map((q) => q.name)),
+    options?.workspace?.queries,
+  )
+
   const privateDbAppNames = new Set<string>()
 
   for (const app of ast.apps ?? []) {
@@ -599,7 +722,7 @@ export function validateDatabaseNodes(
   const visitNodes = (nodes: NodeDecl[]) => {
     for (const node of nodes) {
       if (node.type === 'database') {
-        out.push(...validateDatabaseNode(node, databaseNames, privateDbAppNames))
+        out.push(...validateDatabaseNode(node, databaseNames, privateDbAppNames, queryNames))
       }
 
       if (node.subgraph?.nodes?.length) {

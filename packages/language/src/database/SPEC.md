@@ -1,31 +1,30 @@
 # Database Blocks — Language Specification
 
-> Declares Swirls-managed Postgres databases in `.swirls` files with a Prisma-language `@prisma` schema island, plus `migration` blocks for data transforms and a forward-referenced `type: database` node for governed mutations.
+> Declares Postgres databases in `.swirls` files with a Prisma-language `@prisma` schema island: ones Swirls manages, and ones the customer already runs. Also `migration` blocks for data transforms and the `type: database` node.
 
 **Status:** Draft
-**Version:** 0.1.0
+**Version:** 0.2.0
 
 ---
 
 ## Overview
 
-A `database` block declares a **Swirls-managed** Postgres: provisioned per project
-through the Prisma Postgres partner API, migrated on deploy, and queried from `@ts`
-blocks through an injected, generated, fully typed Prisma client. Its schema is written
-in the Prisma schema language inside an `@prisma { }` island.
+A `database` block declares a Postgres and its tables, written in the Prisma schema
+language inside an `@prisma { }` island. `@ts` blocks reach it through an injected, fully
+typed client (`context.db.<name>`), and `query` blocks read it with SQL.
 
-This is deliberately distinct from the `postgres` block:
+Who owns the database depends on one field:
 
-|            | `database` (this spec)                                                  | `postgres`                                                |
-| ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------- |
-| Ownership  | **Swirls-managed** — provisioned and operated by Swirls                 | **Bring-your-own** — the customer owns and operates it    |
-| Connection | Swirls-held, keyset-encrypted via the Anvil SDK; never customer-managed | Customer-supplied `connection:` (secret ref or literal)   |
-| Schema     | Prisma schema language (`@prisma`), migrated as real DDL                | Hand-written JSON Schema per `table { }`, validation-only |
-| Queries    | Generated typed Prisma client (`context.db.<name>`)                     | Raw `@sql` with `{{key}}` + `params:`                     |
+|                | No `connection:`                             | `connection: <name>`                                    |
+| -------------- | -------------------------------------------- | ------------------------------------------------------- |
+| Ownership      | **Swirls-managed**: provisioned and operated | **The customer's own**: it already exists               |
+| Reached by     | A connection string Swirls holds             | The account behind the `connection` block               |
+| Schema         | The source of truth; each deploy migrates it | A description of what is there; a deploy only checks it |
+| Structure      | Swirls creates and changes tables            | Swirls never changes tables, columns or indexes         |
+| Reads / writes | `context.db`, `query` blocks                 | The same                                                |
 
-The two coexist; this spec is only about the managed one. Swirls does **not** reinterpret
-the `@prisma` island — it hands the schema to Prisma's own toolchain for validation,
-migration, and client generation.
+Swirls does **not** reinterpret the `@prisma` island: it hands the schema to Prisma's own
+toolchain for validation, migration, and client generation.
 
 This specification covers:
 
@@ -62,11 +61,47 @@ database <name> {
 | ------------- | -------- | ---------------------------------------------------------------------------------------------- |
 | `label`       | no       | Human-readable label.                                                                          |
 | `description` | no       | Human-readable description.                                                                    |
+| `connection`  | no       | Name of a top-level `connection` block: the customer's own database (see below).               |
 | `schema`      | yes      | `@prisma` island: the Prisma schema language, verbatim (models, enums, relations, attributes). |
+
+### The customer's own database: `connection: <name>`
+
+```swirls
+connection shop_account {
+  provider: postgres
+}
+
+database shop {
+  connection: shop_account
+  schema: @prisma {
+    model Order {
+      id    String @id
+      total Int
+
+      @@map("orders")
+    }
+  }
+}
+```
+
+The connection holds the account and is bound per environment; no address or credential
+appears in the file. The schema needs only the tables and columns the project uses.
+Anything else in the database is left alone and not reported.
+
+Swirls never changes the structure of a connected database, so these are errors on one:
+
+- `migration` blocks that target it
+- `unique` rules in a `model` block (they need an index)
+- `timeline: true` in a `model` block (it needs a table of the platform's)
+- `data` triggers on it (a change made outside Swirls would never start one)
+- nested `connection <name> { }` blocks
+
+`title`, `search`, `immutable`, `readonly`, `lock` and `append_only` work as usual. They
+hold for writes made through Swirls, not for writes made elsewhere.
 
 ### Nested `connection` blocks
 
-Optional named connections for direct application access. Each declared connection is provisioned with its own connection string (cloud UI or CLI).
+Optional named connections for direct application access to a managed database. Each declared connection is provisioned with its own connection string (cloud UI or CLI).
 
 ```swirls
 connection app {
@@ -124,7 +159,7 @@ migration <name> {
 
 ---
 
-## 3. `type: database` node (forward reference)
+## 3. `type: database` node
 
 Beside the full injected client available in `code` nodes, a first-class `database` node
 is an **opt-in governed surface** for mutations a customer wants visible in `flow { }`,
@@ -157,6 +192,21 @@ the one generated client.
 | `delete`      | `delete`, `deleteMany`                         |
 | `transaction` | the full client, inside a `$transaction` scope |
 
+### Running a `query` block
+
+A node can run a named `query` block instead. Its output is the rows, and `params`
+returns a value for each `{{name}}` in the SQL.
+
+```swirls
+node large_orders: database {
+  query: large_orders
+  params: @ts { return { minimum: context.nodes.root.input.minimum } }
+}
+```
+
+Such a node takes no `database`, `operation`, `run` or `condition`. A `query` block is
+read-only; writes go through `run`, where the model settings hold.
+
 ---
 
 ## 4. Validation rules (summary)
@@ -165,6 +215,10 @@ the one generated client.
 - Unique `migration` block names; `database:` must reference a declared `database` block
   (local file or workspace); `order` must be a non-negative integer, unique per target
   database; `operation:` must be a non-empty `@ts` block.
+- `connection:` must reference a declared `connection` block (local file or workspace), and
+  a connected database takes none of the settings listed in section 1.
+- A `database` node has either `query`, with optional `params`, or `database`, `operation`
+  and `run`.
 - **Prisma-schema correctness is deliberately NOT validated here.** The deploy path owns
   it via Prisma's own validator and migration engine. The language layer only checks the
   Swirls envelope around the schema.
@@ -176,8 +230,7 @@ the one generated client.
 Implementation lives under `packages/language/src/database/` (`ast.ts`, `parser.ts`,
 `validator.ts`, tests). The `@prisma` island is a `FencedBlockLang` in
 `packages/language/src/lexer.ts`. Cross-file `database:` references resolve through the
-workspace resource index (`databases` / `databaseBlocks`), the same way `postgres` blocks
-are indexed.
+workspace resource index (`databases` / `databaseBlocks`).
 
 ---
 
@@ -193,7 +246,7 @@ are indexed.
 
 | Decision            | Choice                                                                                       |
 | ------------------- | -------------------------------------------------------------------------------------------- |
-| Top-level keyword   | `database` — domain-specific, no conditional `type` field, distinct from `postgres`.         |
+| Top-level keyword   | `database` for both kinds; `connection:` says the customer owns it. No `type` field.         |
 | Schema language     | Prisma schema language via `@prisma`, delegated to Prisma's toolchain (not reinterpreted).   |
 | Data migrations     | Declared `migration` block, ordered, in `.swirls` (repo-local, deploy-atomic, diff-visible). |
 | Mutation governance | First-class `type: database` node with `operation` capability narrowing.                     |

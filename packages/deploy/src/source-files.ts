@@ -187,7 +187,6 @@ const RESOURCE_MANIFEST_ENTRIES = [
   ['trigger', 'triggers', 'triggers'],
   ['secret', 'secretBlocks', 'secrets'],
   ['auth', 'authBlocks', 'auths'],
-  ['postgres', 'postgresBlocks', 'postgres'],
   ['database', 'databaseBlocks', 'databases'],
   ['migration', 'databaseMigrations', 'migrations'],
   ['disk', 'diskBlocks', 'disk'],

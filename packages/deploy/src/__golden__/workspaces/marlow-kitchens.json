@@ -246,7 +246,6 @@
         }
       }
     ],
-    "postgresBlocks": [],
     "databaseBlocks": [
       {
         "id": "id-13",
@@ -713,5 +712,5 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "4f8333a9a6c86019f38584005a48b68c233a36950d7e2e26384247097386af18"
+  "definitionFingerprint": "e43f540cac744f8aef29d716f635c353637f3897bcf47120e95ea7d46d18571b"
 }

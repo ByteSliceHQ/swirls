@@ -198,7 +198,6 @@
       }
     ],
     "authBlocks": [],
-    "postgresBlocks": [],
     "databaseBlocks": [],
     "databaseMigrations": [],
     "diskBlocks": [],
@@ -222,6 +221,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "893b081da84df879261d6be2403f1005feeb2f40ce8d0ded5cf6a99c7250ec9a",
+  "definitionFingerprint": "43858b2033d4e696b4388cf8c7a6e26483e506b3010f40f3212b009c1806bdee",
   "sourceFingerprint": "74b5067ed38d9a0c043c3f8d7bd7898aff2d58c66cdc5fef2353dbd8da6698c5"
 }

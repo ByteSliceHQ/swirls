@@ -34,7 +34,7 @@ import { parseComputerBlock } from './computer/parser'
 import { parseCondition } from './condition/parser'
 import { parseConnectionBlock } from './connection/parser'
 import { parseConnectorBlock } from './connector/parser'
-import { parseDatabaseBlock, parseMigrationBlock } from './database/parser'
+import { parseDatabaseBlock, parseMigrationBlock, skipNamedBlock } from './database/parser'
 import { parseDecisionBlock } from './decision'
 import { parseDiskBlock } from './disk/parser'
 import { fieldNameInSource, normalizeFieldNames } from './field-names'
@@ -48,7 +48,6 @@ import { parseNetworkBlock } from './network/parser'
 import { parseOperationBlock } from './operation/parser'
 import type { ResourceParserDelegate } from './parser-delegate'
 import { parsePlaybookBlock } from './playbook/parser'
-import { parsePostgresBlock } from './postgres/parser'
 import { parseQueryBlock } from './query/parser'
 import { parsePolicyBlock, parseRoleBlock } from './rbac/parser'
 import {
@@ -158,6 +157,9 @@ const TOP_LEVEL_DECL_KEYWORDS = [
   'playbook',
   'query',
 ] as const
+
+const POSTGRES_BLOCK_REMOVED =
+  'The "postgres" block was removed. Declare a "connection" with provider: postgres, and a "database" block with connection: <name> and the tables in schema: @prisma { … }'
 
 class Parser {
   private tokens: Token[]
@@ -348,7 +350,6 @@ class Parser {
       triggers: [],
       secrets: [],
       auths: [],
-      postgres: [],
       databases: [],
       migrations: [],
       disk: [],
@@ -535,14 +536,9 @@ class Parser {
         }
 
         if (kw === 'postgres') {
-          const dc = this.lastBlockComment
           this.lastBlockComment = undefined
-          const decl = parsePostgresBlock(this.delegate(), dc)
-
-          if (decl) {
-            ast.postgres.push(decl)
-          }
-
+          this.error(POSTGRES_BLOCK_REMOVED, t)
+          skipNamedBlock(this.delegate())
           continue
         }
 

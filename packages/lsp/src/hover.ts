@@ -23,7 +23,6 @@ import type {
   NodeDecl,
   PlaybookDecl,
   PolicyDecl,
-  PostgresDecl,
   QueryDecl,
   RoleDecl,
   ScheduleDecl,
@@ -96,7 +95,6 @@ type SwirlsDeclaration =
   | { type: 'schema'; decl: SchemaDecl }
   | { type: 'secret'; decl: SecretsDecl }
   | { type: 'auth'; decl: AuthDecl }
-  | { type: 'postgres'; decl: PostgresDecl }
   | { type: 'database'; decl: DatabaseDecl }
   | { type: 'skill'; decl: SkillDecl }
   | { type: 'disk'; decl: DiskDecl }
@@ -237,16 +235,6 @@ export function getDeclarationAtPosition(
 
     if (auth) {
       return { type: 'auth', decl: auth }
-    }
-  }
-
-  const postgresMatch = trimmed.match(/^\s*postgres\s+([a-zA-Z0-9_]+)/)
-
-  if (postgresMatch && (word === 'postgres' || word === postgresMatch[1])) {
-    const postgres = ast.postgres.find((p) => p.name === postgresMatch[1])
-
-    if (postgres) {
-      return { type: 'postgres', decl: postgres }
     }
   }
 

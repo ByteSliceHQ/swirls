@@ -199,17 +199,6 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       config: a.config,
     }))
 
-  const postgresBlocks = [...(def.postgresBlocks ?? [])]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => ({
-      name: p.name,
-      secretsRef: p.secretsRef,
-      connection: p.connection,
-      connectionIsLiteral: p.connectionIsLiteral,
-      networkRef: p.networkRef,
-      tables: p.tables,
-    }))
-
   const databaseBlocks = [...(def.databaseBlocks ?? [])]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((d) => ({
@@ -218,6 +207,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       description: d.description,
       schema: d.schema,
       schemaChecksum: d.schemaChecksum,
+      ...(d.connectionRef !== undefined ? { connectionRef: d.connectionRef } : {}),
       connections: [...(d.connections ?? [])]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((c) => ({
@@ -515,7 +505,6 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
   out.triggers = triggers
   out.secretBlocks = secretBlocks
   out.authBlocks = authBlocks
-  out.postgresBlocks = postgresBlocks
   out.databaseBlocks = databaseBlocks
   out.databaseMigrations = databaseMigrations
   out.diskBlocks = diskBlocks

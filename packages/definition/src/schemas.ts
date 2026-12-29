@@ -71,7 +71,6 @@ export const nodeTypeMap = {
   workflow: 'workflow',
   http: 'http',
   integration: 'integration',
-  postgres: 'postgres',
   database: 'database',
   scrape: 'scrape',
   search: 'search',
@@ -409,17 +408,6 @@ export const emailNodeConfigSchema = z.object({
   replyTo: z.string().optional(),
 })
 
-export const postgresNodeConfigSchema = z.object({
-  type: z.literal(nodeTypeMap.postgres),
-  postgres: z.string().optional(),
-  select: z.string().optional(),
-  insert: z.string().optional(),
-  update: z.string().optional(),
-  delete: z.string().optional(),
-  params: z.string().optional(),
-  condition: z.string().optional(),
-})
-
 /**
  * Governed operation for a managed `database` node (RFC 0013). Each value mints
  * a capability-narrowed view of the injected Prisma client; `transaction` runs
@@ -439,15 +427,42 @@ export type DatabaseOperation = z.infer<typeof databaseOperationSchema>
  * `type: database` node: an opt-in governed mutation surface over a managed
  * `database` block. `database` names the block, `operation` narrows the injected
  * client's capabilities, `run` is the typed Prisma body (@ts), and `condition`
- * optionally gates execution the same way the postgres insert node does.
+ * optionally gates execution. A node with `query` runs that `query` block instead
+ * and returns its rows; `params` (@ts) gives a value for each `{{name}}` in it.
  */
-export const databaseNodeConfigSchema = z.object({
-  type: z.literal(nodeTypeMap.database),
-  database: z.string(),
-  operation: databaseOperationSchema,
-  condition: z.string().optional(),
-  run: z.string(),
-})
+export const databaseNodeConfigSchema = z
+  .object({
+    type: z.literal(nodeTypeMap.database),
+    database: z.string().optional(),
+    operation: databaseOperationSchema.optional(),
+    condition: z.string().optional(),
+    run: z.string().optional(),
+    query: z.string().optional(),
+    params: z.string().optional(),
+  })
+  .superRefine((node, ctx) => {
+    const writes = ['database', 'operation', 'run'] as const
+
+    if (node.query === undefined) {
+      for (const key of writes) {
+        if (node[key] === undefined) {
+          ctx.addIssue({ code: 'custom', path: [key], message: `a database node needs "${key}"` })
+        }
+      }
+
+      return
+    }
+
+    for (const key of [...writes, 'condition'] as const) {
+      if (node[key] !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `a database node with "query" does not take "${key}"`,
+        })
+      }
+    }
+  })
 
 /**
  * The longest a shell node may ask its command to run (`timeoutSeconds`): an
@@ -788,7 +803,6 @@ export const workflowNodeConfigSchema = z.intersection(
     whileNodeConfigSchema,
     httpNodeConfigSchema,
     integrationNodeConfigSchema,
-    postgresNodeConfigSchema,
     databaseNodeConfigSchema,
     diskNodeConfigSchema,
     shellNodeConfigSchema,
@@ -979,7 +993,6 @@ export const NODE_CREDIT_POLICIES: Record<NodeType, NodeCreditPolicy> = {
   while: { kind: 'flat', credits: 0 },
   http: { kind: 'flat', credits: 1 },
   integration: { kind: 'flat', credits: 1 },
-  postgres: { kind: 'flat', credits: 1 },
   database: { kind: 'flat', credits: 1 },
   switch: { kind: 'flat', credits: 0 },
   wait: { kind: 'flat', credits: 0 },

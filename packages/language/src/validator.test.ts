@@ -169,7 +169,7 @@ workflow malformed {
       'search-web.swirls',
       'search-telem.swirls',
       'deep-research-concurrent.swirls',
-      'postgres.swirls',
+      'connected-database.swirls',
       'loop-batch-pipeline.swirls',
       'agent.swirls',
       'review-previews.swirls',
@@ -868,7 +868,6 @@ workflow g {
         triggers: [],
         secrets: [],
         auths: [],
-        postgres: [],
         databases: [],
         migrations: [],
         disk: [],
@@ -1815,7 +1814,7 @@ workflow g {
 })
 
 describe('workspace-scoped cross-file references', () => {
-  test('graph node, stream graph binding, trigger, schema, http auth, secrets map, postgres', () => {
+  test('graph node, stream graph binding, trigger, schema, http auth, secrets map, query', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swirls-val-ws-'))
 
     try {
@@ -1837,11 +1836,10 @@ workflow g {
     url: "https://example.com"
     auth: other_auth
   }
-  node pg_n {
-    type: postgres
-    label: "P"
-    postgres: other_pg
-    select: @sql { SELECT id FROM t }
+  node query_n {
+    type: database
+    label: "Q"
+    query: other_query
   }
   node sec_n {
     type: code
@@ -1852,8 +1850,8 @@ workflow g {
   flow {
     root -> sub
     sub -> http_n
-    http_n -> pg_n
-    pg_n -> sec_n
+    http_n -> query_n
+    query_n -> sec_n
   }
 }
 stream s1 {
@@ -1893,23 +1891,19 @@ secret other_secret {
   label: "OS"
   vars: [API_KEY]
 }
-secret pg_sec {
-  label: "PG"
-  vars: [KEY]
-}
 auth other_auth {
   label: "OA"
   type: bearer
   secrets: other_secret
   token: API_KEY
 }
-postgres other_pg {
-  label: "OP"
-  connection: KEY
-  secrets: pg_sec
-  table t {
-    schema: @json { { "type": "object", "properties": { "id": { "type": "integer" } } } }
-  }
+database other_db {
+  schema: @prisma { model Item { id Int @id } }
+}
+query other_query {
+  label: "OQ"
+  database: other_db
+  sql: @sql { SELECT id FROM "Item" }
 }
 `,
         'utf-8',
@@ -1927,7 +1921,11 @@ postgres other_pg {
       )
 
       expect(hasDiagnostic(diagsLocal, 'references undefined auth block "other_auth"')).toBe(true)
-      expect(hasDiagnostic(diagsLocal, 'references undefined postgres block "other_pg"')).toBe(true)
+
+      expect(hasDiagnostic(diagsLocal, 'references query "other_query" which is not defined')).toBe(
+        true,
+      )
+
       expect(hasDiagnostic(diagsLocal, 'undefined secret block "other_secret"')).toBe(true)
 
       expect(

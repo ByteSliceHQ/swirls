@@ -1,0 +1,63 @@
+// A database you already run. The connection holds the account; Swirls reads and
+// writes rows and never changes the tables, so the schema describes what is there.
+
+connection shop_account {
+  label: "Shop database"
+  provider: postgres
+}
+
+database shop {
+  label: "Shop"
+  connection: shop_account
+  schema: @prisma {
+    model Order {
+      id    String @id
+      email String
+      total Int
+
+      @@map("orders")
+    }
+  }
+
+  model Order {
+    title: email
+    immutable: [email]
+  }
+}
+
+query large_orders {
+  label: "Large orders"
+  database: shop
+  sql: @sql { SELECT id, email, total FROM orders WHERE total > {{minimum}} }
+  output: @json {
+    {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "total": { "type": "integer" }
+      }
+    }
+  }
+}
+
+workflow review_large_orders {
+  label: "Review large orders"
+
+  root {
+    type: database
+    label: "Read large orders"
+    query: large_orders
+    params: @ts { return { minimum: 50000 } }
+  }
+
+  node count {
+    type: code
+    label: "Count"
+    code: @ts { return { count: context.nodes.root.output.length } }
+  }
+
+  flow {
+    root -> count
+  }
+}

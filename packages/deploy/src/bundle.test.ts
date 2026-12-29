@@ -36,7 +36,6 @@ function mergeParsedFiles(...files: SwirlsFile[]): SwirlsFile {
     triggers: files.flatMap((f) => f.triggers),
     secrets: files.flatMap((f) => f.secrets ?? []),
     auths: files.flatMap((f) => f.auths ?? []),
-    postgres: files.flatMap((f) => f.postgres ?? []),
     disk: files.flatMap((f) => f.disk ?? []),
     agent: files.flatMap((f) => f.agent ?? []),
     channels: files.flatMap((f) => f.channels ?? []),
@@ -443,11 +442,6 @@ mcp internal_tools {
   auth: static
   network: corporate
 }
-postgres warehouse {
-  connection: "postgresql://warehouse.example.ts.net/data"
-  network: corporate
-  table events { schema: @json { { "type": "object" } } }
-}
 form intake { label: "Intake" }
 database crm {
   schema: @prisma { model Lead { id Int @id } }
@@ -494,7 +488,6 @@ workflow call_internal {
 
     expect(parsed.data.connectionBlocks?.[0]?.networkRef).toBe('corporate')
     expect(parsed.data.mcpBlocks?.[0]?.networkRef).toBe('corporate')
-    expect(parsed.data.postgresBlocks?.[0]?.networkRef).toBe('corporate')
     const networkNode = parsed.data.workflows?.[0]?.nodes[0]
     expect(networkNode?.config.type).toBe('http')
 

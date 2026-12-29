@@ -113,8 +113,6 @@ export type {
   OperationDecl,
   PolicyDecl,
   PolicyGrant,
-  PostgresDecl,
-  PostgresTableDecl,
   PrismaBlockInfo,
   QueryDecl,
   ReviewCodeField,

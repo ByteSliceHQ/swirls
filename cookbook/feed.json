@@ -709,7 +709,7 @@
           "file": "devops/postgres-crm-pipeline.swirls",
           "description": "Reads leads from Postgres, scores with AI, writes results back.",
           "nodes": [
-            "postgres",
+            "database",
             "ai"
           ],
           "trigger": "schedule",
@@ -856,11 +856,6 @@
       "description": "GitHub OAuth app client secret"
     },
     {
-      "name": "DATABASE_URL",
-      "required_by": "postgres-crm-pipeline",
-      "description": "PostgreSQL connection string"
-    },
-    {
       "name": "SLACK_WEBHOOK_URL",
       "required_by": "Slack notification recipes",
       "description": "Slack incoming webhook URL"
@@ -907,8 +902,8 @@
       "description": "Route execution down different paths based on conditions"
     },
     {
-      "type": "postgres",
-      "description": "Run parameterized SQL against a database you operate"
+      "type": "database",
+      "description": "Read and write rows in a database Swirls manages or one you connect"
     },
     {
       "type": "bucket",

@@ -3,14 +3,7 @@
  * Infers stream table schema from same-file graph output nodes (leaf node output schemas).
  */
 
-import type {
-  NodeDecl,
-  PostgresDecl,
-  SourceRange,
-  SwirlsFile,
-  WorkflowDecl,
-} from '@swirls/language'
-import { BRACE_PLACEHOLDER_RE } from '@swirls/language/postgres/sql-utils'
+import type { NodeDecl, SourceRange, SwirlsFile, WorkflowDecl } from '@swirls/language'
 
 import { positionInRange } from '../ts-service/virtual-docs'
 
@@ -21,10 +14,6 @@ export interface SqlBlockInfo {
   nodeName: string
   graph: WorkflowDecl
   node: NodeDecl
-  /** Stream `query` vs postgres `select` / `insert` / `update` / `delete`. */
-  sqlField: 'query' | 'select' | 'insert' | 'update' | 'delete'
-  /** Set when `node` is `type: postgres` (for schema / hover). */
-  postgresBlocks: PostgresDecl[]
 }
 
 /** JSON schema–like object (type, properties, etc.) from AST. */
@@ -179,7 +168,6 @@ export function getStreamNodeOutputRowSchema(node: NodeDecl): StreamNodeOutputRo
  */
 export function collectSqlBlocks(ast: SwirlsFile): SqlBlockInfo[] {
   const blocks: SqlBlockInfo[] = []
-  const pgBlocks = ast.postgres ?? []
 
   for (const graph of ast.workflows) {
     for (const node of graph.nodes) {
@@ -192,26 +180,6 @@ export function collectSqlBlocks(ast: SwirlsFile): SqlBlockInfo[] {
             nodeName: node.name,
             graph,
             node,
-            sqlField: 'query',
-            postgresBlocks: [],
-          })
-        }
-
-        if (
-          node.type === 'postgres' &&
-          (key === 'select' || key === 'insert' || key === 'update' || key === 'delete') &&
-          value?.kind === 'sql_block' &&
-          value.innerRange
-        ) {
-          blocks.push({
-            code: value.code,
-            innerRange: value.innerRange,
-            workflowName: graph.name,
-            nodeName: node.name,
-            graph,
-            node,
-            sqlField: key,
-            postgresBlocks: pgBlocks,
           })
         }
       }
@@ -230,27 +198,6 @@ export function findSqlBlockAtPosition(
     if (positionInRange(line, character, block.innerRange)) {
       return block
     }
-  }
-
-  return null
-}
-
-/**
- * If `offset` falls inside `{{key}}` in SQL `code`, return `key`.
- */
-export function findBracePlaceholderKeyAtCodeOffset(code: string, offset: number): string | null {
-  BRACE_PLACEHOLDER_RE.lastIndex = 0
-  let m: RegExpExecArray | null = BRACE_PLACEHOLDER_RE.exec(code)
-
-  while (m !== null) {
-    const start = m.index
-    const end = start + (m[0]?.length ?? 0)
-
-    if (offset >= start && offset < end) {
-      return m[1] ?? null
-    }
-
-    m = BRACE_PLACEHOLDER_RE.exec(code)
   }
 
   return null

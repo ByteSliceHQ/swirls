@@ -123,6 +123,15 @@ export function validateDataTrigger(
     return out
   }
 
+  if (db.connectionRef !== undefined) {
+    out.push(
+      diag(
+        `Trigger "${t.name}": database "${db.name}" is reached through a connection, and changes made outside Swirls would never start it`,
+        sourceRange,
+      ),
+    )
+  }
+
   const schema = readPrismaSchema(db.schemaSource)
   const model = schema.modelByName.get(t.dataModel)
 

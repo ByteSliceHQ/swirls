@@ -66,7 +66,6 @@ export interface OpenUiExpose {
   readonly views: readonly string[]
   readonly streams: readonly string[]
   readonly databases: readonly string[]
-  readonly postgres: readonly string[]
   readonly queries: readonly string[]
   readonly disks: readonly string[]
 }

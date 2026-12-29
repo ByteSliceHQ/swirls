@@ -1,45 +1,59 @@
 /**
- * Demonstrates postgres node types. Reads leads from a database,
- * scores them with AI, and writes results back.
+ * Reads leads from a Postgres database you already run, scores them with AI,
+ * and writes the best score back. Swirls never changes that database's tables.
  */
 
-secret db_creds {
-  label: "Database"
-  vars: [DATABASE_URL]
+connection crm_account {
+  label: "CRM database"
+  provider: postgres
 }
 
-postgres crm_db {
+database crm_db {
   label: "CRM Database"
-  secrets: db_creds
-  connection: DATABASE_URL
+  connection: crm_account
 
-  table leads {
-    schema: @json {
-      {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string" },
-          "email": { "type": "string" },
-          "company": { "type": "string" },
-          "score": { "type": "number" },
-          "status": { "type": "string" },
-          "created_at": { "type": "string", "format": "date-time" }
-        },
-        "required": ["id", "email"]
-      }
+  schema: @prisma {
+    model Lead {
+      id        String   @id
+      email     String
+      company   String?
+      score     Float?
+      status    String?
+      createdAt DateTime @default(now()) @map("created_at")
+
+      @@map("leads")
+    }
+
+    model LeadScore {
+      id       String   @id @default(uuid())
+      leadId   String   @map("lead_id")
+      score    Float
+      tier     String
+      scoredAt DateTime @map("scored_at")
+
+      @@map("lead_scores")
     }
   }
+}
 
-  table lead_scores {
-    schema: @json {
-      {
-        "type": "object",
-        "properties": {
-          "lead_id": { "type": "string" },
-          "score": { "type": "number" },
-          "tier": { "type": "string" },
-          "scored_at": { "type": "string", "format": "date-time" }
-        }
+query unscored_leads {
+  label: "Unscored leads"
+  database: crm_db
+  sql: @sql {
+    SELECT id, email, company
+    FROM leads
+    WHERE score IS NULL
+    ORDER BY created_at DESC
+    LIMIT {{limit}}
+  }
+  output: @json {
+    {
+      "type": "object",
+      "required": ["id", "email"],
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "company": { "type": "string" }
       }
     }
   }
@@ -55,29 +69,10 @@ workflow score_leads {
   label: "Score Leads from DB"
 
   root {
-    type: postgres
+    type: database
     label: "Fetch unscored leads"
-    postgres: crm_db
-    select: @sql {
-      SELECT id, email, company
-      FROM leads
-      WHERE score IS NULL
-      ORDER BY created_at DESC
-      LIMIT 20
-    }
-    output_schema: @json {
-      {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "id": { "type": "string" },
-            "email": { "type": "string" },
-            "company": { "type": "string" }
-          }
-        }
-      }
-    }
+    query: unscored_leads
+    params: @ts { return { limit: 20 } }
   }
 
   node score {
@@ -121,24 +116,23 @@ workflow score_leads {
   }
 
   node save_top_score {
-    type: postgres
+    type: database
     label: "Save top score"
-    postgres: crm_db
+    database: crm_db
+    operation: insert
     condition: @ts {
       return context.nodes.pick_top.output.id !== ""
     }
-    insert: @sql {
-      INSERT INTO lead_scores (lead_id, score, tier, scored_at)
-      VALUES ({{lead_id}}, {{score}}, {{tier}}, {{scored_at}})
-    }
-    params: @ts {
+    run: @ts {
       const top = context.nodes.pick_top.output
-      return {
-        lead_id: top.id,
-        score: top.score,
-        tier: top.tier,
-        scored_at: new Date().toISOString()
-      }
+      return context.db.crm_db.leadScore.create({
+        data: {
+          leadId: top.id,
+          score: top.score,
+          tier: top.tier,
+          scoredAt: new Date()
+        }
+      })
     }
   }
 

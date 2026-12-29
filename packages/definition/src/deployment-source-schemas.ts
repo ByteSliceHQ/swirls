@@ -36,7 +36,6 @@ export const deploymentSourceResourceKindSchema = z.enum([
   'trigger',
   'secret',
   'auth',
-  'postgres',
   'database',
   'migration',
   'disk',

@@ -241,11 +241,6 @@ export function validateAppBlocks(
     options?.workspace?.databases,
   )
 
-  const postgresNames = nameLookup(
-    new Set((ast.postgres ?? []).map((p) => p.name)),
-    options?.workspace?.postgres,
-  )
-
   const queryNames = nameLookup(
     new Set((ast.queries ?? []).map((q) => q.name)),
     options?.workspace?.queries,
@@ -1178,7 +1173,6 @@ export function validateAppBlocks(
             views: [...viewNames],
             streams: [...streamNames],
             databases: [...databaseNames],
-            postgres: [...postgresNames],
             queries: [...queryNames],
             disks: [...diskNames],
           },

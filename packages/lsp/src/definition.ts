@@ -553,11 +553,11 @@ function tryStandaloneResourceDefinition(
     }
   }
 
-  for (const p of ast.postgres) {
-    if (p.secretsRef && inRange(p.secretsRefRange)) {
-      const secretsRef = p.secretsRef
-      const target = ast.secrets.find((x) => x.name === secretsRef)
-      return resolveNamed(target, idx?.secrets.get(secretsRef)?.sites, uri, ctx)
+  for (const db of ast.databases ?? []) {
+    if (db.connectionRef && inRange(db.connectionRefRange)) {
+      const { connectionRef } = db
+      const target = (ast.connections ?? []).find((x) => x.name === connectionRef)
+      return resolveNamed(target, idx?.connections.get(connectionRef), uri, ctx)
     }
   }
 
@@ -828,11 +828,11 @@ function tryStandaloneResourceDefinition(
       return resolveNamed(target, idx?.streams.get(streamField.value), uri, ctx)
     }
 
-    const postgresField = n.configFields.postgres
+    const queryField = n.type === 'database' ? n.configFields.query : undefined
 
-    if (postgresField?.kind === 'string' && inRange(postgresField.range)) {
-      const target = ast.postgres.find((x) => x.name === postgresField.value)
-      return resolveNamed(target, idx?.postgres.get(postgresField.value), uri, ctx)
+    if (queryField?.kind === 'string' && inRange(queryField.range)) {
+      const target = (ast.queries ?? []).find((x) => x.name === queryField.value)
+      return resolveNamed(target, idx?.queries.get(queryField.value), uri, ctx)
     }
 
     const diskField = n.configFields.disk

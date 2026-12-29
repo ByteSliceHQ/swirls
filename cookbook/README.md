@@ -109,7 +109,7 @@ Recipes for monitoring, alerting, webhooks, and infrastructure integration patte
 | [data-quality-checker](devops/data-quality-checker.swirls) | Validates incoming data records against quality rules and quarantines bad data | switch |
 | [api-key-auth-example](devops/api-key-auth-example.swirls) | Demonstrates auth blocks with API key authentication (OpenWeatherMap) | http, auth |
 | [oauth-github-integration](devops/oauth-github-integration.swirls) | Demonstrates OAuth auth blocks with GitHub client credentials | http, auth |
-| [postgres-crm-pipeline](devops/postgres-crm-pipeline.swirls) | Reads leads from Postgres, scores with AI, writes results back | postgres, ai |
+| [postgres-crm-pipeline](devops/postgres-crm-pipeline.swirls) | Reads leads from Postgres, scores with AI, writes results back | database, ai |
 | [bucket-file-processor](devops/bucket-file-processor.swirls) | Downloads a file from a bucket, processes it, and uploads the result | bucket |
 
 ---
@@ -164,7 +164,6 @@ Most recipes work out of the box. Some require API keys:
 | `WEATHER_API_KEY` | api-key-auth-example | OpenWeatherMap API key |
 | `GITHUB_CLIENT_ID` | oauth-github-integration | GitHub OAuth app credentials |
 | `GITHUB_CLIENT_SECRET` | oauth-github-integration | GitHub OAuth app credentials |
-| `DATABASE_URL` | postgres-crm-pipeline | PostgreSQL connection string |
 | `SLACK_WEBHOOK_URL` | Slack notification recipes | Slack incoming webhook URL |
 | `MONITOR_URL` | website-uptime-monitor | URL to ping |
 | `INVENTORY_API_URL` / `INVENTORY_API_KEY` | inventory-alert | Inventory API endpoint and key |
@@ -187,10 +186,10 @@ swirls secret set FIRECRAWL_API_KEY=fc-...
 | `email` | Send transactional email (via Resend) |
 | `scrape` | Scrape and extract web page content (via Firecrawl) |
 | `switch` | Route execution down different paths based on conditions |
-| `postgres` | Run parameterized SQL against a database you operate |
+| `database` | Read and write rows in a database Swirls manages or one you connect |
 | `bucket` | Download or upload files to cloud storage |
 | `stream` | Read persisted stream data with filters |
 | `workflow` | Call another workflow one-shot |
 | `wait` | Pause execution for a duration before continuing |
 
-The full language has 18 node types — the rest (`agent`, `database`, `disk`, `integration`, `map`, `parallel`, `while`) are covered by the [swirls-lang skill](https://swirls.ai/.well-known/agent-skills/swirls-lang/SKILL.md).
+The full language has 17 node types — the rest (`agent`, `disk`, `integration`, `map`, `parallel`, `while`) are covered by the [swirls-lang skill](https://swirls.ai/.well-known/agent-skills/swirls-lang/SKILL.md).
