@@ -57,7 +57,6 @@ import { validateMockBlocks } from './mock/validator'
 import { validateNetworkBlocks, validateNetworkConsumerReference } from './network/validator'
 import { validateDeviceNodes, validateOperationBlocks } from './operation/validator'
 import { validatePlaybookBlocks } from './playbook/validator'
-import { validatePostgresBlocks, validatePostgresNodes } from './postgres/validator'
 import { validateQueryBlocks } from './query/validator'
 import { validateBackendGrants } from './rbac/validator'
 import { resolveNamedSchemasFromDecls, validateSchemaFieldRefs } from './schema'
@@ -215,7 +214,6 @@ const NODE_TYPE_REQUIRED_FIELDS: Record<string, string[]> = {
   fanout: ['items', 'maxItems', 'concurrency'],
   while: ['input', 'condition', 'update', 'maxIterations'],
   stream: ['stream'],
-  postgres: ['postgres'],
   database: ['database', 'operation', 'run'],
   disk: ['disk'],
   shell: ['computer', 'command'],
@@ -266,6 +264,15 @@ function validateNodeType(typeVal: string, range: SourceRange): Diagnostic[] {
 
   if (result.success) {
     return []
+  }
+
+  if (typeVal === 'postgres') {
+    return [
+      diag(
+        'The postgres node was removed. Use type: database: query: <name> runs a query block, and run: writes rows',
+        range,
+      ),
+    ]
   }
 
   return [
@@ -494,7 +501,7 @@ function validateNodeAuthConnection(
     if (node.type !== 'http') {
       out.push(
         diag(
-          '"network" is only valid on http nodes; use the network field on the addressable resource for MCP, connections, or Postgres',
+          '"network" is only valid on http nodes; use the network field on the addressable resource for MCP or connections',
           networkValue?.range ?? node.range,
         ),
       )
@@ -1056,18 +1063,6 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
     )
   }
 
-  for (const postgres of ast.postgres ?? []) {
-    out.push(
-      ...validateNetworkConsumerReference({
-        owner: `Postgres block "${postgres.name}"`,
-        network: postgres.networkRef,
-        range: postgres.networkRefRange,
-        ast,
-        workspace,
-      }),
-    )
-  }
-
   const appNameLookup = nameLookup(
     new Set((ast.apps ?? []).map((app) => app.name)),
     workspace?.apps,
@@ -1208,7 +1203,9 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
         ),
       )
 
-      const required = NODE_TYPE_REQUIRED_FIELDS[node.type]
+      // A database node that runs a `query` block takes the rest from that block.
+      const runsQueryBlock = node.type === 'database' && 'query' in node.configFields
+      const required = runsQueryBlock ? undefined : NODE_TYPE_REQUIRED_FIELDS[node.type]
 
       if (required) {
         for (const field of required) {
@@ -1828,8 +1825,6 @@ export function validate(ast: SwirlsFile, options?: ValidateOptions): Diagnostic
     }
   }
 
-  out.push(...validatePostgresBlocks(ast, { workspace }))
-  out.push(...validatePostgresNodes(ast, { workspace }))
   out.push(...validateDatabaseBlocks(ast, { workspace }))
   out.push(...validateDatabaseNodes(ast, { workspace }))
   out.push(...validateMigrationBlocks(ast, { workspace }))

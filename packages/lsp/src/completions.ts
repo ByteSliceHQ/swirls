@@ -153,11 +153,6 @@ const TOP_LEVEL_KEYWORDS: CompletionItem[] = [
     detail: 'Define an auth configuration',
   },
   {
-    label: 'postgres',
-    kind: CompletionItemKind.Keyword,
-    detail: 'Define a PostgreSQL database connection and table schemas',
-  },
-  {
     label: 'disk',
     kind: CompletionItemKind.Keyword,
     detail: 'Declare a platform-managed shared disk for disk nodes and agents',
@@ -292,11 +287,6 @@ const NODE_TYPES: CompletionItem[] = [
     detail: 'While loop (child workflow per iteration)',
   },
   { label: 'stream', kind: CompletionItemKind.Constant, detail: 'Stream node' },
-  {
-    label: 'postgres',
-    kind: CompletionItemKind.Constant,
-    detail: 'Postgres SELECT or INSERT node',
-  },
   {
     label: 'disk',
     kind: CompletionItemKind.Constant,
@@ -596,11 +586,6 @@ const PROPERTY_KEYS: CompletionItem[] = [
     detail: 'Parallel extract: include excerpts (boolean)',
   },
   {
-    label: 'postgres',
-    kind: CompletionItemKind.Property,
-    detail: 'Name of a top-level postgres block',
-  },
-  {
     label: 'disk',
     kind: CompletionItemKind.Property,
     detail: 'Name of a top-level disk block',
@@ -683,29 +668,9 @@ const PROPERTY_KEYS: CompletionItem[] = [
     detail: 'Search: firecrawl | telem; LLM: openai | anthropic | google | openrouter | swirls',
   },
   {
-    label: 'select',
-    kind: CompletionItemKind.Property,
-    detail: '@sql SELECT block',
-  },
-  {
-    label: 'insert',
-    kind: CompletionItemKind.Property,
-    detail: '@sql INSERT block',
-  },
-  {
-    label: 'update',
-    kind: CompletionItemKind.Property,
-    detail: '@sql UPDATE block',
-  },
-  {
-    label: 'delete',
-    kind: CompletionItemKind.Property,
-    detail: '@sql DELETE block',
-  },
-  {
     label: 'params',
     kind: CompletionItemKind.Property,
-    detail: '@ts block returning named parameters for {{key}} placeholders',
+    detail: '@ts block returning a value for each {{name}} in the query block',
   },
   {
     label: 'condition',
@@ -936,34 +901,6 @@ const AUTH_BLOCK_PROPERTIES: CompletionItem[] = [
     label: 'token',
     kind: CompletionItemKind.Property,
     detail: 'Bearer token (var from secret block)',
-  },
-]
-
-const POSTGRES_BLOCK_PROPERTIES: CompletionItem[] = [
-  {
-    label: 'label',
-    kind: CompletionItemKind.Property,
-    detail: 'Display label',
-  },
-  {
-    label: 'secrets',
-    kind: CompletionItemKind.Property,
-    detail: 'Name of a secret block',
-  },
-  {
-    label: 'connection',
-    kind: CompletionItemKind.Property,
-    detail: 'Connection credential (secret var or literal string)',
-  },
-  {
-    label: 'network',
-    kind: CompletionItemKind.Property,
-    detail: 'Private connectivity boundary for this database',
-  },
-  {
-    label: 'table',
-    kind: CompletionItemKind.Keyword,
-    detail: 'Declare a table schema',
   },
 ]
 
@@ -1363,7 +1300,7 @@ const NODE_TYPE_EXTRA_PROPERTY_LABELS: Record<string, string[]> = {
     'measure',
   ],
   email: ['from', 'to', 'subject'],
-  postgres: ['postgres', 'select', 'insert', 'update', 'delete', 'params', 'condition'],
+  database: ['database', 'operation', 'run', 'condition', 'query', 'params'],
   disk: ['disk', 'command', 'operation', 'path', 'file', 'overwrite'],
   shell: ['computer', 'command', 'timeout_seconds'],
   device: ['operation', 'device', 'devices', 'input', 'wait_seconds'],
@@ -1398,7 +1335,6 @@ type BlockContextType =
   | 'trigger'
   | 'secret'
   | 'auth'
-  | 'postgres'
   | 'disk'
   | 'computer'
   | 'computer_harness'
@@ -1434,7 +1370,6 @@ const BLOCK_PATTERNS: { type: BlockContextType; regex: RegExp }[] = [
   { type: 'trigger', regex: /\btrigger\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'secret', regex: /\bsecret\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'auth', regex: /\bauth\s+[a-zA-Z0-9_]+\s*\{/g },
-  { type: 'postgres', regex: /\bpostgres\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'disk', regex: /\bdisk\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'computer', regex: /\bcomputer\s+[a-zA-Z0-9_]+\s*\{/g },
   { type: 'operation', regex: /\boperation\s+[a-zA-Z0-9_]+\s*\{/g },
@@ -1752,8 +1687,6 @@ export function getCompletions(
         return SECRET_BLOCK_PROPERTIES
       case 'auth':
         return AUTH_BLOCK_PROPERTIES
-      case 'postgres':
-        return POSTGRES_BLOCK_PROPERTIES
       case 'disk':
         return DISK_BLOCK_PROPERTIES
       case 'computer':
@@ -1842,7 +1775,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network|identity)\s+[a-zA-Z0-9_]*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|disk|skill|agent|swarm|mcp|connector|network|identity)\s+[a-zA-Z0-9_]*$/.test(
       trimmed,
     )
   ) {
@@ -1850,7 +1783,7 @@ export function getCompletions(
   }
 
   if (
-    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|postgres|disk|skill|agent|swarm|mcp|connector|network|identity)\s*$/.test(
+    /^(form|webhook|schedule|graph|stream|trigger|secret|auth|disk|skill|agent|swarm|mcp|connector|network|identity)\s*$/.test(
       trimmed,
     )
   ) {
@@ -2031,8 +1964,6 @@ export function getCompletions(
         return SECRET_BLOCK_PROPERTIES
       case 'auth':
         return AUTH_BLOCK_PROPERTIES
-      case 'postgres':
-        return POSTGRES_BLOCK_PROPERTIES
       case 'disk':
         return DISK_BLOCK_PROPERTIES
       case 'computer':
@@ -2094,7 +2025,7 @@ export function getCompletions(
     }
   }
 
-  if (trimmed.length < 3 && /^(f|w|s|g|t|n|a|p)$/.test(trimmed) && blockContext === null) {
+  if (trimmed.length < 3 && /^(f|w|s|g|t|n|a)$/.test(trimmed) && blockContext === null) {
     const keywordMap: Record<string, string> = {
       f: 'form',
       w: 'webhook',
@@ -2103,7 +2034,6 @@ export function getCompletions(
       t: 'trigger',
       n: 'node',
       a: 'auth',
-      p: 'postgres',
     }
 
     const full = keywordMap[trimmed]

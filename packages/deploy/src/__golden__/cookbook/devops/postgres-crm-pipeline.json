@@ -21,34 +21,17 @@
           {
             "id": "id-3",
             "name": "root",
-            "type": "postgres",
+            "type": "database",
             "label": "Fetch unscored leads",
             "isRoot": true,
             "config": {
-              "type": "postgres",
-              "postgres": "crm_db",
-              "select": "\n      SELECT id, email, company\n      FROM leads\n      WHERE score IS NULL\n      ORDER BY created_at DESC\n      LIMIT 20\n    "
+              "type": "database",
+              "query": "unscored_leads",
+              "params": " return { limit: 20 } "
             },
             "reviewConfig": null,
-            "outputSchema": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "email": {
-                    "type": "string"
-                  },
-                  "company": {
-                    "type": "string"
-                  }
-                }
-              }
-            },
             "configValueKinds": {
-              "select": "sql"
+              "params": "ts"
             }
           },
           {
@@ -108,20 +91,19 @@
           {
             "id": "id-6",
             "name": "save_top_score",
-            "type": "postgres",
+            "type": "database",
             "label": "Save top score",
             "config": {
-              "type": "postgres",
-              "postgres": "crm_db",
-              "insert": "\n      INSERT INTO lead_scores (lead_id, score, tier, scored_at)\n      VALUES ({{lead_id}}, {{score}}, {{tier}}, {{scored_at}})\n    ",
-              "params": "\n      const top = context.nodes.pick_top.output\n      return {\n        lead_id: top.id,\n        score: top.score,\n        tier: top.tier,\n        scored_at: new Date().toISOString()\n      }\n    ",
-              "condition": "\n      return context.nodes.pick_top.output.id !== \"\"\n    "
+              "type": "database",
+              "database": "crm_db",
+              "operation": "insert",
+              "condition": "\n      return context.nodes.pick_top.output.id !== \"\"\n    ",
+              "run": "\n      const top = context.nodes.pick_top.output\n      return context.db.crm_db.leadScore.create({\n        data: {\n          leadId: top.id,\n          score: top.score,\n          tier: top.tier,\n          scoredAt: new Date()\n        }\n      })\n    "
             },
             "reviewConfig": null,
             "configValueKinds": {
               "condition": "ts",
-              "insert": "sql",
-              "params": "ts"
+              "run": "ts"
             }
           }
         ],
@@ -155,76 +137,19 @@
         "enabled": true
       }
     ],
-    "secretBlocks": [
+    "secretBlocks": [],
+    "authBlocks": [],
+    "databaseBlocks": [
       {
         "id": "id-11",
-        "name": "db_creds",
-        "label": "Database",
-        "vars": ["DATABASE_URL"]
-      }
-    ],
-    "authBlocks": [],
-    "postgresBlocks": [
-      {
-        "id": "id-12",
         "name": "crm_db",
-        "secretsRef": "db_creds",
-        "connection": "DATABASE_URL",
-        "connectionIsLiteral": false,
-        "tables": [
-          {
-            "name": "leads",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "email": {
-                  "type": "string"
-                },
-                "company": {
-                  "type": "string"
-                },
-                "score": {
-                  "type": "number"
-                },
-                "status": {
-                  "type": "string"
-                },
-                "created_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              },
-              "required": ["id", "email"]
-            }
-          },
-          {
-            "name": "lead_scores",
-            "schema": {
-              "type": "object",
-              "properties": {
-                "lead_id": {
-                  "type": "string"
-                },
-                "score": {
-                  "type": "number"
-                },
-                "tier": {
-                  "type": "string"
-                },
-                "scored_at": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              }
-            }
-          }
-        ]
+        "label": "CRM Database",
+        "schema": "\n    model Lead {\n      id        String   @id\n      email     String\n      company   String?\n      score     Float?\n      status    String?\n      createdAt DateTime @default(now()) @map(\"created_at\")\n\n      @@map(\"leads\")\n    }\n\n    model LeadScore {\n      id       String   @id @default(uuid())\n      leadId   String   @map(\"lead_id\")\n      score    Float\n      tier     String\n      scoredAt DateTime @map(\"scored_at\")\n\n      @@map(\"lead_scores\")\n    }\n  ",
+        "schemaChecksum": "a8c86275c1263022bbcf815346f241889a451c2b9a158f6d1e01a66af95f3abf",
+        "connectionRef": "crm_account",
+        "connections": []
       }
     ],
-    "databaseBlocks": [],
     "databaseMigrations": [],
     "diskBlocks": [],
     "computerBlocks": [],
@@ -232,9 +157,40 @@
     "skillBlocks": [],
     "agentBlocks": [],
     "decisionBlocks": [],
-    "queryBlocks": [],
+    "queryBlocks": [
+      {
+        "id": "id-12",
+        "name": "unscored_leads",
+        "label": "Unscored leads",
+        "database": "crm_db",
+        "sql": "SELECT id, email, company\n    FROM leads\n    WHERE score IS NULL\n    ORDER BY created_at DESC\n    LIMIT {{limit}}",
+        "params": ["limit"],
+        "output": {
+          "type": "object",
+          "required": ["id", "email"],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "email": {
+              "type": "string"
+            },
+            "company": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    ],
     "channelBlocks": [],
-    "connectionBlocks": [],
+    "connectionBlocks": [
+      {
+        "id": "id-13",
+        "name": "crm_account",
+        "label": "CRM database",
+        "provider": "postgres"
+      }
+    ],
     "mcpBlocks": [],
     "networkBlocks": [],
     "connectorBlocks": [],
@@ -247,6 +203,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "6a1c98ffaee272fc9770b70e70a57702738e09aa377b96cc439a11bc38d1baab",
-  "sourceFingerprint": "08450a60841f1e26b8739fbd118a57c0ab6c9257dec5f336f8a9cddbcca421e5"
+  "definitionFingerprint": "77e0357e26fc5ed10a11b04ffcc1034b14d0d650323509a86c9083d03e84b19c",
+  "sourceFingerprint": "9cd386e1d3acbb8d8abf7b855ac1cd940a6e2e4f31c03b04e58d37664cace22a"
 }

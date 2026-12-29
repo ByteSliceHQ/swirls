@@ -1,4 +1,5 @@
-import { BRACE_PLACEHOLDER_RE } from '../postgres/sql-utils'
+/** `{{name}}` placeholders in SQL strings. */
+const BRACE_PLACEHOLDER_RE = /\{\{([a-zA-Z_][a-zA-Z0-9_]*)\}\}/g
 
 /** Ordered unique `{{name}}` placeholders from a SQL string. */
 export function extractSqlParams(sql: string): string[] {

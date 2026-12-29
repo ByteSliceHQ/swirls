@@ -85,9 +85,10 @@ export interface DatabaseModelSettingsDecl {
 }
 
 /**
- * Top-level `database` block: a Swirls-managed Postgres whose schema is declared
- * in the Prisma schema language inside an `@prisma` island. Distinct from the
- * `postgres` block, which is a bring-your-own database the customer operates.
+ * Top-level `database` block: a Postgres whose schema is declared in the Prisma
+ * schema language inside an `@prisma` island. Swirls provisions and migrates it,
+ * unless `connection:` names an account: then the customer owns the database, the
+ * schema describes what is already there, and Swirls never changes its structure.
  */
 export interface DatabaseDecl {
   /** Set by deploy bundle / tooling; not produced by the parser. */
@@ -102,6 +103,9 @@ export interface DatabaseDecl {
   schemaSource: string
   /** Set when the schema was defined via an `@prisma { }` block (for LSP). */
   schemaBlock?: PrismaBlockInfo
+  /** `connection: <name>`: the `connection` block of the customer's own database. */
+  connectionRef?: string
+  connectionRefRange?: SourceRange
   /** Nested named connections declared inside this database block. */
   connections: DatabaseConnectionDecl[]
   /** `model <Name> { … }` settings for models of the schema. */

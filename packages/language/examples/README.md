@@ -70,7 +70,7 @@
 
 | File | What it shows |
 |------|----------------|
-| **postgres.swirls** | Top-level `postgres { table { schema: … } }`, `type: postgres` `select:` / `insert:` / `update:` / `delete:`, `params:`. |
+| **connected-database.swirls** | A database you already run: `connection` with `provider: postgres`, `database` with `connection:`, and a `type: database` node that runs a `query` block. |
 | **disk.swirls** | Top-level `disk { id, region, secrets: }`, `type: disk` with `disk:` + `command:` (Swirls Cloud: Archil `disk.exec`). |
 | **vendor-keys.swirls** | Shared `PARALLEL_API_KEY`, `FIRECRAWL_API_KEY`, `RESEND_API_KEY` declarations for integration examples (one block name per key, project-wide). |
 | **parallel-web-research.swirls** | `parallel` `operation: search` and `extract`. |

@@ -150,7 +150,6 @@
     ],
     "secretBlocks": [],
     "authBlocks": [],
-    "postgresBlocks": [],
     "databaseBlocks": [],
     "databaseMigrations": [],
     "diskBlocks": [],
@@ -215,6 +214,6 @@
     "mockBlocks": [],
     "playbookBlocks": []
   },
-  "definitionFingerprint": "7d53f7dccd64010ea2168dc7690c4890cf104de44c9f5a9b61b398eab763d9ff",
+  "definitionFingerprint": "66358c440871289c6036abd3f3a274488bad44a400dd741da8c541aebb5d7790",
   "sourceFingerprint": "b9b9e81a95c57f4d54f1915ce5af9e7c1487d7c2244696a1424da062135fb85e"
 }

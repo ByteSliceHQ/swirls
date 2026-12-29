@@ -6,7 +6,7 @@ import type {
   JsonSchemaLiteral,
   MigrationDecl,
   NodeDecl,
-  PostgresDecl,
+  QueryDecl,
   StreamDecl,
   SwirlsFile,
   WorkflowDecl,
@@ -26,7 +26,7 @@ import {
 import type { WorkspaceResourceIndex } from '@swirls/language/workspace'
 
 import { integrationOutputTypeString, type WorkspaceFileReader } from './integration-types'
-import { inferOutputTypeForNode } from './postgres-types'
+import { inferOutputTypeForNode } from './node-output-types'
 import { type DbClientScopeKind, renderDbContextField } from './prisma-client-types'
 
 export { getRootNode } from '@swirls/language'
@@ -34,10 +34,7 @@ export {
   integrationParamsReturnTypePreamble,
   integrationParamsReturnTypeString,
 } from './integration-types'
-export {
-  getPostgresPlaceholderTsTypeString,
-  postgresParamsReturnTypeString,
-} from './postgres-types'
+export { queryParamsReturnTypeString } from './node-output-types'
 
 export function getNamedSchemaMap(
   fileAst: SwirlsFile | undefined,
@@ -466,7 +463,7 @@ function leafPartialOutputsTsType(
 
 function inferNodeOutputType(
   node: NodeDecl | undefined,
-  postgresBlocks: PostgresDecl[],
+  queries: QueryDecl[],
   connections: ConnectionDecl[] = [],
   actions: SwirlsFile['actions'] = [],
   workspace?: WorkspaceResourceIndex,
@@ -480,7 +477,7 @@ function inferNodeOutputType(
     return integrationOutputTypeString(node, connections, actions, workspace, readWorkspaceFile)
   }
 
-  return inferOutputTypeForNode(node, postgresBlocks)
+  return inferOutputTypeForNode(node, queries)
 }
 
 /**
@@ -495,7 +492,7 @@ export function generateContextTypePreamble(
   graph: WorkflowDecl,
   nodeName: string,
   allWorkflows: WorkflowDecl[],
-  postgresBlocks: PostgresDecl[] = [],
+  queries: QueryDecl[] = [],
   streams: StreamDecl[] = [],
   loopParent?: NodeDecl,
   /** `while` node when typing `condition` / `update` on the parent graph */
@@ -534,14 +531,7 @@ export function generateContextTypePreamble(
   const hasRootOutput = rootOutputLit !== undefined && typeof rootOutputLit === 'object'
 
   const inferredRootOutput = !hasRootOutput
-    ? inferNodeOutputType(
-        rootNode,
-        postgresBlocks,
-        connections,
-        actions,
-        workspace,
-        readWorkspaceFile,
-      )
+    ? inferNodeOutputType(rootNode, queries, connections, actions, workspace, readWorkspaceFile)
     : undefined
 
   if (hasRootInput) {
@@ -695,7 +685,7 @@ export function generateContextTypePreamble(
       } else {
         const inferred = inferNodeOutputType(
           node,
-          postgresBlocks,
+          queries,
           connections,
           actions,
           workspace,
@@ -896,7 +886,7 @@ declare const reviews: SwirlsContext['reviews']
 export function generateStreamBlockContextPreamble(
   graph: WorkflowDecl,
   allWorkflows: WorkflowDecl[],
-  postgresBlocks: PostgresDecl[] = [],
+  queries: QueryDecl[] = [],
   streams: StreamDecl[] = [],
   fileAst?: SwirlsFile,
   connections: ConnectionDecl[] = [],
@@ -927,14 +917,7 @@ export function generateStreamBlockContextPreamble(
   const hasRootOutput = rootOutputLit !== undefined && typeof rootOutputLit === 'object'
 
   const inferredRootOutput = !hasRootOutput
-    ? inferNodeOutputType(
-        rootNode,
-        postgresBlocks,
-        connections,
-        actions,
-        workspace,
-        readWorkspaceFile,
-      )
+    ? inferNodeOutputType(rootNode, queries, connections, actions, workspace, readWorkspaceFile)
     : undefined
 
   if (hasRootInput && rootNode) {
@@ -1049,7 +1032,7 @@ export function generateStreamBlockContextPreamble(
       } else {
         const inferred = inferNodeOutputType(
           node,
-          postgresBlocks,
+          queries,
           connections,
           actions,
           workspace,

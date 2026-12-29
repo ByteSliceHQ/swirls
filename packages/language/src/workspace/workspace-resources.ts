@@ -17,7 +17,6 @@ import type { IdentityDecl } from '../identity/ast'
 import type { McpDecl } from '../mcp/ast'
 import type { OperationDecl } from '../operation/ast'
 import { type ParseResult, parse as parseSource } from '../parser'
-import type { PostgresDecl } from '../postgres/ast'
 import type { QueryDecl } from '../query/ast'
 import { resolveNamedSchemasFromDecls } from '../schema'
 import type { SkillDecl } from '../skill/ast'
@@ -58,7 +57,6 @@ export type WorkspaceResourceIndex = {
   connections: ResourceDeclMap
   /** Top-level `action` block declaration sites. */
   actions: ResourceDeclMap
-  postgres: ResourceDeclMap
   /** Top-level `database` block declaration sites. */
   databases: ResourceDeclMap
   /** Top-level `migration` block declaration sites. */
@@ -103,8 +101,6 @@ export type WorkspaceResourceIndex = {
   schemaLiterals: Map<string, JsonSchemaLiteral>
   /** Workflow bodies for cross-file validation (last declaration wins if duplicates; doctor reports dupes). */
   workflowBlocks: Map<string, WorkflowDecl>
-  /** Postgres block bodies for cross-file node validation. */
-  postgresBlocks: Map<string, PostgresDecl>
   /** Database block bodies for cross-file `migration` reference validation. */
   databaseBlocks: Map<string, DatabaseDecl>
   /** Disk block bodies for cross-file node validation. */
@@ -195,7 +191,6 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     auths: emptyDeclMap(),
     connections: emptyDeclMap(),
     actions: emptyDeclMap(),
-    postgres: emptyDeclMap(),
     databases: emptyDeclMap(),
     migrations: emptyDeclMap(),
     disk: emptyDeclMap(),
@@ -222,7 +217,6 @@ export function emptyWorkspaceResourceIndex(): WorkspaceResourceIndex {
     secrets: new Map(),
     schemaLiterals: new Map(),
     workflowBlocks: new Map(),
-    postgresBlocks: new Map(),
     databaseBlocks: new Map(),
     diskBlocks: new Map(),
     computerBlocks: new Map(),
@@ -289,7 +283,6 @@ const RESOURCE_MAP_KINDS: Array<{
     | 'auths'
     | 'connections'
     | 'actions'
-    | 'postgres'
     | 'databases'
     | 'migrations'
     | 'disk'
@@ -321,7 +314,6 @@ const RESOURCE_MAP_KINDS: Array<{
   { key: 'auths', label: 'auth' },
   { key: 'connections', label: 'connection' },
   { key: 'actions', label: 'action' },
-  { key: 'postgres', label: 'postgres' },
   { key: 'databases', label: 'database' },
   { key: 'migrations', label: 'migration' },
   { key: 'disk', label: 'disk' },
@@ -443,11 +435,6 @@ export function buildWorkspaceResourceIndex(args: {
     for (const a of ast.actions ?? []) {
       pushSite(idx.actions, a.name, siteFromRange(relativePath, a.range))
       idx.actionBlocks.set(a.name, a)
-    }
-
-    for (const p of ast.postgres ?? []) {
-      pushSite(idx.postgres, p.name, siteFromRange(relativePath, p.range))
-      idx.postgresBlocks.set(p.name, p)
     }
 
     for (const db of ast.databases ?? []) {

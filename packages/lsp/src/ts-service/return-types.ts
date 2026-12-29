@@ -1,7 +1,7 @@
 import type {
   ConfigValue,
   NodeDecl,
-  PostgresDecl,
+  QueryDecl,
   StreamDecl,
   StreamVersionDecl,
   SwirlsFile,
@@ -18,7 +18,7 @@ import {
   getRootNode,
   integrationParamsReturnTypePreamble,
   integrationParamsReturnTypeString,
-  postgresParamsReturnTypeString,
+  queryParamsReturnTypeString,
   resolveNodeDecision,
 } from './context-types'
 import type { WorkspaceFileReader } from './integration-types'
@@ -28,7 +28,7 @@ interface TsBlockForReturnType {
   configKey: string
   node: NodeDecl
   allWorkflows: WorkflowDecl[]
-  postgresBlocks?: PostgresDecl[]
+  queries?: QueryDecl[]
   connections?: SwirlsFile['connections']
   actions?: SwirlsFile['actions']
   workspace?: WorkspaceResourceIndex
@@ -213,7 +213,7 @@ export function getExpectedReturnTypePreamble(block: TsBlockForReturnType): stri
  * - prompt + ai node: string; string | string[] when the node's kind is embed
  * - router + switch node: union of case label string literals
  * - code + node with outputSchema: outputSchema type
- * - params + postgres node: object type from table schema and {{placeholders}} (select, insert, update, delete)
+ * - params + database node: a value for each {{name}} of its query block
  * - objective + parallel node: string
  * - query + search node: string
  * - searchQueries + parallel node: string[]
@@ -323,8 +323,8 @@ export function getExpectedReturnType(block: TsBlockForReturnType): string | und
     }
 
     case 'params': {
-      if (block.postgresBlocks && block.node.type === 'postgres') {
-        return postgresParamsReturnTypeString(block.node, block.postgresBlocks)
+      if (block.queries && block.node.type === 'database') {
+        return queryParamsReturnTypeString(block.node, block.queries)
       }
 
       if (block.node.type === 'integration') {

@@ -20,7 +20,6 @@ import type { MockDecl } from './mock/ast'
 import type { NetworkDecl } from './network/ast'
 import type { OperationDecl } from './operation/ast'
 import type { PlaybookDecl } from './playbook/ast'
-import type { PostgresDecl } from './postgres/ast'
 import type { QueryDecl } from './query/ast'
 import type { PolicyDecl, RoleDecl } from './rbac/ast'
 import type { SkillDecl } from './skill/ast'
@@ -75,7 +74,20 @@ export type {
   NetworkNamedExposureRef,
 } from './network/ast'
 export type { OperationCommandDecl, OperationDecl } from './operation/ast'
-export type { PostgresDecl, PostgresTableDecl, SqlBlock, TsBlock } from './postgres/ast'
+
+export interface TsBlock {
+  code: string
+  range: SourceRange
+  innerRange: SourceRange
+  sourcePath?: string
+  sourcePathRange?: SourceRange
+}
+
+export interface SqlBlock {
+  code: string
+  range: SourceRange
+  innerRange: SourceRange
+}
 export type {
   ClaimCondition,
   DatabaseGrantFields,
@@ -536,7 +548,6 @@ export interface SwirlsFile {
   triggers: TriggerDecl[]
   secrets: SecretsDecl[]
   auths: AuthDecl[]
-  postgres: PostgresDecl[]
   /** Swirls-managed Postgres databases declared with an `@prisma` schema island. */
   databases: DatabaseDecl[]
   /** Data-migration transforms run in order against a managed `database`. */

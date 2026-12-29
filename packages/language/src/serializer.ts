@@ -38,7 +38,6 @@ import type {
   NodeDecl,
   PolicyDecl,
   PolicyGrant,
-  PostgresDecl,
   ReviewConfigKind,
   RoleDecl,
   ScheduleDecl,
@@ -1308,53 +1307,6 @@ function serializeEdge(e: EdgeDecl): string {
   return `${indent}${e.source} -> ${e.target}\n`
 }
 
-function serializePostgres(r: PostgresDecl): string {
-  const lines: string[] = []
-
-  if (r.label != null && r.label !== '') {
-    lines.push(`  label: ${escapeString(r.label)}`)
-  }
-
-  if (r.secretsRef != null && r.secretsRef !== '') {
-    lines.push(`  secrets: ${r.secretsRef}`)
-  }
-
-  if (r.connectionIsLiteral) {
-    lines.push(`  connection: ${escapeString(r.connection)}`)
-  } else if (r.connection) {
-    lines.push(`  connection: ${r.connection}`)
-  }
-
-  if (r.networkRef != null) {
-    lines.push(`  network: ${r.networkRef}`)
-  }
-
-  for (const t of r.tables) {
-    const tableLines: string[] = []
-
-    if (t.schemaBlock != null) {
-      tableLines.push(
-        `    schema: ${fenced(t.schemaBlock.lang ?? 'json', t.schemaBlock.code, '    ')}`,
-      )
-    } else if (t.schema != null) {
-      const json = JSON.stringify(t.schema, null, 2)
-
-      tableLines.push(
-        '    schema: @json {\n' +
-          json
-            .split('\n')
-            .map((line) => `      ${line}`)
-            .join('\n') +
-          '\n    }',
-      )
-    }
-
-    lines.push(`\n  table ${t.name} {\n${tableLines.join('\n')}\n  }`)
-  }
-
-  return `postgres ${r.name} {\n${lines.join('\n')}\n}\n`
-}
-
 const BARE_WORD = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 function serializeName(name: string): string {
@@ -1481,6 +1433,10 @@ function serializeDatabase(d: DatabaseDecl): string {
 
   if (d.description != null) {
     lines.push(`  description: ${escapeString(d.description)}`)
+  }
+
+  if (d.connectionRef !== undefined) {
+    lines.push(`  connection: ${d.connectionRef}`)
   }
 
   lines.push(`  schema: ${fenced('prisma', d.schemaSource, '  ')}`)
@@ -2951,10 +2907,6 @@ export function serialize(ast: SwirlsFile): string {
 
   for (const a of ast.actions ?? []) {
     parts.push(withDoc(a, serializeAction(a)))
-  }
-
-  for (const r of ast.postgres ?? []) {
-    parts.push(withDoc(r, serializePostgres(r)))
   }
 
   for (const d of ast.databases ?? []) {

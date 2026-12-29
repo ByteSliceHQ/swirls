@@ -365,7 +365,6 @@ function emptySwirlsFile(): SwirlsFile {
     triggers: [],
     secrets: [],
     auths: [],
-    postgres: [],
     databases: [],
     migrations: [],
     disk: [],
@@ -494,7 +493,6 @@ export function mergeMounts(
       take('trigger', ast.triggers, merged.triggers)
       take('secret', ast.secrets, merged.secrets)
       take('auth', ast.auths, merged.auths)
-      take('postgres', ast.postgres, merged.postgres)
       take('database', ast.databases, merged.databases)
       take('migration', ast.migrations, merged.migrations)
       take('disk', ast.disk, merged.disk)
@@ -1090,19 +1088,6 @@ export function buildDefinitionPayloadWithSites(
     }
   })
 
-  const postgresBlocks = (stripped.postgres ?? []).map((p) => ({
-    id: blockId('postgres', merged.postgres, p.name),
-    name: p.name,
-    secretsRef: p.secretsRef,
-    connection: p.connection,
-    connectionIsLiteral: p.connectionIsLiteral,
-    ...(p.networkRef !== undefined ? { networkRef: p.networkRef } : {}),
-    tables: p.tables.map((t) => ({
-      name: t.name,
-      schema: t.schema,
-    })),
-  }))
-
   const databaseBlocks = (stripped.databases ?? []).map((d) => {
     const schema = d.schemaSource ?? ''
 
@@ -1119,6 +1104,7 @@ export function buildDefinitionPayloadWithSites(
       description: d.description,
       schema,
       schemaChecksum: sha256Hex(schema),
+      ...(d.connectionRef !== undefined ? { connectionRef: d.connectionRef } : {}),
       connections: (d.connections ?? []).map((connection) => ({
         id: ids(connectionSite(d.name, connection.name), mountIn(merged.databases, d.name)),
         name: connection.name,
@@ -1754,7 +1740,6 @@ export function buildDefinitionPayloadWithSites(
     triggers,
     secretBlocks,
     authBlocks,
-    postgresBlocks,
     databaseBlocks,
     databaseMigrations,
     diskBlocks,

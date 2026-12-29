@@ -1,11 +1,10 @@
-import type { Position } from 'vscode-languageserver'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 
 import {
   type DatabaseDecl,
   type MigrationDecl,
   type NodeDecl,
-  type PostgresDecl,
+  type QueryDecl,
   type SourceRange,
   type StreamDecl,
   type StreamVersionDecl,
@@ -96,7 +95,7 @@ export function buildStandaloneTsBlockInfoFromBindings(
         graph: UNBOUND_STANDALONE_WORKFLOW,
         node: UNBOUND_NODE,
         allWorkflows: [],
-        postgresBlocks: [],
+        queries: [],
         streams: [],
       },
       ambiguous: false,
@@ -115,7 +114,7 @@ export function buildStandaloneTsBlockInfoFromBindings(
       graph: b.graph,
       node: b.node,
       allWorkflows: b.allWorkflows,
-      postgresBlocks: b.postgresBlocks ?? [],
+      queries: b.queries ?? [],
       streams: b.streams ?? [],
       streamDecl: b.streamDecl,
       streamVersionDecl: b.streamVersionDecl,
@@ -139,8 +138,8 @@ export interface TsBlockInfo {
   node: NodeDecl
   /** All graphs in the file; used to resolve subgraph output types. */
   allWorkflows: WorkflowDecl[]
-  /** Postgres block declarations from the file; used to infer select/insert/update/delete output types. */
-  postgresBlocks: PostgresDecl[]
+  /** Query blocks of the file; a database node that runs one returns its rows. */
+  queries: QueryDecl[]
   /** Top-level stream blocks; used to type `type: stream` node output from referenced JSON Schema. */
   streams: StreamDecl[]
   /** Set when this block is inside `stream { versions { vN { ... }}}` (condition / prepare under a specific version). */
@@ -209,7 +208,7 @@ function collectTsBlocksFromGraph(
   readWorkspaceFile?: WorkspaceFileReader,
 ): TsBlockInfo[] {
   const blocks: TsBlockInfo[] = []
-  const pgBlocks = ast.postgres ?? []
+  const queries = ast.queries ?? []
   const streamDecls = ast.streams ?? []
   const allWorkflows = mergedWorkflowDecls(ast, workspace)
 
@@ -231,7 +230,7 @@ function collectTsBlocksFromGraph(
           graph,
           node,
           allWorkflows,
-          postgresBlocks: pgBlocks,
+          queries,
           streams: streamDecls,
           loopParent,
           loopHost,
@@ -286,7 +285,7 @@ export function collectTsBlocks(
   },
 ): TsBlockInfo[] {
   const blocks: TsBlockInfo[] = []
-  const pgBlocks = ast.postgres ?? []
+  const queries = ast.queries ?? []
   const streamDecls = ast.streams ?? []
   const connections = integrationConnectionsForAst(ast, opts?.workspace)
   const actions = integrationActionsForAst(ast, opts?.workspace)
@@ -322,7 +321,7 @@ export function collectTsBlocks(
         graph: UNBOUND_STANDALONE_WORKFLOW,
         node: UNBOUND_NODE,
         allWorkflows: ast.workflows,
-        postgresBlocks: pgBlocks,
+        queries,
         streams: streamDecls,
         fileAst: ast,
         databases,
@@ -361,7 +360,7 @@ export function collectTsBlocks(
             graph: workflowForBlock,
             node: rootNode,
             allWorkflows,
-            postgresBlocks: pgBlocks,
+            queries,
             streams: streamDecls,
             streamDecl: stream,
             streamVersionDecl: sv,
@@ -400,46 +399,6 @@ export function positionInRange(line: number, character: number, range: SourceRa
   return true
 }
 
-/**
- * 0-based offset within `innerRange` text (matches `code` length) for a document position, or null.
- */
-export function offsetInInnerRangeCode(
-  document: TextDocument,
-  position: Position,
-  innerRange: SourceRange,
-  codeLength: number,
-): number | null {
-  if (!positionInRange(position.line, position.character, innerRange)) {
-    return null
-  }
-
-  const start = {
-    line: innerRange.start.line - 1,
-    character: innerRange.start.column - 1,
-  }
-
-  const end = {
-    line: innerRange.end.line - 1,
-    character: innerRange.end.column - 1,
-  }
-
-  const dStart = document.offsetAt(start)
-  const dPos = document.offsetAt(position)
-  const dEnd = document.offsetAt(end)
-
-  if (dPos < dStart || dPos > dEnd) {
-    return null
-  }
-
-  const off = dPos - dStart
-
-  if (off < 0 || off > codeLength) {
-    return null
-  }
-
-  return off
-}
-
 /** Pull in DOM typings (URLSearchParams, URL, etc.) for every virtual @ts file without fighting LanguageService default-lib resolution. */
 const VIRTUAL_TS_DOM_REFERENCE = '/// <reference lib="dom" />\n'
 
@@ -467,7 +426,7 @@ function getPreambleAndWrapper(block: TsBlockInfo): {
         ? generateStreamBlockContextPreamble(
             block.referencedWorkflow,
             block.allWorkflows,
-            block.postgresBlocks,
+            block.queries,
             block.streams,
             block.fileAst,
             block.connections,
@@ -480,7 +439,7 @@ function getPreambleAndWrapper(block: TsBlockInfo): {
           block.graph,
           block.nodeName,
           block.allWorkflows,
-          block.postgresBlocks,
+          block.queries,
           block.streams,
           block.loopParent,
           block.loopHost,

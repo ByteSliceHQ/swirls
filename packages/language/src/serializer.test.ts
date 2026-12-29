@@ -722,64 +722,6 @@ stream out {
     })
   })
 
-  describe('postgres blocks', () => {
-    test('round-trip: valid-postgres.swirls parses → serializes → re-parses with matching AST', () => {
-      const source = fs.readFileSync(
-        path.join(import.meta.dir, '__fixtures__', 'valid-postgres.swirls'),
-        'utf8',
-      )
-
-      const { ast: ast1, errors: e1 } = parse(source)
-      expect(e1).toEqual([])
-
-      const serialized = serialize(ast1)
-      const { ast: ast2, errors: e2 } = parse(serialized)
-      expect(e2).toEqual([])
-
-      expect(ast2.postgres.length).toBe(ast1.postgres.length)
-      const r1 = ast1.postgres[0]!
-      const r2 = ast2.postgres[0]!
-      expect(r2.name).toBe(r1.name)
-      expect(r2.secretsRef).toBe(r1.secretsRef)
-      expect(r2.connection).toBe(r1.connection)
-      expect(r2.connectionIsLiteral).toBe(r1.connectionIsLiteral)
-      expect(r2.tables.length).toBe(r1.tables.length)
-
-      for (let i = 0; i < r1.tables.length; i++) {
-        expect(r2.tables[i]?.name).toBe(r1.tables[i]?.name)
-      }
-    })
-
-    test('serialized output contains expected postgres syntax', () => {
-      const source = fs.readFileSync(
-        path.join(import.meta.dir, '__fixtures__', 'valid-postgres.swirls'),
-        'utf8',
-      )
-
-      const { ast } = parse(source)
-      const out = serialize(ast)
-      expect(out).toContain('postgres my_db {')
-      expect(out).not.toContain('resource my_db')
-      expect(out).toContain('secrets: db_credentials')
-      expect(out).toContain('connection: PG_CONNECTION_STRING')
-      expect(out).toContain('table leads {')
-      expect(out).toContain('table audit_log {')
-    })
-
-    test('literal connection string serialized with quotes', () => {
-      const source = `
-postgres db {
-  connection: "postgres://localhost/mydb"
-  table t { schema: @json { { "type": "object", "properties": { "a": { "type": "string" } } } } }
-}
-`
-
-      const { ast } = parse(source)
-      const out = serialize(ast)
-      expect(out).toContain('connection: "postgres://localhost/mydb"')
-    })
-  })
-
   describe('form visibility round-trip', () => {
     test('serializes `visibility: public` and re-parses', () => {
       const source = `

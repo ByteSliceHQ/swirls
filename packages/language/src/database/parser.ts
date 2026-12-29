@@ -1,6 +1,6 @@
 /**
  * Parsing functions for `database` and `migration` blocks. Called from the main
- * parser via delegation, mirroring the postgres/view resource parsers.
+ * parser via delegation, mirroring the view resource parser.
  */
 
 import type { ConfigValue, SourceRange } from '../ast'
@@ -25,8 +25,8 @@ function rangeFromTokens(start: Token, end: Token): SourceRange {
   }
 }
 
-/** Skip a nested `keyword name { ... }` block starting at the current keyword token. */
-function skipNamedNestedBlock(d: ResourceParserDelegate): void {
+/** Skip a `keyword name { ... }` block starting at the current keyword token. */
+export function skipNamedBlock(d: ResourceParserDelegate): void {
   d.advance()
   d.advance()
 
@@ -462,13 +462,11 @@ function parseModelSettings(
   return settings
 }
 
-function parseDatabaseConnectionDecl(d: ResourceParserDelegate): DatabaseConnectionDecl | null {
-  const start = d.expect('keyword')
-
-  if (!start || (start.value as string) !== 'connection') {
-    return null
-  }
-
+/** `connection <name> { … }`, after its keyword `start`. */
+function parseDatabaseConnectionDecl(
+  d: ResourceParserDelegate,
+  start: Token,
+): DatabaseConnectionDecl | null {
   const nameTok = d.advance()
 
   if (!nameTok || (nameTok.kind !== 'identifier' && nameTok.kind !== 'keyword')) {
@@ -570,6 +568,8 @@ export function parseDatabaseBlock(
   let description: string | undefined
   let schemaSource = ''
   let schemaBlock: PrismaBlockInfo | undefined
+  let connectionRef: string | undefined
+  let connectionRefRange: SourceRange | undefined
   const connections: DatabaseConnectionDecl[] = []
   const models: DatabaseModelSettingsDecl[] = []
   let modelDoc: string | undefined
@@ -606,12 +606,31 @@ export function parseDatabaseBlock(
         t,
       )
 
-      skipNamedNestedBlock(d)
+      skipNamedBlock(d)
       continue
     }
 
     if (t.kind === 'keyword' && t.value === 'connection') {
-      const connectionDecl = parseDatabaseConnectionDecl(d)
+      d.advance()
+
+      // `connection: shop_db` names the customer's own database; `connection app { … }`
+      // declares a connection string of one Swirls manages.
+      if (d.expect('colon')) {
+        const refTok = d.peek()
+
+        if (refTok?.kind === 'identifier' || refTok?.kind === 'keyword') {
+          d.advance()
+          connectionRef = String(refTok.value)
+          connectionRefRange = { ...refTok.range }
+        } else {
+          d.error('database connection must be a connection block name', refTok)
+          skipAnyValue(d)
+        }
+
+        continue
+      }
+
+      const connectionDecl = parseDatabaseConnectionDecl(d, t)
 
       if (connectionDecl) {
         connections.push(connectionDecl)
@@ -686,6 +705,7 @@ export function parseDatabaseBlock(
     docComment,
     schemaSource,
     schemaBlock,
+    ...(connectionRef !== undefined ? { connectionRef, connectionRefRange } : {}),
     connections,
     ...(models.length > 0 ? { models } : {}),
     range: rangeFromTokens(start, end ?? nameTok),

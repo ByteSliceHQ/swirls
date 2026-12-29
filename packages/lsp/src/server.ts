@@ -68,11 +68,7 @@ import {
   getPrismaBlockHover,
 } from './prisma-service/host'
 import { getReferences } from './references'
-import {
-  collectSqlBlocks,
-  findBracePlaceholderKeyAtCodeOffset,
-  findSqlBlockAtPosition,
-} from './sql-service/blocks'
+import { collectSqlBlocks } from './sql-service/blocks'
 import { getSqlCompletions } from './sql-service/completions'
 import { getSqlBlockDiagnostics } from './sql-service/validation'
 import {
@@ -88,7 +84,6 @@ import {
   getVirtualDiagnostics,
   toDocumentDiagnostics,
 } from './ts-service/block-diagnostics'
-import { getPostgresPlaceholderTsTypeString } from './ts-service/context-types'
 import { createLanguageServiceFromMap, virtualUriForBlock } from './ts-service/host'
 import type { WorkspaceFileReader } from './ts-service/integration-types'
 import { getExpectedReturnType } from './ts-service/return-types'
@@ -97,7 +92,6 @@ import {
   buildVirtualTsContent,
   collectJsonBlocks,
   collectTsBlocks,
-  offsetInInnerRangeCode,
   originalToVirtual,
   positionInRange,
   type TsBlockInfo,
@@ -118,7 +112,7 @@ let workspaceFolderChangesSupported = false
 
 /**
  * Per-workspace-folder cache of the resource index used for cross-file validation
- * (stream / graph / schema / auth / postgres / secret references). Cleared whenever any
+ * (stream / graph / schema / auth / secret references). Cleared whenever any
  * `.swirls` document changes so edits to one file are reflected in another's diagnostics.
  *
  * Keyed by absolute workspace folder fs path.
@@ -1352,54 +1346,6 @@ connection.onHover((params) => {
                   line: params.position.line,
                   character: startChar + 6,
                 },
-              },
-            }
-          }
-        }
-      }
-
-      const sqlBlocks = collectSqlBlocks(result.ast)
-
-      const sqlBlock = findSqlBlockAtPosition(
-        sqlBlocks,
-        params.position.line,
-        params.position.character,
-      )
-
-      if (
-        sqlBlock &&
-        sqlBlock.node.type === 'postgres' &&
-        (sqlBlock.sqlField === 'select' ||
-          sqlBlock.sqlField === 'insert' ||
-          sqlBlock.sqlField === 'update' ||
-          sqlBlock.sqlField === 'delete')
-      ) {
-        const off = offsetInInnerRangeCode(
-          doc,
-          params.position,
-          sqlBlock.innerRange,
-          sqlBlock.code.length,
-        )
-
-        if (off !== null) {
-          const key = findBracePlaceholderKeyAtCodeOffset(sqlBlock.code, off)
-
-          if (key) {
-            const tsType = getPostgresPlaceholderTsTypeString(
-              sqlBlock.node,
-              sqlBlock.postgresBlocks,
-              key,
-            )
-
-            const typeLine =
-              tsType !== undefined
-                ? `\`${tsType}\``
-                : '`unknown` (not in declared table row schema)'
-
-            return {
-              contents: {
-                kind: 'markdown',
-                value: `\`{{${key}}}\`\n\n**Type:** ${typeLine}`,
               },
             }
           }

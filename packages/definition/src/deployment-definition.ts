@@ -509,22 +509,6 @@ export const deploymentDefinitionAuthBlockSchema = z.object({
   config: z.record(z.string(), z.string()),
 })
 
-export const deploymentDefinitionPostgresBlockSchema = z.object({
-  id: uuidLike,
-  name: z.string(),
-  secretsRef: z.string().optional(),
-  connection: z.string(),
-  connectionIsLiteral: z.boolean(),
-  /** Optional private connectivity realm for this external database. */
-  networkRef: z.string().min(1).optional(),
-  tables: z.array(
-    z.object({
-      name: z.string(),
-      schema: z.record(z.string(), z.unknown()),
-    }),
-  ),
-})
-
 export const deploymentDefinitionDatabaseConnectionSchema = z.object({
   id: uuidLike,
   name: z.string(),
@@ -533,7 +517,8 @@ export const deploymentDefinitionDatabaseConnectionSchema = z.object({
 })
 
 /**
- * A Swirls-managed Postgres database. The `schema` is the `@prisma` island
+ * A Postgres database: one Swirls manages, or the customer's own when it has a
+ * `connectionRef`. The `schema` is the `@prisma` island
  * source verbatim; `schemaChecksum` is the sha256 hex of that text, used by the
  * post-deploy migration workflow to detect schema drift.
  */
@@ -546,6 +531,11 @@ export const deploymentDefinitionDatabaseBlockSchema = z.object({
   schema: z.string(),
   /** sha256 hex of the schema text. */
   schemaChecksum: z.string(),
+  /**
+   * The `connection` block of the customer's own database. Absent for a database
+   * Swirls provisions. A runtime never changes the structure of one that has it.
+   */
+  connectionRef: z.string().min(1).optional(),
   /** Declared named connections for direct application access. */
   connections: z.array(deploymentDefinitionDatabaseConnectionSchema).default([]),
   /**
@@ -1288,8 +1278,7 @@ export const deploymentDefinitionSchema = z
     triggers: z.array(deploymentDefinitionTriggerSchema).optional(),
     secretBlocks: z.array(deploymentDefinitionSecretBlockSchema).optional(),
     authBlocks: z.array(deploymentDefinitionAuthBlockSchema).optional(),
-    postgresBlocks: z.array(deploymentDefinitionPostgresBlockSchema).optional(),
-    /** Swirls-managed Postgres databases (`database name { schema: @prisma … }`). */
+    /** Postgres databases (`database name { schema: @prisma … }`), ours or a customer's. */
     databaseBlocks: z.array(deploymentDefinitionDatabaseBlockSchema).optional(),
     /** Declared data migrations for managed databases (`migration name { … }`). */
     databaseMigrations: z.array(deploymentDefinitionDatabaseMigrationSchema).optional(),
@@ -1346,7 +1335,6 @@ export const deploymentDefinitionSchema = z
       (val.triggers?.length ?? 0) +
       (val.secretBlocks?.length ?? 0) +
       (val.authBlocks?.length ?? 0) +
-      (val.postgresBlocks?.length ?? 0) +
       (val.databaseBlocks?.length ?? 0) +
       (val.databaseMigrations?.length ?? 0) +
       (val.diskBlocks?.length ?? 0) +
@@ -1918,9 +1906,6 @@ export type DeploymentDefinitionAgentSuggestion = z.infer<
   typeof deploymentDefinitionAgentSuggestionSchema
 >
 export type DeploymentDefinitionWorkflow = z.infer<typeof deploymentDefinitionWorkflowSchema>
-export type DeploymentDefinitionPostgresBlock = z.infer<
-  typeof deploymentDefinitionPostgresBlockSchema
->
 export type DeploymentDefinitionNetworkBlock = z.infer<
   typeof deploymentDefinitionNetworkBlockSchema
 >

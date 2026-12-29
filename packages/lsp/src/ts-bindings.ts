@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import type {
   DatabaseDecl,
   NodeDecl,
-  PostgresDecl,
+  QueryDecl,
   StreamDecl,
   StreamVersionDecl,
   WorkflowDecl,
@@ -23,7 +23,7 @@ export interface TsSwirlsBinding {
   graph: WorkflowDecl
   node: NodeDecl
   allWorkflows: WorkflowDecl[]
-  postgresBlocks?: PostgresDecl[]
+  queries?: QueryDecl[]
   streams?: StreamDecl[]
   /** Managed `database` blocks from the parent file; used to type `context.db`. */
   databases?: DatabaseDecl[]
@@ -96,7 +96,7 @@ export function indexDslDocument(parentUri: string, text: string): void {
           graph,
           node,
           allWorkflows: result.ast.workflows,
-          postgresBlocks: result.ast.postgres ?? [],
+          queries: result.ast.queries ?? [],
           streams: result.ast.streams ?? [],
           databases: result.ast.databases ?? [],
         })
@@ -135,7 +135,7 @@ export function indexDslDocument(parentUri: string, text: string): void {
           graph: refGraph,
           node: rootNode,
           allWorkflows: result.ast.workflows,
-          postgresBlocks: result.ast.postgres ?? [],
+          queries: result.ast.queries ?? [],
           streams: result.ast.streams ?? [],
           streamDecl: stream,
           streamVersionDecl: sv,

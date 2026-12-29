@@ -41,10 +41,6 @@ export function getSqlBlockDiagnostics(block: SqlBlockInfo, ast: SwirlsFile): Di
   const diagnostics: Diagnostic[] = []
   const range = toLspRange(block.innerRange)
 
-  if (block.sqlField !== 'query') {
-    return []
-  }
-
   const expected = getStreamNodeOutputRowSchema(block.node)
 
   if (!expected) {

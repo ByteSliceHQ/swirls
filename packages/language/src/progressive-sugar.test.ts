@@ -53,13 +53,6 @@ action lookup {
   output: @shape { found: boolean }
 }
 
-postgres local_db {
-  connection: "postgres://localhost/db"
-  table items {
-    schema: @shape { id: integer, label?: string }
-  }
-}
-
 stream shaped_stream {
   workflow: process
   version: v1
@@ -138,7 +131,6 @@ workflow process {
     expect(ast.webhooks[0]?.schemaBlock?.lang).toBe('shape')
     expect(ast.actions[0]?.inputBlock?.lang).toBe('shape')
     expect(ast.actions[0]?.outputBlock?.lang).toBe('shape')
-    expect(ast.postgres[0]?.tables[0]?.schemaBlock?.lang).toBe('shape')
     expect(ast.streams[0]?.versions[0]?.schemaBlock?.lang).toBe('shape')
     expect(ast.views[0]?.schemaBlock?.lang).toBe('shape')
     expect(ast.operations[0]?.inputSchemaBlock?.lang).toBe('shape')

@@ -572,6 +572,36 @@ connection c {
     expectedDefLine: 1,
   },
   {
+    name: 'database-connection',
+    astField: 'connectionRefRange',
+    inline: `connection shop_account { provider: postgres }
+database shop {
+  connection: shop_account
+  schema: @prisma { model Item { id Int @id } }
+}
+`,
+    line: 2,
+    refSubstring: 'shop_account',
+    expectedDefLine: 0,
+  },
+  {
+    name: 'node-query',
+    astField: 'configFields.query',
+    inline: `database shop { schema: @prisma { model Item { id Int @id } } }
+query big_items { label: "Items" database: shop sql: @sql { SELECT id FROM "Item" } }
+workflow w {
+  label: "W"
+  root {
+    type: database
+    query: big_items
+  }
+}
+`,
+    line: 6,
+    refSubstring: 'big_items',
+    expectedDefLine: 1,
+  },
+  {
     name: 'agent-mcp',
     astField: 'mcpRanges',
     inline: INLINE_MCP_AGENT,
@@ -865,7 +895,6 @@ connection c {
   // Structural-only: composite config keys not discovered by AST scan
   { name: 'struct-config-profile', astField: 'configFields.profile' },
   { name: 'struct-config-stream', astField: 'configFields.stream' },
-  { name: 'struct-config-postgres', astField: 'configFields.postgres' },
   { name: 'struct-view-stream-ref', astField: 'view.streams[].range' },
   { name: 'struct-form-auth-ref', astField: 'authRef.range' },
   { name: 'struct-webhook-secret-ref', astField: 'secretRef.range' },
