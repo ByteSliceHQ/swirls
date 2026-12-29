@@ -5,7 +5,7 @@
  */
 
 import type { SourceRange } from '../ast'
-import { AT_ME, type Token } from '../lexer'
+import { AT_ME, claimNameOf, type Token } from '../lexer'
 import type { ResourceParserDelegate } from '../parser-delegate'
 import type {
   ConditionDecl,
@@ -31,7 +31,7 @@ function skipCommas(d: ResourceParserDelegate): void {
   }
 }
 
-/** A literal: string, number, boolean, bare word, `null` or `@me`. */
+/** A literal: string, number, boolean, bare word, `null`, `@me` or `@claim.<name>`. */
 function parseScalar(d: ResourceParserDelegate): ConditionScalarDecl | null {
   const t = d.peek()
 
@@ -52,10 +52,11 @@ function parseScalar(d: ResourceParserDelegate): ConditionScalarDecl | null {
       return { value: null, bare: false, range: { ...t.range } }
     }
 
-    return { value: String(t.value), bare: t.value !== AT_ME, range: { ...t.range } }
+    const reference = t.value === AT_ME || claimNameOf(t.value) !== undefined
+    return { value: String(t.value), bare: !reference, range: { ...t.range } }
   }
 
-  d.error('Expected a value: a word, string, number, true, false, null or @me', t)
+  d.error('Expected a value: a word, string, number, true, false, null, @me or @claim.<name>', t)
   return null
 }
 

@@ -14,6 +14,7 @@ import type { DatabaseDecl, MigrationDecl } from './database/ast'
 import type { DecisionDecl } from './decision'
 import type { DiskDecl } from './disk/ast'
 import type { GoalDecl } from './goal/ast'
+import type { IdentityDecl } from './identity/ast'
 import type { McpDecl } from './mcp/ast'
 import type { MockDecl } from './mock/ast'
 import type { NetworkDecl } from './network/ast'
@@ -66,6 +67,7 @@ export {
   type GoalOptimizeDirection,
 } from './goal/ast'
 export type { McpAuthMode, McpDecl } from './mcp/ast'
+export type { IdentityClaimDecl, IdentityDecl } from './identity/ast'
 export type {
   NetworkDatabaseExposureDecl,
   NetworkDecl,
@@ -552,6 +554,7 @@ export interface SwirlsFile {
   mcp: McpDecl[]
   /** Project-scoped private connectivity requirements and ingress allowlists. */
   networks?: NetworkDecl[]
+  identities?: IdentityDecl[]
   /** Top-level chat platform bindings (`channel name { … }`). */
   channels: ChannelDecl[]
   /** Read-only SQL queries against managed databases (`query name { … }`). */

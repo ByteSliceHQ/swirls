@@ -33,6 +33,7 @@ import type {
   GoalDecl,
   McpDecl,
   MigrationDecl,
+  IdentityDecl,
   NetworkDecl,
   NodeDecl,
   PolicyDecl,
@@ -59,6 +60,7 @@ import { isReviewCodeField } from './ast'
 import type { ChannelDecl } from './channel/ast'
 import type { ConditionDecl, ConditionScalarDecl } from './condition/ast'
 import { toSnakeCaseFields } from './field-names'
+import { AT_ME, claimNameOf, isClaimName } from './lexer'
 import type { MockDecl } from './mock/ast'
 import type { OperationDecl } from './operation/ast'
 import type {
@@ -480,6 +482,10 @@ function serializeApp(a: AppDecl): string {
     lines.push(`  access: ${acc}`)
   }
 
+  if (a.identity != null) {
+    lines.push(`  identity: ${serializeName(a.identity)}`)
+  }
+
   if (a.privateDatabase != null) {
     lines.push(`  private_database: ${a.privateDatabase}`)
   }
@@ -857,6 +863,22 @@ function serializeMcp(m: McpDecl): string {
   }
 
   return `mcp ${m.name} {\n${lines.join('\n')}\n}\n`
+}
+
+function serializeIdentity(i: IdentityDecl): string {
+  const lines: string[] = []
+
+  if (i.label != null) {
+    lines.push(`  label: ${escapeString(i.label)}`)
+  }
+
+  if (i.description != null) {
+    lines.push(`  description: ${escapeString(i.description)}`)
+  }
+
+  lines.push(`  claims: [${i.claims.map(({ name }) => serializeName(name)).join(', ')}]`)
+
+  return `identity ${i.name} {\n${lines.join('\n')}\n}\n`
 }
 
 function serializeNetwork(n: NetworkDecl): string {
@@ -1345,8 +1367,8 @@ function serializeConditionScalar(v: ConditionScalarDecl): string {
   }
 
   if (typeof v.value === 'string') {
-    if (v.value === '@me') {
-      return '@me'
+    if (v.value === AT_ME || isClaimName(claimNameOf(v.value) ?? '')) {
+      return v.value
     }
 
     return v.bare && BARE_WORD.test(v.value) ? v.value : escapeString(v.value)
@@ -2965,6 +2987,10 @@ export function serialize(ast: SwirlsFile): string {
 
   for (const m of ast.mcp ?? []) {
     parts.push(withDoc(m, serializeMcp(m)))
+  }
+
+  for (const identity of ast.identities ?? []) {
+    parts.push(withDoc(identity, serializeIdentity(identity)))
   }
 
   for (const network of ast.networks ?? []) {

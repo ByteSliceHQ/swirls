@@ -39,6 +39,7 @@ import { parseDecisionBlock } from './decision'
 import { parseDiskBlock } from './disk/parser'
 import { fieldNameInSource, normalizeFieldNames } from './field-names'
 import { parseGoalBlock } from './goal/parser'
+import { parseIdentityBlock } from './identity/parser'
 import type { Token } from './lexer'
 import { Lexer } from './lexer'
 import { parseMcpBlock } from './mcp/parser'
@@ -142,6 +143,7 @@ const TOP_LEVEL_DECL_KEYWORDS = [
   'decision',
   'mcp',
   'network',
+  'identity',
   'channel',
   'connection',
   'connector',
@@ -357,6 +359,7 @@ class Parser {
       decisions: [],
       mcp: [],
       networks: [],
+      identities: [],
       channels: [],
       queries: [],
       connections: [],
@@ -609,6 +612,18 @@ class Parser {
 
           if (decl) {
             ast.networks?.push(decl)
+          }
+
+          continue
+        }
+
+        if (kw === 'identity') {
+          const dc = this.lastBlockComment
+          this.lastBlockComment = undefined
+          const decl = parseIdentityBlock(this.delegate(), dc)
+
+          if (decl) {
+            ast.identities?.push(decl)
           }
 
           continue

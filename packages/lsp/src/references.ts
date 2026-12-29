@@ -387,6 +387,22 @@ export function getReferences(
     return locations
   }
 
+  if (swirlsDecl.type === 'identity') {
+    const identityDecl = swirlsDecl.decl
+
+    if (includeDeclaration) {
+      pushRange(locations, uri, identityDecl.range)
+    }
+
+    for (const app of ast.apps ?? []) {
+      if (app.identity === identityDecl.name) {
+        pushRange(locations, uri, app.identityRange)
+      }
+    }
+
+    return locations
+  }
+
   if (swirlsDecl.type === 'channel') {
     const channelDecl = swirlsDecl.decl
 

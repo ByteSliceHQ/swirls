@@ -278,3 +278,86 @@ policy {
     ])
   })
 })
+
+describe('claims of the customer asking', () => {
+  const grant = (where: string) => `
+identity crew { claims: [org_id, "app:crew-id"] }
+policy {
+  allow designer -> database crm {
+    read: [Client, Job]
+    where ${where}
+  }
+}`
+
+  test('a grant narrows rows by a claim, and round-trips', () => {
+    const source = `${WORKSPACE}${grant('Job: { any_of: [{ designerId: @claim.org_id }, { designerId: { in: [@me, @claim.app:crew-id] } }] }')}`
+    const { ast, errors } = parse(source)
+    expect(errors).toEqual([])
+    expect(validate(ast).filter((d) => d.severity === 'error')).toEqual([])
+
+    const once = serialize(ast)
+    expect(once).toContain('designerId: @claim.org_id')
+    expect(once).toContain('[@me, @claim.app:crew-id]')
+    const again = parse(once)
+    expect(again.errors).toEqual([])
+    expect(serialize(again.ast)).toBe(once)
+  })
+
+  test('a claim needs a name', () => {
+    expect(check(grant('Job: { designerId: @claim. }'))).toEqual([
+      'Grant where Job: write a claim as @claim.<name>, for example @claim.org_id',
+    ])
+  })
+
+  test('a claim is one some identity lists', () => {
+    expect(check(grant('Job: { designerId: @claim.org_idd }'))).toEqual([
+      'Grant where Job: no identity lists claim "org_idd" (they list org_id, app:crew-id)',
+    ])
+  })
+
+  test('a claim is compared with text only', () => {
+    const { ast } = parse(`
+database ledger {
+  schema: @prisma {
+    model Entry {
+      id    String @id @default(uuid(7))
+      total Int
+    }
+  }
+}
+identity clients { claims: [org_role, limit] }
+role client { match { org_role: "org:member" } }
+policy { allow client -> database ledger { read: * where Entry: { total: @claim.limit } } }
+`)
+
+    expect(
+      validate(ast)
+        .filter((d) => d.severity === 'error')
+        .map((d) => d.message),
+    ).toEqual([
+      'Grant where Entry: a claim is text, and "total" is a Int; test a String field with @claim.limit',
+    ])
+  })
+
+  test('only a grant knows who is asking', () => {
+    const { ast } = parse(`
+database crm {
+  schema: @prisma {
+    model Job {
+      id     String @id @default(uuid(7))
+      status String
+    }
+  }
+  model Job { lock { when: { status: @claim.org_id } } }
+}
+`)
+
+    expect(
+      validate(ast)
+        .filter((d) => d.severity === 'error')
+        .map((d) => d.message),
+    ).toEqual([
+      "Model Job lock when: @claim.org_id is a claim of the customer asking, which only a database grant's where has",
+    ])
+  })
+})

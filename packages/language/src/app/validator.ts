@@ -231,6 +231,11 @@ export function validateAppBlocks(
     options?.workspace?.agent,
   )
 
+  const identityNames = nameLookup(
+    new Set((ast.identities ?? []).map((identity) => identity.name)),
+    options?.workspace?.identities,
+  )
+
   const databaseNames = nameLookup(
     new Set((ast.databases ?? []).map((d) => d.name)),
     options?.workspace?.databases,
@@ -271,6 +276,27 @@ export function validateAppBlocks(
     }
 
     return options?.workspace?.secrets.get(blockName)?.vars
+  }
+
+  function validateIdentity(app: AppDecl): void {
+    if (app.identity === undefined) {
+      return
+    }
+
+    const at = app.identityRange ?? app.range
+
+    if (!identityNames.has(app.identity)) {
+      out.push(diag(`App "${app.name}" references undefined identity "${app.identity}"`, at))
+    }
+
+    if (app.access !== 'custom') {
+      out.push(
+        diag(
+          `App "${app.name}" names an identity for its customers, which only an access: custom app has`,
+          at,
+        ),
+      )
+    }
   }
 
   function validateV2BindingList(
@@ -466,6 +492,7 @@ export function validateAppBlocks(
         )
       }
 
+      validateIdentity(app)
       validateV2BindingList(app, 'database', app.databases, app.databasesRanges, databaseNames)
       validateV2BindingList(app, 'workflow', app.workflows, app.workflowsRanges, workflowNames)
       validateV2BindingList(app, 'agent', app.agents, app.agentsRanges, agentNames)

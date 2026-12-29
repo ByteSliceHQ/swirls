@@ -7,6 +7,22 @@ import type { SourceRange } from './ast'
 /** The `@me` value in data conditions: the person asking. */
 export const AT_ME = '@me'
 
+/** What `@claim.<name>` in a data condition starts with: a claim of the customer asking. */
+export const AT_CLAIM = '@claim.'
+
+/** A claim's name, as an identity provider's token carries it. */
+const CLAIM_NAME = /^[A-Za-z_][A-Za-z0-9_.:-]{0,63}$/
+
+/** True for a name `@claim.<name>` can be written with. */
+export const isClaimName = (name: string): boolean => CLAIM_NAME.test(name)
+
+/** The claim a condition value names, or undefined when it is any other value. */
+export function claimNameOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.startsWith(AT_CLAIM)
+    ? value.slice(AT_CLAIM.length)
+    : undefined
+}
+
 const KEYWORDS = new Set([
   'form',
   'webhook',
@@ -43,6 +59,7 @@ const KEYWORDS = new Set([
   'decision',
   'mcp',
   'network',
+  'identity',
   'channel',
   'query',
   'connection',
@@ -194,6 +211,30 @@ export class Lexer {
 
   peek(): string {
     return this.offset < this.len ? this.source[this.offset]! : ''
+  }
+
+  /** Reads `@claim.<name>` at the current `@`, or returns null and reads nothing. */
+  private readClaimReference(): string | null {
+    for (let i = 0; i < AT_CLAIM.length; i++) {
+      if ((i === 0 ? this.peek() : this.peekAhead(i)) !== AT_CLAIM[i]) {
+        return null
+      }
+    }
+
+    let length = AT_CLAIM.length
+
+    while (/[A-Za-z0-9_.:-]/.test(this.peekAhead(length))) {
+      length++
+    }
+
+    let value = ''
+
+    for (let i = 0; i < length; i++) {
+      value += this.peek()
+      this.advance()
+    }
+
+    return value
   }
 
   peekAhead(n: number): string {
@@ -1460,6 +1501,14 @@ export class Lexer {
           value: AT_ME,
           range: range(start, this.startPos()),
         }
+      }
+
+      // `@claim.<name>`: a claim of the customer asking, a value in data
+      // conditions. Lexed whole, as `@me` is.
+      const claim = this.readClaimReference()
+
+      if (claim !== null) {
+        return { kind: 'identifier', value: claim, range: range(start, this.startPos()) }
       }
 
       this.advance() // invalid @directive; skip and continue

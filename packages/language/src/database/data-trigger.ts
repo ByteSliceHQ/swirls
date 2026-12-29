@@ -144,6 +144,7 @@ export function validateDataTrigger(
         schema,
         label: `Trigger "${t.name}" when`,
         allowMe: false,
+        claims: new Set(),
       }),
     )
   }

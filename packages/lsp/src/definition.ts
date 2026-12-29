@@ -365,6 +365,11 @@ function tryStandaloneResourceDefinition(
   }
 
   for (const app of ast.apps ?? []) {
+    if (app.identity && app.identityRange && inRange(app.identityRange)) {
+      const target = (ast.identities ?? []).find((x) => x.name === app.identity)
+      return resolveNamed(target, idx?.identities?.get(app.identity), uri, ctx)
+    }
+
     const dbLoc = tryNamedList(
       app.databases,
       app.databasesRanges,

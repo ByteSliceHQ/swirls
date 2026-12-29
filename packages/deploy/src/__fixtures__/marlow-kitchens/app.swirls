@@ -11,3 +11,14 @@ app command {
   queries: [open_jobs, client_jobs]
   streams: [review_requests]
 }
+
+/* Where Marlow Kitchens' clients follow their own jobs, signed in by the clients' own provider. */
+app portal {
+  label: "Client portal"
+  description: "A client's jobs"
+  path: "apps/portal"
+  framework: tanstack_start
+  access: custom
+  identity: clients
+  databases: [crm]
+}

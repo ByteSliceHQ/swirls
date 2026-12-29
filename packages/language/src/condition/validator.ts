@@ -6,7 +6,7 @@
 
 import type { Diagnostic, SourceRange } from '../ast'
 import type { PrismaSchemaInfo, PrismaSchemaModel } from '../database/prisma-schema'
-import { AT_ME } from '../lexer'
+import { AT_ME, claimNameOf, isClaimName } from '../lexer'
 import type { ConditionDecl, ConditionScalarDecl } from './ast'
 
 /** Field tests one condition may AND together, at each level. */
@@ -18,8 +18,10 @@ export interface ConditionContext {
   schema: PrismaSchemaInfo
   /** Where the condition is, for messages: `Grant where Job`, `lock when on Job`. */
   label: string
-  /** True where `@me` (the person asking) has a meaning: grant `where`. */
+  /** True where the person asking has a meaning, as `@me` and `@claim.<name>`: grant `where`. */
   allowMe: boolean
+  /** The claims some `identity` lists, which are the ones `@claim.<name>` may name. */
+  claims: ReadonlySet<string>
 }
 
 function diag(message: string, range: SourceRange): Diagnostic {
@@ -45,6 +47,44 @@ function checkValue(
       out.push(
         diag(
           `${ctx.label}: @me is the person asking, which only a database grant's where has`,
+          value.range,
+        ),
+      )
+    }
+
+    return
+  }
+
+  const claim = claimNameOf(value.value)
+
+  if (claim !== undefined) {
+    if (!isClaimName(claim)) {
+      out.push(
+        diag(
+          `${ctx.label}: write a claim as @claim.<name>, for example @claim.org_id`,
+          value.range,
+        ),
+      )
+    } else if (!ctx.allowMe) {
+      out.push(
+        diag(
+          `${ctx.label}: ${String(value.value)} is a claim of the customer asking, which only a database grant's where has`,
+          value.range,
+        ),
+      )
+    } else if (!ctx.claims.has(claim)) {
+      out.push(
+        diag(
+          ctx.claims.size === 0
+            ? `${ctx.label}: ${String(value.value)} needs an identity block that lists "${claim}" in its claims`
+            : `${ctx.label}: no identity lists claim "${claim}" (they list ${[...ctx.claims].join(', ')})`,
+          value.range,
+        ),
+      )
+    } else if (f.type !== 'String') {
+      out.push(
+        diag(
+          `${ctx.label}: a claim is text, and "${field}" is a ${f.type}; test a String field with ${String(value.value)}`,
           value.range,
         ),
       )

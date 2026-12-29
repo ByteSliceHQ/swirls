@@ -6,14 +6,16 @@
  * { status: closed }
  * { status: { notIn: [lost] }, designerId: @me }
  * { anyOf: [{ status: active }, { status: stalled }] }
+ * { companyId: @claim.org_id }
  * ```
  *
- * Bare identifiers are strings; `@me` is the person asking.
+ * Bare identifiers are strings; `@me` is the person asking, and
+ * `@claim.<name>` a claim their identity provider vouched for.
  */
 
 import type { SourceRange } from '../ast'
 
-/** A literal in a condition. `@me` is kept as the string `"@me"`. */
+/** A literal in a condition. `@me` and `@claim.<name>` are kept as those strings. */
 export type ConditionScalar = string | number | boolean | null
 
 export interface ConditionScalarDecl {

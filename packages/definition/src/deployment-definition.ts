@@ -393,6 +393,22 @@ export const deploymentDefinitionNetworkBlockSchema = z.object({
   }),
 })
 
+/** The most claims an `identity` lists. */
+export const MAX_IDENTITY_CLAIMS = 16
+
+/**
+ * Who signs in the people outside the business that its apps serve (`identity name { … }`), and
+ * the claims roles and grants may test of them. It names no provider: the host is told, per
+ * environment, which one answers to it.
+ */
+export const deploymentDefinitionIdentityBlockSchema = z.object({
+  id: uuidLike,
+  name: z.string().min(1),
+  label: z.string().optional(),
+  description: z.string().optional(),
+  claims: z.array(z.string().min(1)).min(1).max(MAX_IDENTITY_CLAIMS),
+})
+
 /**
  * Inbound OAuth application slot (`connector name { label, description }`). The
  * Swirls-managed OAuth application external MCP clients authenticate against;
@@ -906,6 +922,11 @@ export const deploymentDefinitionAppSchema = z.object({
   framework: appFrameworkSchema.optional(),
   /** Access model (`'public' | 'staff' | 'custom'`, defaults to `'public'`). */
   access: appAccessSchema.optional(),
+  /**
+   * The identity provider that signs in this app's customers, by the name it was
+   * registered under. Only an `access: 'custom'` app has one.
+   */
+  identity: z.string().min(1).optional(),
   /** Provision an app-private managed Postgres DB unreachable by workflow `database` nodes. */
   privateDatabase: z.boolean().optional(),
   /** Shared `.swirls` `database` block names bound to this app. */
@@ -1284,6 +1305,8 @@ export const deploymentDefinitionSchema = z
     connectionBlocks: z.array(deploymentDefinitionConnectionBlockSchema).optional(),
     mcpBlocks: z.array(deploymentDefinitionMcpBlockSchema).optional(),
     networkBlocks: z.array(deploymentDefinitionNetworkBlockSchema).optional(),
+    /** Who signs in the customers of `access: custom` apps (`identity name { … }`). */
+    identityBlocks: z.array(deploymentDefinitionIdentityBlockSchema).optional(),
     connectorBlocks: z.array(deploymentDefinitionConnectorBlockSchema).optional(),
     actionBlocks: z.array(deploymentDefinitionActionBlockSchema).optional(),
     streams: z.array(deploymentDefinitionStreamSchema).optional(),
@@ -1337,6 +1360,7 @@ export const deploymentDefinitionSchema = z
       (val.connectionBlocks?.length ?? 0) +
       (val.mcpBlocks?.length ?? 0) +
       (val.networkBlocks?.length ?? 0) +
+      (val.identityBlocks?.length ?? 0) +
       (val.connectorBlocks?.length ?? 0) +
       (val.actionBlocks?.length ?? 0) +
       (val.streams?.length ?? 0) +
@@ -1817,6 +1841,7 @@ export {
   type SwarmTriggerAction,
 } from './swarm'
 export {
+  DATA_CONDITION_CLAIM,
   DATA_CONDITION_MAX_TESTS,
   DATA_CONDITION_ME,
   DATA_CONDITION_OPERATORS,
@@ -1898,6 +1923,9 @@ export type DeploymentDefinitionPostgresBlock = z.infer<
 >
 export type DeploymentDefinitionNetworkBlock = z.infer<
   typeof deploymentDefinitionNetworkBlockSchema
+>
+export type DeploymentDefinitionIdentityBlock = z.infer<
+  typeof deploymentDefinitionIdentityBlockSchema
 >
 export type DeploymentDefinitionQueryBlock = z.infer<typeof deploymentDefinitionQueryBlockSchema>
 

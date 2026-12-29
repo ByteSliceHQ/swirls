@@ -1887,6 +1887,8 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
   let frameworkRange: SourceRange | undefined
   let access: string | undefined
   let accessRange: SourceRange | undefined
+  let identity: string | undefined
+  let identityRange: SourceRange | undefined
   let privateDatabase: boolean | undefined
   let privateDatabaseRange: SourceRange | undefined
   let databases: string[] | undefined
@@ -2063,7 +2065,7 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
       continue
     }
 
-    if (key === 'framework' || key === 'access') {
+    if (key === 'framework' || key === 'access' || key === 'identity') {
       const valTok = d.peek()
       const parsed = parseReferenceName(d)
 
@@ -2071,9 +2073,12 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
         if (key === 'framework') {
           framework = parsed.value
           frameworkRange = parsed.range
-        } else {
+        } else if (key === 'access') {
           access = parsed.value
           accessRange = parsed.range
+        } else {
+          identity = parsed.value
+          identityRange = parsed.range
         }
       } else {
         d.error(`app ${key} must be an identifier or string`, valTok ?? t)
@@ -2179,6 +2184,8 @@ export function parseAppBlock(d: ResourceParserDelegate, docComment?: string): A
     frameworkRange,
     access,
     accessRange,
+    identity,
+    identityRange,
     privateDatabase,
     privateDatabaseRange,
     databases,

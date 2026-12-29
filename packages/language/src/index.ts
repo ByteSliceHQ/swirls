@@ -102,6 +102,8 @@ export type {
   McpAuthMode,
   McpDecl,
   MigrationDecl,
+  IdentityClaimDecl,
+  IdentityDecl,
   NetworkDatabaseExposureDecl,
   NetworkDecl,
   NetworkExposeDecl,
@@ -217,11 +219,21 @@ export {
   mergeActionDecls,
   mergeConnectionDecls,
 } from './integration/node-config'
-export { AT_ME, type FencedBlockLang, Lexer, type Token, type TokenKind, tokenize } from './lexer'
+export {
+  AT_CLAIM,
+  AT_ME,
+  claimNameOf,
+  type FencedBlockLang,
+  Lexer,
+  type Token,
+  type TokenKind,
+  tokenize,
+} from './lexer'
 export { isInteractiveMcpAuth, isStaticMcpAuth } from './mcp/ast'
 export { validateAgentMcpRefs, validateMcpBlocks } from './mcp/validator'
 export type { MockAiConfig, MockDecl, MockMode, MockReviewConfig } from './mock/ast'
 export { validateMockBlocks } from './mock/validator'
+export { validateIdentityBlocks } from './identity/validator'
 export { validateNetworkBlocks } from './network/validator'
 export { type ParseError, type ParseResult, parse } from './parser'
 export type {

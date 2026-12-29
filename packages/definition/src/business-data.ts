@@ -10,6 +10,12 @@ import { z } from 'zod'
 /** The value written as `@me` in a condition: the person asking. */
 export const DATA_CONDITION_ME = '@me'
 
+/**
+ * What a value written as `@claim.<name>` in a grant's `where` starts with: that
+ * claim of the customer asking, as their identity provider vouched for it.
+ */
+export const DATA_CONDITION_CLAIM = '@claim.'
+
 /** Field tests one condition may AND together, at each level. */
 export const DATA_CONDITION_MAX_TESTS = 5
 
