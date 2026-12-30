@@ -2608,6 +2608,10 @@ function serializeSwarmChannel(c: SwarmChannelDecl): string {
     lines.push(`    wake_on_human_write: ${c.wakeOnHumanWrite}`)
   }
 
+  if (c.archived !== undefined) {
+    lines.push(`    archived: ${c.archived}`)
+  }
+
   lines.push('  }')
   return lines.join('\n')
 }
@@ -2626,6 +2630,14 @@ function serializeSwarmMember(m: SwarmMemberDecl): string {
 
   if (m.channels && m.channels.length > 0) {
     lines.push(`    channels: [${m.channels.map(formatSwarmChannelToken).join(', ')}]`)
+  }
+
+  if (m.canWake !== undefined) {
+    const formatted = m.canWake.map((target) =>
+      /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(target) ? target : escapeString(target),
+    )
+
+    lines.push(`    can_wake: [${formatted.join(', ')}]`)
   }
 
   if (m.rest !== undefined) {

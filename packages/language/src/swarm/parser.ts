@@ -328,6 +328,8 @@ function parseChannelBlock(
   let writersRanges: SourceRange[] | undefined
   let wakeOnHumanWrite: boolean | undefined
   let wakeOnHumanWriteRange: SourceRange | undefined
+  let archived: boolean | undefined
+  let archivedRange: SourceRange | undefined
 
   while (!d.eof()) {
     const t = d.peek()
@@ -458,6 +460,20 @@ function parseChannelBlock(
       continue
     }
 
+    if (key === 'archived') {
+      const vt = d.peek()
+      const val = d.parseValue()
+
+      if (typeof val === 'boolean') {
+        archived = val
+        archivedRange = vt?.range
+      } else {
+        d.error('channel archived must be true or false', vt ?? keyTok)
+      }
+
+      continue
+    }
+
     d.error(`Unknown channel property "${key}"`, keyTok)
     d.parseValue()
   }
@@ -480,6 +496,8 @@ function parseChannelBlock(
     writersRanges,
     wakeOnHumanWrite,
     wakeOnHumanWriteRange,
+    archived,
+    archivedRange,
     docComment,
     range: rangeFromTokens(channelKw, end),
   }
@@ -515,6 +533,9 @@ function parseMemberBlock(
   let descriptionRange: SourceRange | undefined
   let channels: string[] | undefined
   let channelsRanges: SourceRange[] | undefined
+  let canWake: string[] | undefined
+  let canWakeRange: SourceRange | undefined
+  let canWakeRanges: SourceRange[] | undefined
   let rest: string | undefined
   let restSeconds: number | undefined
   let restRange: SourceRange | undefined
@@ -600,6 +621,25 @@ function parseMemberBlock(
       continue
     }
 
+    if (key === 'can_wake') {
+      const vt = d.peek()
+
+      if (vt?.kind === 'lbracket') {
+        const list = parseWritersList(d)
+
+        if (list) {
+          canWake = list.names
+          canWakeRange = vt.range
+          canWakeRanges = list.ranges
+        }
+      } else {
+        d.error('member can_wake must be a list of member names', vt ?? keyTok)
+        d.parseValue()
+      }
+
+      continue
+    }
+
     if (key === 'rest') {
       const dur = readDurationValue(d, 'member rest')
 
@@ -657,6 +697,9 @@ function parseMemberBlock(
     descriptionRange,
     channels,
     channelsRanges,
+    canWake,
+    canWakeRange,
+    canWakeRanges,
     rest,
     restSeconds,
     restRange,

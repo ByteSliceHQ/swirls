@@ -44,6 +44,7 @@ export const NAV_REF_ALLOWLIST = new Set([
   'networkRefRange',
   'channelsRanges',
   'writersRanges',
+  'canWakeRanges',
   // Deny grants name models inside the database's @prisma island; Prisma's
   // language service owns navigation there.
   'modelsRanges',

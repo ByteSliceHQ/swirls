@@ -604,16 +604,24 @@ swarm guest_ops {
     description: "Quiet operational ledger."
   }
 
+  channel legacy {
+    mode: threads
+    description: "Frozen history."
+    archived: true
+  }
+
   member collector {
     agent: ar_specialist
     description: "Handles inquiries."
     channels: [inquiries, facts]
+    can_wake: ["escalation-lead"]
   }
 
   member "escalation-lead" {
     agent: ar_specialist
     description: "Handles pricing."
     channels: [facts]
+    can_wake: []
   }
 }
 `
@@ -625,7 +633,7 @@ swarm guest_ops {
     expect(diags).toEqual([])
 
     const swarm = parsed.ast.swarms?.[0]
-    expect(swarm?.channelDecls).toHaveLength(4)
+    expect(swarm?.channelDecls).toHaveLength(5)
 
     expect(swarm?.channelDecls?.[0]).toMatchObject({
       name: 'facts',
@@ -640,16 +648,33 @@ swarm guest_ops {
       maxPeerHops: 1,
     })
 
+    expect(swarm?.channelDecls?.[4]).toMatchObject({
+      name: 'legacy',
+      mode: 'threads',
+      archived: true,
+    })
+
+    expect(swarm?.members[0]?.canWake).toEqual(['escalation-lead'])
+    expect(swarm?.members[1]?.canWake).toEqual([])
+
     const serialized = serialize(parsed.ast)
     const reparsed = parse(serialized)
     expect(reparsed.errors).toEqual([])
     expect(validate(reparsed.ast)).toEqual([])
 
-    expect(reparsed.ast.swarms?.[0]?.channelDecls?.map((c) => [c.name, c.mode])).toEqual([
-      ['facts', 'knowledge'],
-      ['needs-owner', 'human_only'],
-      ['inquiries', 'threads'],
-      ['activity', 'log'],
+    expect(
+      reparsed.ast.swarms?.[0]?.channelDecls?.map((c) => [c.name, c.mode, c.archived]),
+    ).toEqual([
+      ['facts', 'knowledge', undefined],
+      ['needs-owner', 'human_only', undefined],
+      ['inquiries', 'threads', undefined],
+      ['activity', 'log', undefined],
+      ['legacy', 'threads', true],
+    ])
+
+    expect(reparsed.ast.swarms?.[0]?.members.map((m) => [m.name, m.canWake])).toEqual([
+      ['collector', ['escalation-lead']],
+      ['escalation-lead', []],
     ])
   })
 
@@ -674,6 +699,7 @@ swarm bad_physics {
     agent: ar_specialist
     description: "Bad subscriber."
     channels: [activity]
+    can_wake: [collector, ghost]
   }
 }
 
@@ -697,5 +723,7 @@ trigger bad_task {
     expect(errors.some((m) => m.includes('does not support wake_on_human_write'))).toBe(true)
     expect(errors.some((m) => m.includes('cannot subscribe to log channel "activity"'))).toBe(true)
     expect(errors.some((m) => m.includes('cannot create tasks in "facts"'))).toBe(true)
+    expect(errors.some((m) => m.includes('can_wake cannot reference itself'))).toBe(true)
+    expect(errors.some((m) => m.includes('can_wake references unknown member "ghost"'))).toBe(true)
   })
 })
