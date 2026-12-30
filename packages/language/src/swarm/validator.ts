@@ -470,6 +470,44 @@ export function validateSwarmBlocks(
       const memberChannels = member.channels ?? []
       const seenMemberChannels = new Set<string>()
 
+      if (member.canWake !== undefined) {
+        const seenCanWake = new Set<string>()
+
+        for (let wi = 0; wi < member.canWake.length; wi++) {
+          const target = member.canWake[wi]!
+          const targetRange = member.canWakeRanges?.[wi] ?? member.canWakeRange ?? member.range
+
+          if (seenCanWake.has(target)) {
+            diagnostics.push(
+              diag(
+                `Swarm "${swarm.name}" member "${member.name}" can_wake lists duplicate member "${target}"`,
+                targetRange,
+              ),
+            )
+
+            continue
+          }
+
+          seenCanWake.add(target)
+
+          if (target === member.name) {
+            diagnostics.push(
+              diag(
+                `Swarm "${swarm.name}" member "${member.name}" can_wake cannot reference itself`,
+                targetRange,
+              ),
+            )
+          } else if (!memberNames.has(target)) {
+            diagnostics.push(
+              diag(
+                `Swarm "${swarm.name}" member "${member.name}" can_wake references unknown member "${target}"`,
+                targetRange,
+              ),
+            )
+          }
+        }
+      }
+
       for (let ci = 0; ci < memberChannels.length; ci++) {
         const ch = memberChannels[ci]!
         const chRange = member.channelsRanges?.[ci] ?? member.range

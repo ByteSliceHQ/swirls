@@ -134,6 +134,7 @@ export function compileSwarmBlock(
       ...(member.profile !== undefined ? { profileName: member.profile } : {}),
       description: member.description,
       channels: member.channels ?? [],
+      ...(member.canWake !== undefined ? { canWake: member.canWake } : {}),
       restMs,
       retries: member.retries ?? SWARM_LIMITS.defaultRetries,
       ...(member.tasks !== undefined ? { tasks: member.tasks } : {}),
@@ -165,6 +166,7 @@ export function compileSwarmBlock(
         ...(ch.maxWake !== undefined ? { maxWake: ch.maxWake } : {}),
         ...(ch.writers !== undefined ? { writers: ch.writers } : {}),
         ...(ch.wakeOnHumanWrite !== undefined ? { wakeOnHumanWrite: ch.wakeOnHumanWrite } : {}),
+        ...(ch.archived !== undefined ? { archived: ch.archived } : {}),
       })
     }
   }

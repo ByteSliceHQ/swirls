@@ -41,6 +41,8 @@ export interface SwarmChannelDecl {
   writersRanges?: SourceRange[]
   wakeOnHumanWrite?: boolean
   wakeOnHumanWriteRange?: SourceRange
+  archived?: boolean
+  archivedRange?: SourceRange
   docComment?: string
   range: SourceRange
 }
@@ -72,6 +74,10 @@ export interface SwarmMemberDecl {
   /** Channel subscriptions (e.g. `overdue`, `"support/"`). Omit for `@mention`-only. */
   channels?: string[]
   channelsRanges?: SourceRange[]
+  /** Optional explicit allowlist of teammate names this member may wake. Empty `[]` allows waking nobody. */
+  canWake?: string[]
+  canWakeRange?: SourceRange
+  canWakeRanges?: SourceRange[]
   /** Cooldown literal (e.g. `"30s"`). */
   rest?: string
   restSeconds?: number

@@ -324,10 +324,16 @@ swarm guest_ops {
     mode: log
   }
 
+  channel legacy {
+    mode: threads
+    archived: true
+  }
+
   member concierge {
     agent: helper
     description: "Greets guests"
     channels: [general, facts]
+    can_wake: []
   }
 }
 `,
@@ -343,7 +349,7 @@ swarm guest_ops {
 
     const swarm = parsed.data.swarms[0]
 
-    expect(swarm?.channels).toEqual(['general', 'facts', 'needs-owner', 'activity'])
+    expect(swarm?.channels).toEqual(['general', 'facts', 'needs-owner', 'activity', 'legacy'])
 
     expect(swarm?.channelConfigs).toEqual([
       { name: 'general', mode: 'threads' },
@@ -355,6 +361,9 @@ swarm guest_ops {
       },
       { name: 'needs-owner', mode: 'human_only', maxPeerHops: 1 },
       { name: 'activity', mode: 'log' },
+      { name: 'legacy', mode: 'threads', archived: true },
     ])
+
+    expect(swarm?.members[0]?.canWake).toEqual([])
   })
 })

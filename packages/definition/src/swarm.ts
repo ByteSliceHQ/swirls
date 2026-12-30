@@ -44,6 +44,7 @@ export const deploymentDefinitionSwarmChannelSchema = z.object({
   maxWake: z.number().int().min(SWARM_LIMITS.minWake).max(SWARM_LIMITS.maxWake).optional(),
   writers: swarmChannelWritersSchema.optional(),
   wakeOnHumanWrite: z.boolean().optional(),
+  archived: z.boolean().optional(),
 })
 export type DeploymentDefinitionSwarmChannel = z.infer<
   typeof deploymentDefinitionSwarmChannelSchema
@@ -84,6 +85,7 @@ export const deploymentDefinitionSwarmMemberSchema = z.object({
   profileName: z.string().min(1).optional(),
   description: z.string().min(1),
   channels: z.array(z.string().min(1)).default([]),
+  canWake: z.array(z.string().min(1)).optional(),
   restMs: z.number().int().min(SWARM_LIMITS.minRestMs).default(SWARM_LIMITS.defaultRestMs),
   retries: z
     .number()
@@ -129,6 +131,24 @@ export const deploymentDefinitionSwarmSchema = z
       }
 
       seenMembers.add(member.name)
+    }
+
+    for (const [index, member] of swarm.members.entries()) {
+      for (const [wakeIndex, target] of (member.canWake ?? []).entries()) {
+        if (target === member.name) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['members', index, 'canWake', wakeIndex],
+            message: `Member "${member.name}" canWake cannot reference itself`,
+          })
+        } else if (!seenMembers.has(target)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['members', index, 'canWake', wakeIndex],
+            message: `Member "${member.name}" canWake references unknown member "${target}"`,
+          })
+        }
+      }
     }
 
     const seenChannels = new Set<string>()
