@@ -667,6 +667,32 @@ describe('agent context block schema', () => {
   })
 })
 
+describe('agent thinking schema', () => {
+  const withThinking = (thinking: unknown) => ({
+    agentBlocks: [
+      {
+        id: '66666666-6666-4666-8666-666666666666',
+        name: 'assistant',
+        provider: 'swirls',
+        model: '',
+        thinking,
+      },
+    ],
+  })
+
+  test('accepts off, on and nothing', () => {
+    for (const thinking of ['off', 'on', undefined] as const) {
+      const parsed = parseDeploymentDefinition(withThinking(thinking))
+      expect(parsed.success && parsed.data.agentBlocks?.[0]?.thinking).toBe(thinking)
+    }
+  })
+
+  test('rejects anything else', () => {
+    expect(parseDeploymentDefinition(withThinking('sometimes')).success).toBe(false)
+    expect(parseDeploymentDefinition(withThinking(true)).success).toBe(false)
+  })
+})
+
 describe('channel response policy schema', () => {
   const channelId = '77777777-7777-4777-8777-777777777777'
 

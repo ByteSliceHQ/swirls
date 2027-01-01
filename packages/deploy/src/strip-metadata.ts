@@ -76,6 +76,7 @@ export function stripEditorMetadata(value: unknown): unknown {
         key === 'activationsRange' ||
         key === 'cadenceRange' ||
         key === 'profileRange' ||
+        key === 'thinkingRange' ||
         key === 'restRange' ||
         key === 'retriesRange' ||
         key === 'swarmRange' ||

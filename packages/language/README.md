@@ -177,6 +177,21 @@ A secret on a computer never reaches the machine. A step that runs on it gets a 
 
 The validator refuses a block or variable that is not declared, the same secret twice on one host, a header that is not a header name, a header the connection owns (`host`, `content-length`, `transfer-encoding`, `connection`, `upgrade`, `te`, `trailer`, `keep-alive`, `proxy-authorization`, `proxy-connection`) or one starting `archil-` or `x-swirls-`, which the gateway keeps; and it warns on an entry whose `secrets` list is empty.
 
+### Agents and thinking
+
+`thinking:` on an `agent` says whether its model thinks before it writes: `off` or `on`. Anything else is an error. Left out, the model does what it does by default.
+
+`off` can get to the first word of an answer sooner. It is a request to the model: one that cannot stop thinking, or whose provider has no such setting, answers as it always does.
+
+```swirls
+agent advisor {
+  provider: anthropic
+  model: "claude-sonnet-5"
+  secrets: ai
+  thinking: off
+}
+```
+
 ### Agents and computers
 
 | The agent writes         | It gets                                                                                                    |

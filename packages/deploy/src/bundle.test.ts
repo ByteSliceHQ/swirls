@@ -2267,6 +2267,32 @@ test('bundles workflow-only MCP channels and direct grants with resolved input s
   })
 })
 
+describe('buildDeploymentDefinitionPayload agent thinking', () => {
+  const agentBlock = (body: string) => {
+    const result = parse(`
+agent operator {
+  provider: swirls
+${body}
+}
+`)
+
+    expect(result.errors).toEqual([])
+    const { definition, parseError } = buildDeploymentDefinitionPayload(result.ast)
+    expect(parseError).toBeNull()
+    return parseDeploymentDefinition(definition).data?.agentBlocks?.[0]
+  }
+
+  test('reaches the definition as written', () => {
+    expect(agentBlock('  thinking: off')?.thinking).toBe('off')
+    expect(agentBlock('  thinking: on')?.thinking).toBe('on')
+  })
+
+  test('is absent when the agent does not set it', () => {
+    expect(agentBlock('')).toBeDefined()
+    expect(agentBlock('')?.thinking).toBeUndefined()
+  })
+})
+
 describe('buildDeploymentDefinitionPayload agent provider', () => {
   test('omitted provider deploys as openrouter', () => {
     const result = parse(`

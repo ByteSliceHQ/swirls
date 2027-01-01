@@ -266,6 +266,14 @@ describe('getCompletions', () => {
   })
 })
 
+describe('agent completions', () => {
+  test('an agent body offers thinking', () => {
+    const doc = TextDocument.create('file:///test.swirls', 'swirls', 1, 'agent a {\n  \n}\n')
+    const labels = getCompletions(doc, { line: 1, character: 2 }).map((item) => item.label)
+    expect(labels).toContain('thinking')
+  })
+})
+
 describe('computer harness completions', () => {
   function createDoc(content: string) {
     return TextDocument.create('file:///test.swirls', 'swirls', 1, content)

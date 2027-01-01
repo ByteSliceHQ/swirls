@@ -72,6 +72,9 @@ export const deploymentDefinitionAgentWalletSchema = z.object({
 
 export const agentCacheRetentionSchema = z.enum(['none', 'short', 'long'])
 
+/** Whether an agent's model thinks before it writes. Left out, the model does what it does by default. */
+export const agentThinkingSchema = z.enum(['off', 'on'])
+
 /**
  * Context-engine overrides declared by the `context { }` block (RFC 0021).
  * Every field is optional and every one of them overrides a managed default,
@@ -164,6 +167,7 @@ export const deploymentDefinitionAgentBlockSchema = z.object({
   defaultSystemCode: z.string().optional(),
   temperature: z.number().optional(),
   maxTokens: z.number().optional(),
+  thinking: agentThinkingSchema.optional(),
   maxSteps: z.number().optional(),
   tools: z.array(z.string()).optional(),
   team: z.array(z.string()).optional(),

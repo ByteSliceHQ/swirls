@@ -658,6 +658,11 @@ const PROPERTY_KEYS: CompletionItem[] = [
     detail: '@ts system prompt snippet (agent, role, or node override)',
   },
   {
+    label: 'thinking',
+    kind: CompletionItemKind.Property,
+    detail: 'Agent block: off | on. Whether the model thinks before it writes',
+  },
+  {
     label: 'max_steps',
     kind: CompletionItemKind.Property,
     detail: 'Agent block: maximum model/tool steps per run (default 10)',
@@ -1158,6 +1163,7 @@ const AGENT_BLOCK_PROPERTIES: CompletionItem[] = [
     'system',
     'temperature',
     'max_tokens',
+    'thinking',
     'max_steps',
     'tools',
     'skills',
