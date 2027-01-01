@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { parse, type SwirlsFile } from '@swirls/language'
 
 import { computeDefinitionHash } from './definition-hash'
+import { stripEditorMetadata } from './strip-metadata'
 
 describe('computeDefinitionHash', () => {
   test('empty file shape is stable across calls', () => {
@@ -41,6 +42,18 @@ describe('computeDefinitionHash', () => {
     const h2 = computeDefinitionHash(empty)
     expect(h1).toBe(h2)
     expect(h1).toMatch(/^[a-f0-9]{64}$/)
+  })
+
+  test("an agent's thinking is hashed by its value, not by where it is written", () => {
+    const hash = (lines: string) =>
+      computeDefinitionHash(
+        stripEditorMetadata(
+          parse(`agent a {\n  provider: swirls\n${lines}\n}\n`).ast,
+        ) as SwirlsFile,
+      )
+
+    expect(hash('\n\n  thinking:    off')).toBe(hash('  thinking: off'))
+    expect(hash('  thinking: on')).not.toBe(hash('  thinking: off'))
   })
 
   test('different top-level keys order still hashes same after canonicalization', () => {

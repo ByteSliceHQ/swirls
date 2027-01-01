@@ -1166,6 +1166,7 @@ export function buildDefinitionPayloadWithSites(
     defaultSystemCode: a.systemCode,
     temperature: a.temperature,
     maxTokens: a.maxTokens,
+    thinking: a.thinking,
     maxSteps: a.maxSteps,
     tools: a.tools,
     skills: a.skills,

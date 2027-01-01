@@ -689,6 +689,34 @@ ${body}
   })
 })
 
+describe('validateAgentBlocks thinking', () => {
+  const source = (setting: string) => `
+agent support {
+  provider: swirls
+  thinking: ${setting}
+}
+`
+
+  const thinkingErrors = (setting: string) =>
+    validateAgentBlocks(parse(source(setting)).ast).filter((e) => e.message.includes('thinking'))
+
+  test('accepts off and on', () => {
+    expect(thinkingErrors('off')).toEqual([])
+    expect(thinkingErrors('on')).toEqual([])
+  })
+
+  test('rejects any other word and points at it', () => {
+    const [error, ...rest] = thinkingErrors('sometimes')
+    expect(rest).toEqual([])
+    expect(error?.severity).toBe('error')
+    expect(error?.message).toBe('Agent "support": thinking must be off or on')
+
+    expect(source('sometimes').slice(error?.range.start.offset, error?.range.end.offset)).toBe(
+      'sometimes',
+    )
+  })
+})
+
 describe('validateAgentBlocks maxTokens and temperature', () => {
   const samplingErrors = (body: string, provider = 'openrouter') => {
     const { ast } = parse(`

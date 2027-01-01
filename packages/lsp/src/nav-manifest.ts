@@ -21,6 +21,7 @@ export const NAV_REF_ALLOWLIST = new Set([
   'modelRange',
   'temperatureRange',
   'maxTokensRange',
+  'thinkingRange',
   'maxStepsRange',
   'cpusRange',
   'memoryMiBRange',

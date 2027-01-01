@@ -499,6 +499,18 @@ describe('computeDeploymentDefinitionFingerprint', () => {
     )
   })
 
+  test("an agent's thinking changes the fingerprint", () => {
+    const agent = { id: id.c1, name: 'operator', provider: 'swirls', model: '' } as const
+
+    const fingerprints = [
+      computeDeploymentDefinitionFingerprint({ agentBlocks: [agent] }),
+      computeDeploymentDefinitionFingerprint({ agentBlocks: [{ ...agent, thinking: 'off' }] }),
+      computeDeploymentDefinitionFingerprint({ agentBlocks: [{ ...agent, thinking: 'on' }] }),
+    ]
+
+    expect(new Set(fingerprints).size).toBe(3)
+  })
+
   test('channel response-policy knobs change the fingerprint', () => {
     const channel = {
       id: id.c1,

@@ -753,6 +753,8 @@ export function parseAgentBlock(
   let temperatureRange: SourceRange | undefined
   let maxTokens: number | undefined
   let maxTokensRange: SourceRange | undefined
+  let thinking: string | undefined
+  let thinkingRange: SourceRange | undefined
   let maxSteps: number | undefined
   let maxStepsRange: SourceRange | undefined
   let tools: string[] | undefined
@@ -957,6 +959,25 @@ export function parseAgentBlock(
       continue
     }
 
+    if (key === 'thinking') {
+      const vt = d.peek()
+
+      if (vt && (vt.kind === 'identifier' || vt.kind === 'keyword' || vt.kind === 'string')) {
+        d.advance()
+        thinking = String(vt.value)
+        thinkingRange = { ...vt.range }
+      } else {
+        d.error('thinking must be off or on', vt)
+
+        // `thinking:` with nothing after it leaves the brace that ends the agent.
+        if (vt?.kind !== 'rbrace') {
+          d.parseValue()
+        }
+      }
+
+      continue
+    }
+
     if (key === 'maxSteps') {
       const vt = d.peek()
       const val = d.parseValue()
@@ -1118,6 +1139,8 @@ export function parseAgentBlock(
     temperatureRange,
     maxTokens,
     maxTokensRange,
+    thinking,
+    thinkingRange,
     maxSteps,
     maxStepsRange,
     tools,

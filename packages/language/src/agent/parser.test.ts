@@ -501,6 +501,71 @@ agent a {
   })
 })
 
+describe('agent thinking', () => {
+  const withAgentBody = (body: string) => `
+agent support {
+  provider: swirls
+${body}
+  max_steps: 5
+}
+`
+
+  test.each(['off', 'on'])('parses thinking: %s', (setting) => {
+    const source = withAgentBody(`  thinking: ${setting}`)
+    const { ast, errors } = parse(source)
+    expect(errors).toEqual([])
+
+    const agent = ast.agent?.[0]
+    expect(agent?.thinking).toBe(setting)
+    expect(agent?.maxSteps).toBe(5)
+
+    const range = agent?.thinkingRange
+    expect(range && source.slice(range.start.offset, range.end.offset)).toBe(setting)
+  })
+
+  test('an agent without it leaves it absent', () => {
+    const { ast, errors } = parse(withAgentBody(''))
+    expect(errors).toEqual([])
+    expect(ast.agent?.[0]?.thinking).toBeUndefined()
+  })
+
+  test.each(['true', '3', '{ enabled: true }'])(
+    'reports thinking: %s and reads the rest of the agent',
+    (value) => {
+      const { ast, errors } = parse(withAgentBody(`  thinking: ${value}`))
+      expect(errors.map((e) => e.message)).toEqual(['thinking must be off or on'])
+      expect(ast.agent?.[0]?.thinking).toBeUndefined()
+      expect(ast.agent?.[0]?.maxSteps).toBe(5)
+    },
+  )
+
+  test('reports a thinking with no value and still closes the agent', () => {
+    const { ast, errors } = parse(`
+agent first {
+  provider: swirls
+  thinking:
+}
+
+agent second {
+  provider: swirls
+}
+`)
+
+    expect(errors.map((e) => e.message)).toEqual(['thinking must be off or on'])
+    expect(ast.agent?.map((a) => a.name)).toEqual(['first', 'second'])
+  })
+
+  test.each(['off', 'on'])('thinking: %s round-trips through the serializer', async (setting) => {
+    const { serialize } = await import('../serializer')
+    const out = serialize(parse(withAgentBody(`  thinking: ${setting}`)).ast)
+    expect(out).toContain(`  thinking: ${setting}\n`)
+
+    const again = parse(out)
+    expect(again.errors).toEqual([])
+    expect(again.ast.agent?.[0]?.thinking).toBe(setting)
+  })
+})
+
 describe('agent context block', () => {
   // `gpt4o` rather than a realistic slash-and-dash model id: `serializeAgent`
   // emits those as barewords the lexer cannot read back, which would fail the

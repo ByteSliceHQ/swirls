@@ -127,6 +127,13 @@ export interface AgentDecl {
   temperatureRange?: SourceRange
   maxTokens?: number
   maxTokensRange?: SourceRange
+  /**
+   * Whether the model thinks before it writes: `off` or `on`. Left out, the
+   * model does what it does by default. Kept as written, so that validation can
+   * name the value it refuses.
+   */
+  thinking?: string
+  thinkingRange?: SourceRange
   maxSteps?: number
   maxStepsRange?: SourceRange
   /** Graph names exposed as LLM-callable tools. */

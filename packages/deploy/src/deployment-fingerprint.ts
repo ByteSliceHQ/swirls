@@ -350,6 +350,7 @@ function normalizeDeploymentDefinition(def: FingerprintableDefinition): unknown 
       defaultSystemCode: a.defaultSystemCode,
       temperature: a.temperature,
       maxTokens: a.maxTokens,
+      thinking: a.thinking,
       maxSteps: a.maxSteps,
       tools: a.tools,
       team: a.team,

@@ -2,7 +2,10 @@
  * Validation for `agent` blocks and `type: agent` nodes.
  */
 
-import { AGENT_SUGGESTION_LIMITS } from '@swirls/definition/deployment-definition'
+import {
+  AGENT_SUGGESTION_LIMITS,
+  agentThinkingSchema,
+} from '@swirls/definition/deployment-definition'
 import { aiProviderSchema, resourceNameSchema } from '@swirls/definition/schemas'
 
 import type {
@@ -106,8 +109,8 @@ const ANTHROPIC_MAX_TEMPERATURE = 1
 const MAX_TEMPERATURE = 2
 
 /**
- * Range checks for the two sampling fields the runtime now actually applies.
- * Both were inert until the turn runner started passing them through, so a
+ * Checks for the fields that set how the model answers. `temperature` and
+ * `max_tokens` were inert until the turn runner started passing them through, so a
  * value that used to be quietly ignored now reaches the provider and comes back
  * as an `InvalidArgumentError` at model-call time with nothing pointing at the
  * declaration that caused it. Catching them at deploy time is the whole point.
@@ -143,6 +146,10 @@ function validateAgentSamplingFields(decl: AgentDecl, providerKey: string): Diag
         ),
       )
     }
+  }
+
+  if (decl.thinking !== undefined && !agentThinkingSchema.safeParse(decl.thinking).success) {
+    out.push(diag(`${label}: thinking must be off or on`, decl.thinkingRange ?? decl.range))
   }
 
   return out

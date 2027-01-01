@@ -1640,6 +1640,10 @@ function serializeAgent(a: AgentDecl): string {
     lines.push(`  max_tokens: ${a.maxTokens}`)
   }
 
+  if (a.thinking != null) {
+    lines.push(`  thinking: ${a.thinking}`)
+  }
+
   if (a.maxSteps != null) {
     lines.push(`  max_steps: ${a.maxSteps}`)
   }
