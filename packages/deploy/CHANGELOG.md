@@ -1,5 +1,11 @@
 # @swirls/deploy
 
+## 0.19.0
+
+### Minor Changes
+
+- 3f75a99: An `agent` takes `thinking: off` or `thinking: on`, which says whether its model thinks before it writes. Turning it off can get to the first word of an answer sooner. Left out, the model does what it does by default, and the deployment is the same as before. Any other value is an error that points at it. The setting reaches the deployment definition as `thinking` on the agent block. A model that cannot stop thinking is not stopped by it.
+
 ## 0.18.0
 
 ### Minor Changes
